@@ -1,0 +1,70 @@
+"""Autorización por rol y ámbito (RF-060, RF-002).
+
+El ámbito se deriva en el servidor desde las membresías del usuario. Un registro
+de otra empresa o de una sucursal sin membresía responde igual que uno
+inexistente (NoEncontrado), para no revelar que existe. Con membresía pero sin
+la acción, la respuesta es Denegado.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# Documento Maestro RF-060: caja cobra y cierra su turno; producción prepara y registra
+# entrega; bodega recibe y cuenta; administración autoriza ajustes y modalidades
+# restringidas; finanzas concilia y gestiona deuda; gerencia aprueba cambios de
+# negocio; auditoría lee su ámbito.
+PERMISOS: dict[str, frozenset[str]] = {
+    "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago"}),
+    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega"}),
+    "bodega": frozenset({"ver", "inventario_inicial"}),
+    "administracion": frozenset({
+        "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
+        "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
+        "inventario_inicial", "configurar_estructura",
+    }),
+    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago"}),
+    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura"}),
+    "auditoria": frozenset({"ver"}),
+}
+
+
+class NoEncontrado(LookupError):
+    """No existe o está fuera del ámbito del actor (indistinguibles a propósito)."""
+
+
+class Denegado(PermissionError):
+    """El actor ve el ámbito pero su rol no permite la acción."""
+
+
+@dataclass(frozen=True)
+class Membresia:
+    empresa_id: str
+    sucursal_id: str | None
+    rol: str
+
+
+@dataclass(frozen=True)
+class Actor:
+    usuario_id: str
+    membresias: tuple[Membresia, ...]
+
+    def _aplicables(self, empresa_id: str, sucursal_id: str | None) -> list[Membresia]:
+        return [
+            m for m in self.membresias
+            if m.empresa_id == empresa_id and (m.sucursal_id is None or m.sucursal_id == sucursal_id)
+        ]
+
+    def exigir(self, accion: str, empresa_id: str, sucursal_id: str | None) -> None:
+        aplicables = self._aplicables(empresa_id, sucursal_id)
+        if not aplicables:
+            raise NoEncontrado("recurso no encontrado")
+        if not any(accion in PERMISOS.get(m.rol, ()) for m in aplicables):
+            raise Denegado(f"el rol no permite '{accion}'")
+
+
+def cargar_actor(conexion, usuario_id: str) -> Actor:
+    filas = conexion.execute(
+        "SELECT empresa_id, sucursal_id, rol FROM membresias WHERE usuario_id = %s ORDER BY id",
+        (usuario_id,),
+    ).fetchall()
+    return Actor(usuario_id, tuple(Membresia(*f) for f in filas))
