@@ -1,6 +1,6 @@
 # fadwa-platform
 
-Esqueleto de la operacion de Cafeteria Fadwa. No esta desplegado y no tiene base.
+Operacion de Cafeteria Fadwa. Hay un servidor HTTP con estado en memoria (sin base) y datos sinteticos; sin despliegue todavia.
 
 Repositorio: https://github.com/cafeteriafadwadev/fadwa-platform (cuenta oficial de Fadwa).
 
@@ -20,3 +20,14 @@ Diagnostico y ADR: `../../fase-0/`.
 ```text
 python -m unittest discover -s tests
 ```
+
+## Ejecutar en local
+
+```text
+ADMIN_TOKEN=elija-uno PORT=8080 python main.py
+```
+
+- `GET /health`, rutas `GET /api/v1/public/*` y `POST /api/v1/public/orders` (con `Idempotency-Key`).
+- `/admin`: pagina de administracion; las llamadas a `/api/v1/admin/*` exigen la cabecera `X-Admin-Token`. Sin `ADMIN_TOKEN` queda deshabilitada.
+- `SEED_SYNTHETIC=0` arranca sin catalogo. `PLATFORM_RUT` define el RUT receptor de facturas (por defecto, uno sintetico). `PUBLIC_ORIGIN` lista los origenes con CORS.
+- El estado se pierde al reiniciar. No usa PostgreSQL (DA-01), pagos, DTE ni CORE reales.

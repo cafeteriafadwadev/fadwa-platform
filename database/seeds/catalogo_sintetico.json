@@ -1,0 +1,6 @@
+[
+  {"sku": "DEMO-001", "name": "Cafe de prueba", "category": "Bebidas calientes", "price_clp": 2500, "available": true},
+  {"sku": "DEMO-002", "name": "Latte de prueba", "category": "Bebidas calientes", "price_clp": 3200, "available": true},
+  {"sku": "DEMO-003", "name": "Torta de prueba", "category": "Pasteleria", "price_clp": 3800, "available": true},
+  {"sku": "DEMO-004", "name": "Sandwich de prueba", "category": "Salado", "price_clp": 4500, "available": false}
+]

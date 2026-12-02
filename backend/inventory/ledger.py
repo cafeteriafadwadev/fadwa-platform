@@ -41,3 +41,10 @@ class Ledger:
 
     def entries(self, tenant: str) -> list[StockEntry]:
         return [e for e in self._entries if e.tenant == tenant]
+
+    def balances(self, tenant: str) -> dict[str, str]:
+        out: dict[str, Decimal] = {}
+        for e in self._entries:
+            if e.tenant == tenant:
+                out[e.input_id] = out.get(e.input_id, Decimal(0)) + e.qty
+        return {k: str(v) for k, v in sorted(out.items())}

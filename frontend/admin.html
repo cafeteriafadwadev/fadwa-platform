@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fadwa · Plataforma (staging)</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;margin:0;background:#faf6f0;color:#2b2118}
+header{background:#2b2118;color:#faf6f0;padding:14px 20px}header small{opacity:.7}
+main{max-width:980px;margin:0 auto;padding:16px}section{background:#fff;border:1px solid #e6dccd;border-radius:10px;padding:14px 16px;margin:14px 0}
+h2{margin:0 0 8px;font-size:17px}table{width:100%;border-collapse:collapse}td,th{padding:5px 8px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
+input,textarea,button{font:inherit;padding:6px 8px;margin:2px 0}textarea{width:100%;height:110px;font-family:monospace;font-size:12px}
+button{background:#7b4a22;color:#fff;border:0;border-radius:6px;cursor:pointer}.warn{color:#8a5a00;font-size:13px}pre{background:#f4efe7;padding:8px;overflow:auto;font-size:12px}
+</style></head><body>
+<header><b>Fadwa · Plataforma</b> <small>staging · datos sintéticos · estado en memoria, se pierde al reiniciar</small></header>
+<main>
+<section><h2>Acceso de administración</h2>
+<input id="tok" type="password" placeholder="Token de administración" size="40"> <button onclick="cargar()">Entrar</button>
+<p class="warn">El token no se guarda; solo vive en esta pestaña.</p></section>
+<section><h2>Carta publicada</h2><table id="carta"></table></section>
+<section><h2>Pedidos</h2><button onclick="nuevoPedido()">Crear pedido de prueba</button><table id="pedidos"></table></section>
+<section><h2>Recepción de factura (DTE sintético)</h2>
+<p class="warn">Importar la factura no mueve stock. Solo la recepción confirmada lo hace.</p>
+<textarea id="xml" placeholder="Pegue un XML DTE sintético"></textarea><br>
+<input id="prov" placeholder="RUT proveedor"> <input id="sku" placeholder="SKU proveedor"> <input id="ins" placeholder="insumo"> <input id="uom" placeholder="UOM" size="5">
+<button onclick="mapear()">Registrar mapeo</button> <button onclick="importar()">Importar factura</button><br>
+<input id="fid" placeholder="id factura"> <input id="lin" placeholder="línea" size="5"> <input id="qty" placeholder="cantidad" size="8"> <input id="resp" placeholder="responsable">
+<button onclick="recibir()">Confirmar recepción</button>
+<pre id="out"></pre><h2>Inventario</h2><pre id="inv"></pre></section>
+</main>
+<script>
+const T=()=>document.getElementById('tok').value, $=id=>document.getElementById(id);
+const api=(m,p,b,raw)=>fetch(p,{method:m,headers:{'X-Admin-Token':T(),'Content-Type':raw?'application/xml':'application/json'},body:b===undefined?undefined:(raw?b:JSON.stringify(b))}).then(async r=>({s:r.status,d:await r.json()}));
+const show=x=>$('out').textContent=x.s+' '+JSON.stringify(x.d,null,1);
+let n=0;
+async function cargar(){
+ const c=await fetch('/api/v1/public/catalog').then(r=>r.json());
+ $('carta').innerHTML='<tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>CLP</th></tr>'+c.items.map(i=>`<tr><td>${i.sku}</td><td>${i.name}</td><td>${i.category}</td><td>${i.price_clp}</td></tr>`).join('');
+ const p=await api('GET','/api/v1/admin/pedidos');
+ $('pedidos').innerHTML=p.s!==200?'<tr><td>Token incorrecto o administración deshabilitada</td></tr>':'<tr><th>Token</th><th>Total</th><th>Saldo</th><th>Estado</th><th></th></tr>'+p.d.pedidos.map(o=>`<tr><td>${o.token.slice(0,8)}…</td><td>${o.total_clp}</td><td>${o.balance_clp}</td><td>${o.state}</td><td>${o.state==='ABIERTA'?`<button onclick="pagar('${o.token}',${o.balance_clp})">Cobrar saldo</button>`:''}</td></tr>`).join('');
+ const i=await api('GET','/api/v1/admin/inventario'); $('inv').textContent=JSON.stringify(i.d,null,1);
+}
+async function nuevoPedido(){await fetch('/api/v1/public/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':'admin-'+Date.now()+'-'+(n++)},body:JSON.stringify({items:[{sku:'DEMO-001',qty:2},{sku:'DEMO-003',qty:1}]})});cargar()}
+async function pagar(t,m){show(await api('POST','/api/v1/admin/pedidos/'+t+'/pago',{monto:m,clave:'p-'+Date.now()}));cargar()}
+async function mapear(){show(await api('POST','/api/v1/admin/mapeos',{proveedor_rut:$('prov').value,sku_proveedor:$('sku').value,insumo:$('ins').value,uom:$('uom').value}))}
+async function importar(){const r=await api('POST','/api/v1/admin/facturas',$('xml').value,true);show(r);if(r.d.id)$('fid').value=r.d.id;cargar()}
+async function recibir(){show(await api('POST','/api/v1/admin/facturas/'+$('fid').value+'/recepcion',{lineas:{[$('lin').value]:$('qty').value},responsable:$('resp').value,clave:'r-'+Date.now()}));cargar()}
+</script></body></html>
