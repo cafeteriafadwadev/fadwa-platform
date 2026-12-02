@@ -57,6 +57,9 @@ class Actor:
     def exigir(self, accion: str, empresa_id: str, sucursal_id: str | None) -> None:
         aplicables = self._aplicables(empresa_id, sucursal_id)
         if not aplicables:
+            # Acción de toda la empresa pedida por alguien con ámbito de sucursal: ve la empresa, no la acción.
+            if sucursal_id is None and any(m.empresa_id == empresa_id for m in self.membresias):
+                raise Denegado(f"el ámbito no permite '{accion}' en toda la empresa")
             raise NoEncontrado("recurso no encontrado")
         if not any(accion in PERMISOS.get(m.rol, ()) for m in aplicables):
             raise Denegado(f"el rol no permite '{accion}'")
