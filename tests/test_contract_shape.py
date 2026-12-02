@@ -29,10 +29,9 @@ class ContractShapeTest(unittest.TestCase):
         self.assertIn("required: true", post)
         self.assertIn('"409"', post)
 
-    def test_paquetes_siguen_vacios(self):
-        catalog = ROOT / "backend" / "catalog"
-        py_files = list(catalog.glob("*.py"))
-        self.assertEqual(py_files, [])
+    def test_paquetes_sin_implementar_siguen_vacios(self):
+        for pkg in ("pricing", "loyalty", "kitchen", "fiscal", "treasury", "reconciliation"):
+            self.assertEqual(list((ROOT / "backend" / pkg).glob("*.py")), [], pkg)
 
 
 if __name__ == "__main__":
