@@ -19,3 +19,11 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 ## CR-0001 · Separar stock físico, comprometido, disponible y reconocido
 
 - Estado: NO SOLICITADO. El prompt maestro pide distinguirlos; RF-020 excluye reservas obligatorias y D-04 retiró el bloqueo de pedidos por insumos (RF-073). El Incremento 1 solo registra el stock reconocido en kardex y muestra cuentas abiertas como información, sin comprometer stock. Cualquier compromiso exige un CR aprobado por Gerencia.
+
+## ADR-0003 · Concurrencia e idempotencia del núcleo
+
+- Estado: PROPUESTO con el Incremento 1.
+- Cada comando corre en una transacción: bloquea la cuenta con `SELECT ... FOR UPDATE` y luego la unidad con `FOR NO KEY UPDATE` (orden fijo). La versión de la cuenta permite detectar cambios concurrentes (`version_esperada`).
+- La autorización se evalúa antes de consultar la clave de idempotencia, para que una clave conocida no devuelva datos a quien no tiene ámbito.
+- Unicidad en la base, no solo en código: salida por unidad, pago por referencia externa, guía por folio, evento de outbox por agregado.
+- Tablas de evidencia (kardex, salidas, auditoría, versiones de producto) rechazan UPDATE y DELETE por trigger. Una corrección es un movimiento compensatorio.

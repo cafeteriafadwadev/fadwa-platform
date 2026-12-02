@@ -1,6 +1,6 @@
 componente,origen,referencia,clasificacion,destino,requisitos,pruebas_origen,estado_verificado,motivo
 migracion.py + migrar.py,Herencia servicio/,1b8ab6a (vía PR #147 db337ee),REUSE,servicio/migracion.py (PR 147),RF-003;RF-063,servicio/tests (Herencia),PASS indirecto (PR 148 aplica migraciones en PG16),Runner con advisory lock y schema_migrations
-idempotencia.py,Herencia servicio/,1b8ab6a (vía PR #147),REUSE,servicio/idempotencia.py (PR 147),RF-004;RF-021;SDD-06,servicio/tests (Herencia),NOT_VERIFIED en Fadwa,Se conserva el contrato (misma clave+cuerpo repite; otro cuerpo 409)
+idempotencia.py,Herencia servicio/,1b8ab6a (vía PR #147),REUSE,servicio/idempotencia.py (PR 147),RF-004;RF-021;SDD-06,servicio/tests/test_nucleo_transaccional.py,PASS en Fadwa (Incremento 1),Se conserva el contrato (misma clave+cuerpo repite; otro cuerpo 409)
 seguridad.py + totp.py + google_oidc.py + rutas/acceso.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-060;RF-061,servicio/tests (Herencia),NOT_VERIFIED en Fadwa,Sesiones Argon2 y MFA TOTP; roles del hotel por limpiar
 roles.py + 0054/0075/0077 migraciones,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-060,core/incremento1/tests,FAIL en origen (test_catalogo_separa_roles_core_y_hotel),Catálogo de roles del hotel; Fadwa necesita caja/producción/bodega/finanzas/auditoría
 productos.py + importacion_productos.py + unidades_paquete.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-010;RF-031,-,NOT_VERIFIED,Conserva categoría minibar del hotel
