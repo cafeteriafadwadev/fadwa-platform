@@ -6,7 +6,7 @@ Uso:
 Cada caso queda con commit, ambiente, fecha, versión, caso, requisito, resultado
 esperado (PASS), resultado observado, duración y mensaje de fallo. El requisito
 se toma del marcador `@pytest.mark.rf("RF-012", "CP-02.01")` o, si no existe,
-de los identificadores RF-/CP- presentes en el nombre o docstring de la prueba.
+de los identificadores RF-/CP- presentes en el nombre de la prueba.
 
 Sin DATABASE_URL_TEST las pruebas de PostgreSQL se reportan SKIPPED, nunca PASS.
 El código de salida es el de pytest: un fallo no se oculta.
