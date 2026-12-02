@@ -8,3 +8,6 @@
 - Una recomendacion de inteligencia no cambia precios.
 - La adenda v1.2 (RF-086 a RF-090, SDD-20) esta propuesta, no aprobada. El codigo DA-06 esta en colision y no se reutiliza.
 - Definition of Done del paquete: PR, migracion reversible si hay esquema, CI, prueba, revision humana. Simulacion no es integracion.
+- RF-073 (bloqueo de pedidos por falta de insumos, D-04) fue retirado el 2026-12-02. No implementar bloqueo de pedidos por insumos.
+- Las estadisticas de ventas (RF-080) no consideran descuentos ni devoluciones. Caja, contabilidad e inventario si los registran.
+- Estado de D-01 a D-14: `specs/decisiones-2026-12-02.md`.

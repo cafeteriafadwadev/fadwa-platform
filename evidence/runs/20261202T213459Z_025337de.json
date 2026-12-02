@@ -1,0 +1,44 @@
+{
+  "commit": "025337de755dbae8f30654cef54a69af70c32ec4",
+  "arbol_modificado": false,
+  "rama": "inc0/auditoria-harness",
+  "ambiente": "local",
+  "fecha_utc": "2026-12-02T21:34:59+00:00",
+  "duracion_s": 3.334,
+  "python": "3.12.10",
+  "postgres": "ausente",
+  "comando": "-m pytest -q --junitxml=C:\\Users\\acer\\OneDrive\\Documentos\\INMOBILIARIA SALMAN\\CAFETERÍA\\APLICACIÓN CAFETERÍA FADWA\\fadwa-platform\\evidence\\runs\\20261202T213459Z_025337de.xml -o junit_family=xunit1",
+  "codigo_salida": 0,
+  "resumen": {
+    "PASS": 3,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIPPED": 0
+  },
+  "casos": [
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_no_expone_costo_ni_stock",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.007,
+      "hallazgo": ""
+    },
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_paquetes_siguen_vacios",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_rutas_publicas_propuestas",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    }
+  ]
+}

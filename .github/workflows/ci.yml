@@ -1,11 +1,36 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
 jobs:
-  skeleton:
+  harness:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fadwa
+          POSTGRES_PASSWORD: solo-ci
+          POSTGRES_DB: fadwa_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U fadwa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Base desechable del job; no es un secreto ni apunta a datos reales.
+      DATABASE_URL_TEST: postgresql://fadwa:solo-ci@127.0.0.1:5432/fadwa_test
+      HARNESS_ENV: ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m unittest discover -s tests
+      - run: pip install -r requirements-dev.txt
+      - run: python scripts/harness.py --env ci
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-${{ github.sha }}
+          path: evidence/runs/

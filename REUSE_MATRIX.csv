@@ -1,0 +1,21 @@
+componente,origen,referencia,clasificacion,destino,requisitos,pruebas_origen,estado_verificado,motivo
+migracion.py + migrar.py,Herencia servicio/,1b8ab6a (vía PR #147 db337ee),REUSE,servicio/migracion.py (PR 147),RF-003;RF-063,servicio/tests (Herencia),PASS indirecto (PR 148 aplica migraciones en PG16),Runner con advisory lock y schema_migrations
+idempotencia.py,Herencia servicio/,1b8ab6a (vía PR #147),REUSE,servicio/idempotencia.py (PR 147),RF-004;RF-021;SDD-06,servicio/tests (Herencia),NOT_VERIFIED en Fadwa,Se conserva el contrato (misma clave+cuerpo repite; otro cuerpo 409)
+seguridad.py + totp.py + google_oidc.py + rutas/acceso.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-060;RF-061,servicio/tests (Herencia),NOT_VERIFIED en Fadwa,Sesiones Argon2 y MFA TOTP; roles del hotel por limpiar
+roles.py + 0054/0075/0077 migraciones,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-060,core/incremento1/tests,FAIL en origen (test_catalogo_separa_roles_core_y_hotel),Catálogo de roles del hotel; Fadwa necesita caja/producción/bodega/finanzas/auditoría
+productos.py + importacion_productos.py + unidades_paquete.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-010;RF-031,-,NOT_VERIFIED,Conserva categoría minibar del hotel
+facturas_proveedor.py + vision.py + ted.py + iva.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-032;RF-070,-,NOT_VERIFIED,Base para Incremento 2 (XML/PDF/OCR); D-01: no sube stock sin recepción
+notas_credito_proveedor.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-033;RF-034,-,NOT_VERIFIED,Incremento 2
+conciliacion_bancaria.py,Herencia servicio/,1b8ab6a (vía PR #147),ADAPT,servicio/ (PR 147),RF-041,-,BLOCKED,VT-03 sin muestras Getnet
+observabilidad.py,Herencia servicio/,1b8ab6a (vía PR #147),REUSE,servicio/ (PR 147),RF-061;RF-063,-,NOT_VERIFIED,Logs estructurados
+fidelizacion.py + rutas/fidelizacion.py + 0100,Fadwa PR #148,ea6181f,BUILD (sobre base Herencia),servicio/,RF-051;RF-079,servicio/tests/test_fidelizacion.py,PASS 25/25 PG16 local (evidence/runs/20261202T213216Z_ea6181fa_pr148.json),VT-05 (sistema de Mikhail) pendiente
+core/incremento1/nucleo (empresa/roles/stock),Herencia core/incremento1,1b8ab6a,REJECT como runtime,-,RF-001;RF-060,core/incremento1/tests,13/14 PASS; 1 FAIL en origen,Prototipo en memoria; se usan sus casos como referencia de pruebas
+verticales/cafeteria/incremento1 (mesas/POS),Herencia,1b8ab6a,ADAPT (casos y reglas),servicio/nucleo (Incremento 1),RF-010;RF-011;RF-012,verticales/cafeteria/incremento1/tests,19/19 PASS en memoria,Prototipo; no es implementación productiva. Se toman reglas: una comanda por clave; reparto con residuo; costo desconocido no es cero
+backend/tenancy/scope.py,Fadwa PR #145,ecf0f90,ADAPT (reglas),servicio/nucleo (Incremento 1),RF-001;RF-002;RF-060,tests/test_nucleo_rf001_004.py,PASS en memoria (67 pruebas rama #146),Regla: id ajeno responde igual que inexistente
+backend/payments/account.py,Fadwa PR #145,ecf0f90,ADAPT (reglas),servicio/nucleo (Incremento 1),RF-003;RF-012,tests/test_nucleo_rf001_004.py,PASS en memoria,Se reescribe sobre PostgreSQL con versión y bloqueo
+backend/integrations/outbox.py,Fadwa PR #146,7513847,ADAPT (reglas),servicio/nucleo (Incremento 1),RF-004,tests/test_app.py,PASS en memoria,Outbox debe vivir en la misma transacción PG
+backend/procurement (invoice/reception),Fadwa PR #143,ca46175,ADAPT (casos),Incremento 2,RF-032;RF-070,tests/test_procurement_rf070.py,PASS en memoria,DTE sintéticos útiles como fixtures
+backend/analytics/governance.py,Fadwa PR #144,d244274,BUILD pendiente de aprobación,Incremento 6,RF-085,tests/test_governance_rf085.py,PASS en memoria,Adenda v1.2 no aprobada
+backend/app.py (servidor stdlib),Fadwa PR #146,7513847,REJECT,-,RF-050,tests/test_app.py,PASS en memoria,Se sustituye por FastAPI (ADR-0001); estado se pierde al reiniciar
+fadwa-landing backend/menu.py + frontend/carta,fadwa-landing main,7e958e9,REUSE,fadwa-landing,RF-050;RF-052,tests/test_menu.py,4/4 PASS local,Lee el menú público vigente; no toca tablas de platform
+Agents_Learning_Loops,cherrera0001/Agents_Learning_Loops,-,BLOCKED,-,-,-,NO_DISPONIBLE,Repositorio privado sin acceso desde este equipo
