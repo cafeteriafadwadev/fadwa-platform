@@ -20,8 +20,14 @@ class ContractShapeTest(unittest.TestCase):
 
     def test_no_expone_costo_ni_stock(self):
         lowered = YAML.lower()
-        for banned in ("costo", "cost", "stock", "margen", "kardex"):
+        for banned in ("costo", "cost", "stock", "margen", "kardex", "receta", "rut", "proveedor", "supplier"):
             self.assertNotIn(banned, lowered)
+
+    def test_pedido_publico_exige_clave_de_idempotencia(self):
+        post = YAML.split("/api/v1/public/orders:")[1].split("/api/v1/public/orders/{token}")[0]
+        self.assertIn("name: Idempotency-Key", post)
+        self.assertIn("required: true", post)
+        self.assertIn('"409"', post)
 
     def test_paquetes_siguen_vacios(self):
         catalog = ROOT / "backend" / "catalog"
