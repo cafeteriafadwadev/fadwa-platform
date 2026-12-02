@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info:
+  title: Fadwa public contract
+  version: 0.0.0-proposed
+  description: >
+    Propuesta. Sin servidor. Platform es la duena de la proyeccion publica.
+    Ver fase-0/API_CONTRACTS.md.
+paths:
+  /api/v1/public/catalog:
+    get:
+      summary: Revision publicada del catalogo
+      responses:
+        "200":
+          description: Proyeccion publica
+  /api/v1/public/categories:
+    get:
+      summary: Categorias publicadas
+      responses:
+        "200":
+          description: Categorias
+  /api/v1/public/promotions:
+    get:
+      summary: Promociones aprobadas
+      responses:
+        "200":
+          description: Promociones
+  /api/v1/public/events:
+    get:
+      summary: Eventos aprobados
+      responses:
+        "200":
+          description: Eventos
+  /api/v1/public/availability:
+    get:
+      summary: Senal comercial sin cantidades
+      responses:
+        "200":
+          description: disponible, agotado o no publicado
+  /api/v1/public/orders:
+    post:
+      summary: Recibe un pedido publico y lo registra en platform
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string}
+      responses:
+        "202":
+          description: Pedido aceptado
+        "409":
+          description: Clave reutilizada con otro cuerpo
+        "503":
+          description: Platform no disponible; landing no guarda el pedido
+  /api/v1/public/orders/{token}:
+    get:
+      summary: Seguimiento opaco de un pedido
+      parameters:
+        - in: path
+          name: token
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Estado del pedido de quien posee el token
+        "404":
+          description: Token desconocido
