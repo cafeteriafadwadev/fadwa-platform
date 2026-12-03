@@ -1,0 +1,216 @@
+"""Composición de la aplicación de Fadwa (base tomada de la plataforma de Herencia).
+
+Solo monta lo reutilizable: acceso (sesión, 2FA TOTP, Google), roles, productos y
+stock, y facturas de proveedor. La empresa se define por variables de entorno
+(EMPRESA_ID, EMPRESA_NOMBRE); sin ellas arranca con la empresa sintética de las
+pruebas. No hay datos ni identidad de otra empresa en este árbol.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+_RAIZ = Path(__file__).resolve().parents[1]
+for _ruta in (_RAIZ, _RAIZ / "core" / "incremento1"):
+    if (_s := str(_ruta)) not in sys.path:
+        sys.path.insert(0, _s)
+
+import psycopg  # noqa: E402
+from fastapi import FastAPI, HTTPException, Request, Response  # noqa: E402
+from fastapi.exceptions import RequestValidationError  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+
+from nucleo.empresa import Empresa  # noqa: E402
+from nucleo.servicio import Nucleo  # noqa: E402
+
+from . import google_oidc, idempotencia, observabilidad, seguridad  # noqa: E402
+from .configuracion import Configuracion, cargar_desde_entorno  # noqa: E402
+from .migracion import aplicar_migraciones, migraciones_pendientes  # noqa: E402
+
+NOMBRE_COOKIE_SESION = "sid"
+
+
+class ErrorArranque(Exception):
+    """El proceso no arranca (regla de plataforma incumplida)."""
+
+
+@dataclass
+class Aplicacion:
+    nucleo: Nucleo
+
+
+def empresa_desde_config(config: Configuracion | None) -> Empresa:
+    """Empresa del núcleo desde el entorno; sin configuración, la sintética de pruebas."""
+    if config is None or not (config.empresa_id and config.empresa_nombre):
+        return Nucleo().empresa
+    return Empresa(
+        id=config.empresa_id.strip(),
+        nombre=config.empresa_nombre.strip(),
+        es_sintetico=bool(config.empresa_es_sintetica) if config.empresa_es_sintetica is not None else False,
+    )
+
+
+def construir_aplicacion(nucleo: Nucleo | None = None) -> Aplicacion:
+    return Aplicacion(nucleo=nucleo or Nucleo())
+
+
+def _preparar_base_de_datos(config: Configuracion, aplicacion: Aplicacion) -> None:
+    """Migra (con advisory lock) y asegura los usuarios iniciales; nada destructivo."""
+    assert config.database_url is not None
+    try:
+        if config.migrar_al_arrancar:
+            aplicar_migraciones(config.database_url)
+        else:
+            pendientes = migraciones_pendientes(config.database_url)
+            if pendientes:
+                raise ErrorArranque(
+                    "hay migraciones pendientes y MIGRAR_AL_ARRANCAR=0: ejecutar "
+                    "`python -m servicio.migrar` antes de desplegar (" + ", ".join(pendientes) + ")"
+                )
+        with psycopg.connect(config.database_url) as conexion:
+            seguridad.asegurar_admin_inicial(
+                conexion,
+                empresa_id=aplicacion.nucleo.empresa.id,
+                admin_usuario=config.admin_usuario,
+                admin_clave=config.admin_clave,
+            )
+            seguridad.asegurar_super_admin_inicial(
+                conexion, aplicacion.nucleo.empresa.id, config.super_admin_usuario, config.super_admin_email
+            )
+            if config.admin_email and config.admin_usuario:
+                seguridad.vincular_email(conexion, config.admin_usuario, config.admin_email)
+            conexion.commit()
+    except RuntimeError as error:
+        raise ErrorArranque(str(error))
+    except psycopg.OperationalError as error:
+        raise ErrorArranque(f"no se pudo conectar a la base de datos: {error}")
+
+
+from .rutas import acceso  # noqa: E402
+from .rutas import facturas_proveedor as rutas_facturas  # noqa: E402
+from .rutas import productos as rutas_productos  # noqa: E402
+
+
+def _json(status: int, contenido: dict) -> Response:
+    return Response(content=json.dumps(contenido, ensure_ascii=False), status_code=status, media_type="application/json")
+
+
+def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion | None = None) -> FastAPI:
+    if aplicacion is None:
+        aplicacion = construir_aplicacion(nucleo=Nucleo(empresa=empresa_desde_config(configuracion)))
+    observabilidad.configurar_logging()
+    exponer_docs = not (configuracion and configuracion.cookie_segura)
+    app = FastAPI(
+        title="fadwa-plataforma-api",
+        version="0.1.0",
+        docs_url="/docs" if exponer_docs else None,
+        redoc_url="/redoc" if exponer_docs else None,
+        openapi_url="/openapi.json" if exponer_docs else None,
+    )
+    app.state.aplicacion = aplicacion
+    app.state.configuracion = configuracion
+    if configuracion is not None and configuracion.database_url:
+        _preparar_base_de_datos(configuracion, aplicacion)
+        app.state.database_url = configuracion.database_url
+    logging.getLogger("servicio.sesion").info(
+        "nucleo_empresa id=%s nombre=%s sintetica=%s",
+        aplicacion.nucleo.empresa.id, aplicacion.nucleo.empresa.nombre, aplicacion.nucleo.empresa.es_sintetico,
+    )
+    app.state.freno_logins = seguridad.FrenoDeLogins()
+    app.state.estados_oauth = google_oidc.EstadosOAuth()
+    app.state.pendientes_mfa = google_oidc.PendientesMfa()
+
+    if configuracion is not None and configuracion.origen_front:
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=configuracion.origen_front.split(","),
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+        locales = ("127.0.0.1", "localhost", "::1")
+        origenes = [o.strip() for o in configuracion.origen_front.split(",") if o.strip()]
+        if not configuracion.cookie_segura and any(not any(l in o for l in locales) for o in origenes):
+            raise ErrorArranque("ORIGEN_FRONT ajeno exige COOKIE_SEGURA=1 (cookie SameSite=None requiere Secure)")
+
+    @app.middleware("http")
+    async def origin_de_mutaciones(request, call_next):
+        config = app.state.configuracion
+        if config is not None and config.origen_front and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            permitidos = {o.strip() for o in config.origen_front.split(",") if o.strip()}
+            origin = request.headers.get("origin")
+            if origin and origin not in permitidos:
+                return JSONResponse(status_code=403, content={"detail": "acceso denegado"})
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def cabeceras_seguras(request, call_next):
+        respuesta = await call_next(request)
+        respuesta.headers["X-Content-Type-Options"] = "nosniff"
+        respuesta.headers["X-Frame-Options"] = "DENY"
+        respuesta.headers["Referrer-Policy"] = "no-referrer"
+        if "cache-control" not in respuesta.headers:
+            respuesta.headers["Cache-Control"] = "no-store"
+        config = app.state.configuracion
+        if config is not None and config.cookie_segura:
+            respuesta.headers["Strict-Transport-Security"] = "max-age=31536000"
+        return respuesta
+
+    @app.get("/salud")
+    def salud() -> dict:
+        return {"estado": "ok"}
+
+    @app.get("/readiness")
+    def readiness() -> dict:
+        """Consulta real a la base y a las migraciones; 503 si no responde."""
+        database_url = getattr(app.state, "database_url", None)
+        if not database_url:
+            raise HTTPException(status_code=503, detail="base de datos no configurada")
+        try:
+            with psycopg.connect(database_url, connect_timeout=5) as conexion:
+                conexion.execute("SELECT 1")
+                (n,) = conexion.execute("SELECT count(*) FROM schema_migrations").fetchone()
+        except psycopg.Error:
+            raise HTTPException(status_code=503, detail="la base de datos no responde")
+        return {"estado": "listo", "migraciones": n}
+
+    app.include_router(acceso.router)
+    app.include_router(rutas_facturas.router)
+    app.include_router(rutas_productos.router)
+
+    @app.exception_handler(RequestValidationError)
+    async def manejar_validacion(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        errores = [{"type": e.get("type"), "loc": list(e.get("loc", ())), "msg": e.get("msg")} for e in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": errores})
+
+    @app.exception_handler(psycopg.IntegrityError)
+    async def manejar_integridad(_request: Request, _exc: psycopg.IntegrityError) -> Response:
+        return _json(409, {"detail": "conflicto de integridad"})
+
+    @app.exception_handler(idempotencia.ConflictoIdempotencia)
+    async def manejar_conflicto_idempotencia(_request: Request, exc: idempotencia.ConflictoIdempotencia) -> Response:
+        return _json(409, {"detail": str(exc)})
+
+    @app.exception_handler(seguridad.ErrorPermiso)
+    async def manejar_permiso(_request: Request, _exc: seguridad.ErrorPermiso) -> Response:
+        return _json(403, {"detail": "acceso denegado"})
+
+    observabilidad.instalar(app)
+    return app
+
+
+def main(configuracion: Configuracion | None = None) -> None:
+    import uvicorn
+
+    configuracion = configuracion or cargar_desde_entorno()
+    try:
+        app = crear_app(configuracion=configuracion)
+    except ErrorArranque as error:
+        raise SystemExit(f"el proceso no arranca: {error}")
+    uvicorn.run(app, host=configuracion.host, port=configuracion.puerto)
