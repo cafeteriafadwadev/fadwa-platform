@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-03 21:46 | cc37568 (rama inc2/temperaturas-compras) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con registro de temperaturas | 74 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T214610Z_cc375680.json` |
+| 2026-12-03 21:42 | cc37568 | local, demo sintética, Node 24 | navegador: corrección de temperatura con original visible, planilla CSV; administración con dos pasos aprueba orden, libera cuarentena y registra factura con diferencias; front 26 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`, `evidence/capturas/20261203_inc2_factura_diferencias.jpg` |
 | 2026-12-03 19:06 | a447e7d (rama inc2/api-bodega) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con API de bodega | 73 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T190616Z_a447e7d6.json` |
 | 2026-12-03 19:00 | a447e7d | local, demo sintética, Node 24 | pantalla de bodega en navegador: recepción con cuarentena, conteo con diferencia, temperatura fuera de rango; front 24 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_bodega_recepcion_cuarentena.jpg` |
 | 2026-12-03 18:42 | fecafe0 (rama inc2/abastecimiento-lotes) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con Incremento 2 | 69 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T184205Z_fecafe0b.json` |
