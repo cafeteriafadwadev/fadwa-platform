@@ -62,6 +62,7 @@ def clientes():
         # Administración opera solo con segundo factor activado (RF-060); se marca tras abrir la sesión de prueba.
         with psycopg.connect(_url(nombre), autocommit=True) as c:
             c.execute("UPDATE usuarios SET totp_activado = true WHERE id = %s", (ids["administra"],))
+        sesiones["url"] = _url(nombre)
         yield sesiones
     finally:
         for k, v in previo.items():
@@ -151,3 +152,52 @@ def test_temperatura_por_http_reintento_no_duplica_y_fuera_de_rango_queda_abiert
     assert r1.status_code == 200 and r1.json() == r2.json()
     assert r1.json()["excepcion_abierta"] is True
     assert bod.post(f"{BASE}/A/temperaturas", json={**cuerpo, "minimo_c": 6}, headers=h()).status_code == 409
+
+
+@pytest.mark.rf("RF-023")
+def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_exportable(clientes):
+    """Exigencia sanitaria: toda lectura queda (dentro o fuera de rango) con fecha, hora, equipo y
+    responsable; no se edita ni se borra; una corrección es otra lectura enlazada con motivo;
+    el período se consulta y se exporta a planilla para una fiscalización."""
+    from datetime import date
+
+    bod, adm = clientes["bodega-a"], clientes["administra"]
+    base = {"equipo": "=vitrina 2", "minimo_c": 0, "maximo_c": 5, "temporada": "verano"}
+    ok = bod.post(f"{BASE}/A/temperaturas", json={**base, "temperatura_c": 3}, headers=h()).json()
+    mala = bod.post(f"{BASE}/A/temperaturas", json={**base, "temperatura_c": 50}, headers=h()).json()
+    assert ok["fuera_de_rango"] is False and mala["excepcion_abierta"] is True
+    # Corrección: exige motivo, no toca la original y solo se corrige una vez.
+    ruta = f"{BASE}/temperaturas/{mala['registro_id']}/correccion"
+    assert bod.post(ruta, json={"temperatura_c": 5}, headers=h()).status_code == 409
+    clave = h()
+    c1 = bod.post(ruta, json={"temperatura_c": 5, "motivo": "se digitó 50 en vez de 5"}, headers=clave)
+    assert c1.status_code == 200 and c1.json() == bod.post(ruta, json={"temperatura_c": 5, "motivo": "se digitó 50 en vez de 5"},
+                                                           headers=clave).json()
+    assert bod.post(ruta, json={"temperatura_c": 4, "motivo": "otra"}, headers=h()).status_code == 409
+    assert clientes["bodega-b"].post(ruta, json={"temperatura_c": 4, "motivo": "x"}, headers=h()).status_code in (403, 404)
+    hoy = date.today().isoformat()
+    historial = adm.get(f"{BASE}/A/temperaturas", params={"desde": "2020-01-01", "hasta": "2020-12-31"})
+    assert historial.status_code == 200 and historial.json() == []
+    filas = bod.get(f"{BASE}/A/temperaturas", params={"desde": "2026-01-01", "hasta": "2099-01-01"})
+    assert filas.status_code == 409  # más de un año
+    filas = {f["registro_id"]: f for f in adm.get(f"{BASE}/A/temperaturas", params={"desde": hoy, "hasta": hoy}).json()}
+    original, correccion = filas[mala["registro_id"]], filas[c1.json()["registro_id"]]
+    assert float(original["temperatura_c"]) == 50 and original["corregido_por"] == correccion["registro_id"]
+    assert original["excepcion_abierta"] is False  # ya corregida
+    assert correccion["corrige_a"] == mala["registro_id"] and correccion["motivo_correccion"] == "se digitó 50 en vez de 5"
+    assert {f["responsable"] for f in filas.values()} == {"bodega-a"}
+    assert all(f["fecha"] and f["hora"] for f in filas.values())
+    # Nadie puede editar ni borrar una lectura, ni siquiera directo en la base.
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            c.execute("UPDATE registros_temperatura SET temperatura_c = 4 WHERE id = %s", (mala["registro_id"],))
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            c.execute("DELETE FROM registros_temperatura WHERE id = %s", (mala["registro_id"],))
+    # Planilla para fiscalización.
+    r = adm.get(f"{BASE}/A/temperaturas.csv", params={"desde": hoy, "hasta": hoy})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    texto = r.content.decode("utf-8-sig")
+    assert "Temperatura °C;Mínimo °C" in texto and "se digitó 50 en vez de 5" in texto and "50,00" in texto
+    assert "'=vitrina 2" in texto  # una celda no se interpreta como fórmula
+    assert bod.get(f"{BASE}/A/temperaturas.csv", params={"desde": "ayer", "hasta": hoy}).status_code == 400

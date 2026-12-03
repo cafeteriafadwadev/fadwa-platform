@@ -48,3 +48,13 @@ label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
 .campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; align-items: end; }
 .alerta { color: var(--danger); font-weight: 600; }
 .bloque { display: grid; gap: .8rem; margin-bottom: 1rem; }
+.solo-imprimir { display: none; }
+@media print {
+  body { background: #fff; }
+  .barra, .pestanas, .no-imprimir, .aviso, nextjs-portal { display: none !important; }
+  .solo-imprimir { display: block; }
+  .pagina { padding: 0; }
+  .panel { border: none; padding: 0; }
+  .tabla { font-size: 11pt; }
+  .tabla th, .tabla td { border: 1px solid #999; }
+}

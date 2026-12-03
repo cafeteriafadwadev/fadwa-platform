@@ -8,7 +8,9 @@ carga una sucursal con mesas y carta de ejemplo y deja el servicio en
 http://127.0.0.1:8000. El front se levanta aparte con
 `BACKEND_URL=http://127.0.0.1:8000 npm run dev` en `frontend/`.
 
-Usuarios de demo (clave DEMO_CLAVE): cajera, cocina, bodega.
+Usuarios de demo (clave DEMO_CLAVE): cajera, cocina, bodega y administra. `administra` usa
+verificación en dos pasos con el secreto sintético DEMO_TOTP: el código del momento se obtiene con
+`python -c "from servicio import totp; print(totp.codigo('<DEMO_TOTP>'))"`.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 EMP = "EMP-FADWA-DEMO"
 BASE = "fadwa_demo"
 DEMO_CLAVE = "demo-local-fadwa-sintetica"  # solo para la base local de demo
+DEMO_TOTP = "KRSXG5CEMVWW6RTBMR3WCVDFON2A2345"  # secreto sintético de la demo local, nunca real
 
 CARTA = [  # (id, nombre, precio, estación, receta en unidades del insumo)
     ("espresso", "Espresso", 2200, "barra", {"cafe": 9}),
@@ -95,7 +98,14 @@ def main() -> None:
                 c.execute("INSERT INTO proveedores (empresa_id, id, rut, razon_social) VALUES "
                           "(%s, 'PRV-DEMO', '76.543.210-3', 'Distribuidora Sintética')", (EMP,))
             print("Datos de bodega cargados.")
-    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega")
+        if not c.execute("SELECT 1 FROM membresias WHERE empresa_id = %s AND rol = 'administracion'", (EMP,)).fetchone():
+            with c.transaction():  # administración con dos pasos (sus pantallas lo exigen)
+                admin = seguridad.crear_usuario(c, EMP, "administra", "caja", DEMO_CLAVE)
+                c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, NULL, 'administracion')",
+                          (admin, EMP))
+                c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, admin))
+            print("Usuario de administración cargado.")
+    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

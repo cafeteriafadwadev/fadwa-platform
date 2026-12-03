@@ -11,7 +11,7 @@ de la idempotencia, evidencia de solo inserción y eventos en la bandeja de sali
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from .. import documento, importacion_productos as importacion
@@ -399,6 +399,82 @@ class Abastecimiento(Nucleo):
                       datos={"equipo": equipo, "temperatura": str(t), "fuera_de_rango": fuera})
         return {"registro_id": registro_id, "fuera_de_rango": fuera,
                 "excepcion_abierta": fuera and not (accion_correctiva or "").strip()}
+
+    def corregir_temperatura(self, actor: Actor, empresa_id: str, registro_id: str, temperatura_c, motivo: str, *,
+                             minimo_c=None, maximo_c=None, accion_correctiva: str | None = None,
+                             clave: str | None = None) -> dict:
+        """Corrige una lectura sin tocarla: queda una lectura nueva enlazada, con motivo y responsable."""
+        if not (motivo or "").strip():
+            raise TransicionInvalida("la corrección exige motivo")
+        with self.c.transaction():
+            fila = self.c.execute(
+                "SELECT sucursal_id, equipo, alimento, temporada, minimo_c, maximo_c FROM registros_temperatura "
+                "WHERE empresa_id = %s AND id = %s FOR UPDATE", (empresa_id, registro_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            sucursal_id, equipo, alimento, temporada, mn0, mx0 = fila
+            actor.exigir("registrar_temperatura", empresa_id, sucursal_id)
+            t = _dec(temperatura_c, "temperatura", Decimal(-100))
+            mn = mn0 if minimo_c in (None, "") else _dec(minimo_c, "mínimo", Decimal(-100))
+            mx = mx0 if maximo_c in (None, "") else _dec(maximo_c, "máximo", Decimal(-100))
+            if mn > mx:
+                raise TransicionInvalida("el mínimo no puede ser mayor que el máximo")
+
+            def operacion():
+                if self.c.execute("SELECT 1 FROM registros_temperatura WHERE empresa_id = %s AND corrige_a = %s",
+                                  (empresa_id, registro_id)).fetchone():
+                    raise TransicionInvalida("esa lectura ya fue corregida; corrige la corrección más reciente")
+                fuera = t < mn or t > mx
+                nuevo = _id("TMP")
+                self.c.execute(
+                    "INSERT INTO registros_temperatura (empresa_id, id, sucursal_id, equipo, alimento, temporada, temperatura_c, "
+                    "minimo_c, maximo_c, fuera_de_rango, accion_correctiva, actor, corrige_a, motivo_correccion) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, nuevo, sucursal_id, equipo, alimento, temporada, t, mn, mx, fuera, accion_correctiva,
+                     actor.usuario_id, registro_id, motivo.strip()))
+                if fuera:
+                    self._evento(empresa_id, "temperatura.fuera_de_rango", nuevo, registro_id,
+                                 {"sucursal": sucursal_id, "equipo": equipo, "temperatura": str(t),
+                                  "accion_correctiva": accion_correctiva})
+                self._auditar(actor, empresa_id, sucursal_id, "corregir_temperatura", "temperatura", nuevo,
+                              motivo=motivo.strip(), datos={"corrige_a": registro_id, "temperatura": str(t)})
+                return {"registro_id": nuevo, "corrige_a": registro_id, "fuera_de_rango": fuera,
+                        "excepcion_abierta": fuera and not (accion_correctiva or "").strip()}
+
+            return self._ejecutar(empresa_id, clave, "corregir_temperatura",
+                                  {"registro": registro_id, "t": str(t), "min": str(mn), "max": str(mx), "motivo": motivo,
+                                   "accion": accion_correctiva}, operacion)
+
+    def historial_temperaturas(self, actor: Actor, empresa_id: str, sucursal_id: str, desde: date, hasta: date) -> list[dict]:
+        """Todas las lecturas de la sucursal entre dos fechas de Chile (ambas incluidas), en orden de registro.
+        Incluye las corregidas: una fiscalización ve el dato original, la corrección y quién la hizo."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        desde, hasta = _fecha(desde), _fecha(hasta)
+        if desde is None or hasta is None or desde > hasta:
+            raise TransicionInvalida("período inválido")
+        if (hasta - desde).days > 366:
+            raise TransicionInvalida("el período no puede superar un año")
+        inicio = datetime.combine(desde, time.min, lotes.ZONA)
+        fin = datetime.combine(hasta + timedelta(days=1), time.min, lotes.ZONA)
+        filas = self.c.execute(
+            "SELECT r.id, r.creado_en, r.equipo, r.alimento, r.temporada, r.temperatura_c, r.minimo_c, r.maximo_c, "
+            "r.fuera_de_rango, r.accion_correctiva, COALESCE(u.nombre, r.actor), r.corrige_a, r.motivo_correccion, "
+            "(SELECT x.id FROM registros_temperatura x WHERE x.empresa_id = r.empresa_id AND x.corrige_a = r.id) "
+            "FROM registros_temperatura r LEFT JOIN usuarios u ON u.id = r.actor "
+            "WHERE r.empresa_id = %s AND r.sucursal_id = %s AND r.creado_en >= %s AND r.creado_en < %s "
+            "ORDER BY r.creado_en, r.id", (empresa_id, sucursal_id, inicio, fin)).fetchall()
+        resultado = []
+        for (i, creado, equipo, alimento, temporada, t, mn, mx, fuera, accion, responsable, corrige_a, motivo_c,
+             corregido_por) in filas:
+            local = creado.astimezone(lotes.ZONA)
+            resultado.append({
+                "registro_id": i, "fecha": local.date().isoformat(), "hora": local.strftime("%H:%M"),
+                "equipo": equipo, "alimento": alimento, "temporada": temporada, "temperatura_c": t,
+                "minimo_c": mn, "maximo_c": mx, "fuera_de_rango": fuera, "accion_correctiva": accion,
+                "responsable": responsable, "corrige_a": corrige_a, "motivo_correccion": motivo_c,
+                "corregido_por": corregido_por,
+                "excepcion_abierta": fuera and not (accion or "").strip() and corregido_por is None})
+        return resultado
 
     # ------------------------------------------------------------------ facturas y conciliación (RF-032, RF-070)
     def _diferencia(self, empresa_id, tipo, actor, *, orden_id=None, factura_id=None, insumo_id=None, esperado=None,
