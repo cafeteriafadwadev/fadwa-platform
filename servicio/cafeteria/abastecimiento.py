@@ -32,6 +32,14 @@ def _dec(valor, nombre: str, minimo: Decimal = Decimal(0)) -> Decimal:
     return d
 
 
+def clave_item(texto) -> str | None:
+    """Clave estable de un ítem del proveedor: espacios simples, minúsculas, sin bordes."""
+    if not texto:
+        return None
+    clave = " ".join(str(texto).split()).lower()[:120]
+    return clave or None
+
+
 def _fecha(valor) -> date | None:
     if valor in (None, ""):
         return None
@@ -478,12 +486,13 @@ class Abastecimiento(Nucleo):
 
     # ------------------------------------------------------------------ facturas y conciliación (RF-032, RF-070)
     def _diferencia(self, empresa_id, tipo, actor, *, orden_id=None, factura_id=None, insumo_id=None, esperado=None,
-                    observado=None) -> str:
+                    observado=None, factura_linea=None, item=None, descripcion=None) -> str:
         dif_id = _id("DIF")
         self.c.execute(
             "INSERT INTO diferencias_abastecimiento (empresa_id, id, orden_id, factura_id, insumo_id, tipo, esperado, observado, "
-            "responsable) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (empresa_id, dif_id, orden_id, factura_id, insumo_id, tipo, esperado, observado, actor.usuario_id))
+            "responsable, factura_linea, item, descripcion) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (empresa_id, dif_id, orden_id, factura_id, insumo_id, tipo, esperado, observado, actor.usuario_id,
+             factura_linea, item, descripcion))
         return dif_id
 
     def registrar_factura(self, actor: Actor, empresa_id: str, proveedor_id: str, tipo_dte: int, folio: str,
@@ -523,9 +532,9 @@ class Abastecimiento(Nucleo):
     def _conciliar(self, actor, empresa_id, factura_id, proveedor_id, orden_id, lineas) -> list[dict]:
         diferencias = []
 
-        def anotar(tipo, insumo_id, esperado, observado):
+        def anotar(tipo, insumo_id, esperado, observado, **extra):
             dif_id = self._diferencia(empresa_id, tipo, actor, orden_id=orden_id, factura_id=factura_id, insumo_id=insumo_id,
-                                      esperado=esperado, observado=observado)
+                                      esperado=esperado, observado=observado, **extra)
             diferencias.append({"diferencia_id": dif_id, "tipo": tipo, "insumo_id": insumo_id,
                                 "esperado": None if esperado is None else str(esperado),
                                 "observado": None if observado is None else str(observado)})
@@ -535,12 +544,14 @@ class Abastecimiento(Nucleo):
             pedido = {i: (c, p) for i, c, p in self.c.execute(
                 "SELECT insumo_id, cantidad, precio_unitario_clp FROM orden_lineas WHERE empresa_id = %s AND orden_id = %s",
                 (empresa_id, orden_id)).fetchall()}
-        for l in lineas:
+        for n, l in enumerate(lineas, start=1):
+            n = l.get("_linea", n)  # al reconciliar una sola línea se conserva su número en la factura
             insumo_id = l.get("insumo_id")
             cantidad = _dec(l["cantidad"], "cantidad")
             precio = None if l.get("precio_unitario_clp") is None else _dec(l["precio_unitario_clp"], "precio")
-            if not insumo_id:
-                anotar("sin_insumo", None, None, cantidad)
+            if not insumo_id:  # queda el ítem para asociarlo después a un insumo
+                anotar("sin_insumo", None, None, cantidad, factura_linea=n, item=l.get("item"),
+                       descripcion=l.get("descripcion"))
                 continue
             if precio is not None:  # la factura también informa el último precio comparable (RF-025)
                 self.c.execute("INSERT INTO precios_compra (empresa_id, insumo_id, proveedor_id, costo_unitario_clp, origen, "
@@ -555,10 +566,21 @@ class Abastecimiento(Nucleo):
                 "ON r.empresa_id = rl.empresa_id AND r.id = rl.recepcion_id WHERE rl.empresa_id = %s AND rl.insumo_id = %s "
                 "AND r.proveedor_id = %s AND (%s::text IS NULL OR r.orden_id = %s)",
                 (empresa_id, insumo_id, proveedor_id, orden_id, orden_id)).fetchone()[0]
-            if cantidad > recibido:
-                anotar("faltante", insumo_id, cantidad, recibido)  # se factura más de lo recibido conforme
-            elif cantidad < recibido:
-                anotar("excedente", insumo_id, cantidad, recibido)
+            # Lo ya facturado antes por ese proveedor (y orden) no vuelve a contar: una entrega puede venir en
+            # varias facturas. Una línea asociada después a un insumo cuenta con ese insumo.
+            facturado = self.c.execute(
+                "SELECT COALESCE(sum(fl.cantidad), 0) FROM factura_lineas fl JOIN facturas_compra f "
+                "ON f.empresa_id = fl.empresa_id AND f.id = fl.factura_id "
+                "LEFT JOIN diferencias_abastecimiento d ON d.empresa_id = fl.empresa_id AND d.factura_id = fl.factura_id "
+                "AND d.factura_linea = fl.linea AND d.tipo = 'sin_insumo' "
+                "WHERE fl.empresa_id = %s AND f.proveedor_id = %s AND f.id <> %s AND COALESCE(fl.insumo_id, d.insumo_id) = %s "
+                "AND (%s::text IS NULL OR f.orden_id = %s)",
+                (empresa_id, proveedor_id, factura_id, insumo_id, orden_id, orden_id)).fetchone()[0]
+            por_facturar = recibido - facturado
+            if cantidad > por_facturar:
+                anotar("faltante", insumo_id, cantidad, por_facturar)  # se factura más de lo recibido conforme
+            elif cantidad < por_facturar:
+                anotar("excedente", insumo_id, cantidad, por_facturar)
             if orden_id and precio is not None and pedido[insumo_id][1] is not None and precio != pedido[insumo_id][1]:
                 anotar("precio", insumo_id, pedido[insumo_id][1], precio)
         return diferencias
@@ -578,14 +600,57 @@ class Abastecimiento(Nucleo):
         for leido in leidos:
             doc = leido["documento"]
             proveedor = self.registrar_proveedor(actor, empresa_id, doc["emisor_rut"], doc.get("emisor_razon_social") or doc["emisor_rut"])
-            lineas = [{"descripcion": l["nombre"], "cantidad": l["cantidad"], "precio_unitario_clp": l.get("precio_unitario_clp"),
-                       "insumo_id": equivalencias.get(l.get("codigo") or "") or equivalencias.get(l["nombre"])}
-                      for l in leido["lineas"]]
+            guardadas = self._equivalencias_vigentes(empresa_id, proveedor["proveedor_id"])
+            lineas = []
+            for l in leido["lineas"]:
+                claves = [k for k in (clave_item(l.get("codigo")), clave_item(l["nombre"])) if k]
+                insumo = next((equivalencias.get(k) or guardadas.get(k) for k in claves
+                               if equivalencias.get(k) or guardadas.get(k)), None)
+                lineas.append({"descripcion": l["nombre"], "item": claves[0] if claves else None, "cantidad": l["cantidad"],
+                               "precio_unitario_clp": l.get("precio_unitario_clp"), "insumo_id": insumo})
             resultado.append(self.registrar_factura(
                 actor, empresa_id, proveedor["proveedor_id"], doc["tipo_dte"], str(doc["folio"]), lineas, orden_id=orden_id,
                 fecha_emision=doc.get("fecha_emision"), monto_neto_clp=doc.get("monto_neto_clp"), iva_clp=doc.get("iva_clp"),
                 monto_total_clp=doc.get("monto_total_clp"), origen="xml"))
         return resultado
+
+    def _equivalencias_vigentes(self, empresa_id: str, proveedor_id: str) -> dict[str, str]:
+        filas = self.c.execute(
+            "SELECT DISTINCT ON (item) item, insumo_id FROM cafeteria_equivalencias_proveedor WHERE empresa_id = %s AND proveedor_id = %s "
+            "ORDER BY item, id DESC", (empresa_id, proveedor_id)).fetchall()
+        return dict(filas)
+
+    def equivalencias(self, actor: Actor, empresa_id: str, proveedor_id: str) -> list[dict]:
+        actor.exigir("registrar_factura", empresa_id, None)
+        return [{"item": i, "insumo_id": ins} for i, ins in sorted(self._equivalencias_vigentes(empresa_id, proveedor_id).items())]
+
+    def asociar_item(self, actor: Actor, empresa_id: str, diferencia_id: str, insumo_id: str) -> dict:
+        """Resuelve una línea de factura sin insumo: guarda la equivalencia del ítem para las próximas
+        facturas del proveedor, cierra la diferencia y concilia esa línea contra lo recibido."""
+        actor.exigir("registrar_factura", empresa_id, None)
+        with self.c.transaction():
+            fila = self.c.execute(
+                "SELECT d.factura_id, d.factura_linea, d.item, d.orden_id, f.proveedor_id, fl.cantidad, fl.precio_unitario_clp, "
+                "fl.descripcion FROM diferencias_abastecimiento d JOIN facturas_compra f ON f.empresa_id = d.empresa_id "
+                "AND f.id = d.factura_id JOIN factura_lineas fl ON fl.empresa_id = d.empresa_id AND fl.factura_id = d.factura_id "
+                "AND fl.linea = d.factura_linea WHERE d.empresa_id = %s AND d.id = %s AND d.tipo = 'sin_insumo' "
+                "AND d.estado = 'abierta' FOR UPDATE OF d", (empresa_id, diferencia_id)).fetchone()
+            if fila is None:
+                raise TransicionInvalida("la diferencia no existe, no es de ítem sin insumo o ya fue resuelta")
+            factura_id, linea, item, orden_id, proveedor_id, cantidad, precio, descripcion = fila
+            if not self.c.execute("SELECT 1 FROM insumos WHERE empresa_id = %s AND id = %s", (empresa_id, insumo_id)).fetchone():
+                raise NoEncontrado("recurso no encontrado")
+            item = item or clave_item(descripcion)
+            self.c.execute("INSERT INTO cafeteria_equivalencias_proveedor (empresa_id, proveedor_id, item, insumo_id, creado_por) "
+                           "VALUES (%s, %s, %s, %s, %s)", (empresa_id, proveedor_id, item, insumo_id, actor.usuario_id))
+            self.c.execute("UPDATE diferencias_abastecimiento SET estado = 'aprobada', aprobado_por = %s, insumo_id = %s "
+                           "WHERE empresa_id = %s AND id = %s", (actor.usuario_id, insumo_id, empresa_id, diferencia_id))
+            nuevas = self._conciliar(actor, empresa_id, factura_id, proveedor_id, orden_id,
+                                     [{"insumo_id": insumo_id, "cantidad": cantidad, "precio_unitario_clp": precio,
+                                       "_linea": linea}])
+            self._auditar(actor, empresa_id, None, "asociar_item", "diferencia", diferencia_id,
+                          datos={"item": item, "insumo": insumo_id, "factura": factura_id})
+        return {"diferencia_id": diferencia_id, "item": item, "insumo_id": insumo_id, "diferencias": nuevas}
 
     def aprobar_diferencia(self, actor: Actor, empresa_id: str, diferencia_id: str) -> dict:
         actor.exigir("aprobar_diferencia", empresa_id, None)
@@ -600,11 +665,14 @@ class Abastecimiento(Nucleo):
 
     def diferencias_abiertas(self, actor: Actor, empresa_id: str) -> list[dict]:
         actor.exigir("ver", empresa_id, None)
-        filas = self.c.execute("SELECT id, tipo, orden_id, factura_id, insumo_id, esperado, observado, responsable, creado_en "
-                               "FROM diferencias_abastecimiento WHERE empresa_id = %s AND estado = 'abierta' ORDER BY creado_en",
-                               (empresa_id,)).fetchall()
+        filas = self.c.execute(
+            "SELECT d.id, d.tipo, d.orden_id, d.factura_id, d.insumo_id, d.esperado, d.observado, d.responsable, d.creado_en, "
+            "d.item, d.descripcion, f.folio, p.razon_social FROM diferencias_abastecimiento d "
+            "LEFT JOIN facturas_compra f ON f.empresa_id = d.empresa_id AND f.id = d.factura_id "
+            "LEFT JOIN proveedores p ON p.empresa_id = f.empresa_id AND p.id = f.proveedor_id "
+            "WHERE d.empresa_id = %s AND d.estado = 'abierta' ORDER BY d.creado_en", (empresa_id,)).fetchall()
         return [dict(zip(("diferencia_id", "tipo", "orden_id", "factura_id", "insumo_id", "esperado", "observado",
-                          "responsable", "creado_en"), f)) for f in filas]
+                          "responsable", "creado_en", "item", "descripcion", "folio", "proveedor"), f)) for f in filas]
 
     # ------------------------------------------------------------------ consultas para la pantalla de bodega
     def proveedores(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
