@@ -1,0 +1,513 @@
+"""Incremento 2 · abastecimiento de cafetería.
+
+Proveedores, órdenes de compra (RF-031), recepción física conforme con lotes,
+rechazo y cuarentena (RF-032, RF-023), porciones (RF-022), conteo con ajuste
+autorizado por Administración (RF-024), valorización con el último precio
+comparable (RF-025), temperaturas (RF-023) y facturas conciliadas contra orden y
+recepción (RF-032, RF-070). Una factura nunca mueve stock (D-01).
+
+Mismo patrón que el núcleo: cada comando en su transacción, autorización antes
+de la idempotencia, evidencia de solo inserción y eventos en la bandeja de salida.
+"""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from .. import documento, importacion_productos as importacion
+from ..core.permisos import Actor, NoEncontrado
+from . import lotes
+from .operacion import Nucleo, TransicionInvalida
+
+_id = lotes.nuevo_id
+
+
+def _dec(valor, nombre: str, minimo: Decimal = Decimal(0)) -> Decimal:
+    try:
+        d = Decimal(str(valor))
+    except Exception as error:  # noqa: BLE001 - entrada del usuario
+        raise TransicionInvalida(f"{nombre}: número inválido") from error
+    if d < minimo:
+        raise TransicionInvalida(f"{nombre}: no puede ser menor que {minimo}")
+    return d
+
+
+def _fecha(valor) -> date | None:
+    if valor in (None, ""):
+        return None
+    return valor if isinstance(valor, date) else date.fromisoformat(str(valor))
+
+
+class Abastecimiento(Nucleo):
+    # ------------------------------------------------------------------ proveedores e insumos
+    def registrar_proveedor(self, actor: Actor, empresa_id: str, rut: str, razon_social: str) -> dict:
+        actor.exigir("gestionar_proveedores", empresa_id, None)
+        try:
+            rut = documento.normalizar_rut(rut)
+        except documento.DocumentoInvalido as error:
+            raise TransicionInvalida(str(error)) from error
+        with self.c.transaction():
+            fila = self.c.execute(
+                "INSERT INTO proveedores (empresa_id, id, rut, razon_social) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (empresa_id, rut) DO UPDATE SET razon_social = EXCLUDED.razon_social RETURNING id",
+                (empresa_id, _id("PRV"), rut, razon_social.strip()),
+            ).fetchone()
+            self._auditar(actor, empresa_id, None, "registrar_proveedor", "proveedor", fila[0], datos={"rut": rut})
+        return {"proveedor_id": fila[0], "rut": rut}
+
+    def configurar_insumo(self, actor: Actor, empresa_id: str, insumo_id: str, *, plazo_interno_dias: int | None) -> dict:
+        actor.exigir("configurar_estructura", empresa_id, None)
+        with self.c.transaction():
+            fila = self.c.execute("UPDATE insumos SET plazo_interno_dias = %s WHERE empresa_id = %s AND id = %s RETURNING id",
+                                  (plazo_interno_dias, empresa_id, insumo_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            self._auditar(actor, empresa_id, None, "configurar_insumo", "insumo", insumo_id,
+                          datos={"plazo_interno_dias": plazo_interno_dias})
+        return {"insumo_id": insumo_id, "plazo_interno_dias": plazo_interno_dias}
+
+    # ------------------------------------------------------------------ órdenes de compra (RF-031)
+    def crear_orden(self, actor: Actor, empresa_id: str, sucursal_id: str, proveedor_id: str, lineas: list[dict],
+                    *, clave: str | None = None) -> dict:
+        actor.exigir("crear_orden", empresa_id, sucursal_id)
+        if not lineas:
+            raise TransicionInvalida("la orden necesita al menos una línea")
+        with self.c.transaction():
+            def operacion():
+                orden_id = _id("OC")
+                self.c.execute("INSERT INTO ordenes_compra (empresa_id, id, sucursal_id, proveedor_id, creado_por) "
+                               "VALUES (%s, %s, %s, %s, %s)", (empresa_id, orden_id, sucursal_id, proveedor_id, actor.usuario_id))
+                for n, l in enumerate(lineas, start=1):
+                    precio = l.get("precio_unitario_clp")
+                    self.c.execute(
+                        "INSERT INTO orden_lineas (empresa_id, orden_id, linea, insumo_id, cantidad, precio_unitario_clp) "
+                        "VALUES (%s, %s, %s, %s, %s, %s)",
+                        (empresa_id, orden_id, n, l["insumo_id"], _dec(l["cantidad"], "cantidad", Decimal("0.000001")),
+                         None if precio is None else _dec(precio, "precio")),
+                    )
+                self._auditar(actor, empresa_id, sucursal_id, "crear_orden", "orden", orden_id)
+                return {"orden_id": orden_id, "estado": "borrador"}
+
+            return self._ejecutar(empresa_id, clave, "crear_orden",
+                                  {"sucursal": sucursal_id, "proveedor": proveedor_id, "lineas": lineas}, operacion)
+
+    def _orden(self, actor, empresa_id, orden_id, accion, bloquear=True) -> dict:
+        fila = self.c.execute("SELECT id, sucursal_id, proveedor_id, estado, creado_por FROM ordenes_compra "
+                              "WHERE empresa_id = %s AND id = %s" + (" FOR UPDATE" if bloquear else ""),
+                              (empresa_id, orden_id)).fetchone()
+        if fila is None:
+            raise NoEncontrado("recurso no encontrado")
+        orden = dict(zip(("id", "sucursal_id", "proveedor_id", "estado", "creado_por"), fila))
+        actor.exigir(accion, empresa_id, orden["sucursal_id"])
+        return orden
+
+    def aprobar_orden(self, actor: Actor, empresa_id: str, orden_id: str) -> dict:
+        with self.c.transaction():
+            orden = self._orden(actor, empresa_id, orden_id, "aprobar_orden")
+            if orden["estado"] != "borrador":
+                raise TransicionInvalida(f"la orden está {orden['estado']}")
+            self.c.execute("UPDATE ordenes_compra SET estado = 'aprobada', aprobado_por = %s WHERE empresa_id = %s AND id = %s",
+                           (actor.usuario_id, empresa_id, orden_id))
+            self._auditar(actor, empresa_id, orden["sucursal_id"], "aprobar_orden", "orden", orden_id)
+        return {"orden_id": orden_id, "estado": "aprobada"}
+
+    def cancelar_orden(self, actor: Actor, empresa_id: str, orden_id: str, motivo: str) -> dict:
+        if not motivo.strip():
+            raise TransicionInvalida("la cancelación exige motivo")
+        with self.c.transaction():
+            orden = self._orden(actor, empresa_id, orden_id, "crear_orden")
+            if orden["estado"] in ("completa", "cancelada"):
+                raise TransicionInvalida(f"la orden está {orden['estado']}")
+            self.c.execute("UPDATE ordenes_compra SET estado = 'cancelada', motivo_cancelacion = %s WHERE empresa_id = %s AND id = %s",
+                           (motivo, empresa_id, orden_id))
+            self._auditar(actor, empresa_id, orden["sucursal_id"], "cancelar_orden", "orden", orden_id, motivo=motivo)
+        return {"orden_id": orden_id, "estado": "cancelada"}
+
+    def pendientes_orden(self, actor: Actor, empresa_id: str, orden_id: str) -> list[dict]:
+        """Por línea: pedido, recibido conforme (en unidades de compra) y pendiente (RF-032)."""
+        self._orden(actor, empresa_id, orden_id, "ver", bloquear=False)
+        filas = self.c.execute(
+            "SELECT ol.linea, ol.insumo_id, ol.cantidad, COALESCE(sum(rl.cantidad_conforme + rl.cantidad_cuarentena), 0) "
+            "FROM orden_lineas ol LEFT JOIN recepciones r ON r.empresa_id = ol.empresa_id AND r.orden_id = ol.orden_id "
+            "LEFT JOIN recepcion_lineas rl ON rl.empresa_id = r.empresa_id AND rl.recepcion_id = r.id AND rl.orden_linea = ol.linea "
+            "WHERE ol.empresa_id = %s AND ol.orden_id = %s GROUP BY ol.linea, ol.insumo_id, ol.cantidad ORDER BY ol.linea",
+            (empresa_id, orden_id),
+        ).fetchall()
+        return [{"linea": n, "insumo_id": i, "pedido": p, "recibido": r, "pendiente": max(p - r, Decimal(0))}
+                for n, i, p, r in filas]
+
+    # ------------------------------------------------------------------ recepción física (RF-032, RF-023, RF-022)
+    def registrar_recepcion(self, actor: Actor, empresa_id: str, sucursal_id: str, proveedor_id: str, lineas: list[dict],
+                            *, orden_id: str | None = None, fecha_recepcion=None, guia: str | None = None,
+                            clave: str | None = None) -> dict:
+        """Sube stock solo por lo recibido conforme. Cantidades en unidades de compra; `factor` las
+        convierte a la unidad del insumo (p. ej. 1 torta = 10 porciones)."""
+        actor.exigir("registrar_recepcion", empresa_id, sucursal_id)
+        if not lineas:
+            raise TransicionInvalida("la recepción necesita al menos una línea")
+        fecha = _fecha(fecha_recepcion) or lotes.hoy()
+        with self.c.transaction():
+            def operacion():
+                orden_lineas = {}
+                if orden_id:
+                    orden = self._orden(actor, empresa_id, orden_id, "registrar_recepcion")
+                    if orden["sucursal_id"] != sucursal_id or orden["proveedor_id"] != proveedor_id:
+                        raise TransicionInvalida("la orden es de otra sucursal o proveedor")
+                    if orden["estado"] not in ("aprobada", "parcial"):
+                        raise TransicionInvalida(f"la orden está {orden['estado']}")
+                    orden_lineas = {i: (n, p) for n, i, p in self.c.execute(
+                        "SELECT linea, insumo_id, precio_unitario_clp FROM orden_lineas WHERE empresa_id = %s AND orden_id = %s",
+                        (empresa_id, orden_id)).fetchall()}
+                recepcion_id = _id("REC")
+                self.c.execute(
+                    "INSERT INTO recepciones (empresa_id, id, sucursal_id, proveedor_id, orden_id, fecha_recepcion, "
+                    "guia_o_documento, actor) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, recepcion_id, sucursal_id, proveedor_id, orden_id, fecha, guia, actor.usuario_id),
+                )
+                resultado = []
+                for n, l in enumerate(lineas, start=1):
+                    insumo_id = l["insumo_id"]
+                    plazo = self.c.execute("SELECT plazo_interno_dias FROM insumos WHERE empresa_id = %s AND id = %s",
+                                           (empresa_id, insumo_id)).fetchone()
+                    if plazo is None:
+                        raise NoEncontrado("recurso no encontrado")
+                    recibida = _dec(l["recibida"], "recibida")
+                    rechazada = _dec(l.get("rechazada", 0), "rechazada")
+                    cuarentena = _dec(l.get("cuarentena", 0), "cuarentena")
+                    conforme = _dec(l.get("conforme", recibida - rechazada - cuarentena), "conforme")
+                    if conforme + rechazada + cuarentena != recibida:
+                        raise TransicionInvalida("conforme, rechazada y cuarentena deben sumar lo recibido")
+                    if (rechazada > 0 or cuarentena > 0) and not (l.get("motivo") or "").strip():
+                        raise TransicionInvalida("el rechazo o la cuarentena exigen motivo")
+                    factor = _dec(l.get("factor", 1), "factor", Decimal("0.000001"))
+                    costo_compra = l.get("costo_unitario_clp")
+                    if costo_compra is None and insumo_id in orden_lineas:
+                        costo_compra = orden_lineas[insumo_id][1]  # precio pactado en la orden
+                    costo_insumo = None if costo_compra is None else _dec(costo_compra, "costo") / factor
+                    datos_lote = dict(fecha_recepcion=fecha, recepcion_id=recepcion_id,
+                                      lote_proveedor=l.get("lote_proveedor"), elaboracion=_fecha(l.get("elaboracion")),
+                                      vencimiento=_fecha(l.get("vencimiento")), plazo_interno_dias=plazo[0],
+                                      factor=factor, costo_unitario=costo_insumo)
+                    lote_id = lote_cuarentena = limite = None
+                    if conforme > 0:
+                        lote_id, limite = lotes.crear_lote(self.c, empresa_id, sucursal_id, insumo_id,
+                                                           unidades_compra=conforme, **datos_lote)
+                        self.c.execute(
+                            "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, lote_id, "
+                            "recepcion_id, costo_unitario_clp, actor) VALUES (%s, %s, %s, %s, 'recepcion', %s, %s, %s, %s)",
+                            (empresa_id, sucursal_id, insumo_id, conforme * factor, lote_id, recepcion_id, costo_insumo,
+                             actor.usuario_id),
+                        )
+                    if cuarentena > 0:
+                        lote_cuarentena, limite_c = lotes.crear_lote(self.c, empresa_id, sucursal_id, insumo_id,
+                                                                     unidades_compra=cuarentena, **datos_lote)
+                        lotes.estado_lote(self.c, empresa_id, lote_cuarentena, "cuarentena", l.get("motivo") or "", actor.usuario_id)
+                        limite = limite or limite_c
+                    self.c.execute(
+                        "INSERT INTO recepcion_lineas (empresa_id, recepcion_id, linea, insumo_id, orden_linea, cantidad_recibida, "
+                        "cantidad_conforme, cantidad_rechazada, cantidad_cuarentena, lote_id, lote_cuarentena_id, motivo) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                        (empresa_id, recepcion_id, n, insumo_id, orden_lineas.get(insumo_id, (None,))[0], recibida, conforme,
+                         rechazada, cuarentena, lote_id, lote_cuarentena, l.get("motivo")),
+                    )
+                    if costo_compra is not None:
+                        self.c.execute(
+                            "INSERT INTO precios_compra (empresa_id, insumo_id, proveedor_id, costo_unitario_clp, origen, referencia) "
+                            "VALUES (%s, %s, %s, %s, 'recepcion', %s)",
+                            (empresa_id, insumo_id, proveedor_id, costo_insumo, recepcion_id),
+                        )
+                    if rechazada > 0:
+                        self._diferencia(empresa_id, "rechazo", actor, orden_id=orden_id, insumo_id=insumo_id,
+                                         esperado=recibida, observado=conforme + cuarentena)
+                    if orden_id and insumo_id not in orden_lineas:
+                        self._diferencia(empresa_id, "sin_orden", actor, orden_id=orden_id, insumo_id=insumo_id,
+                                         esperado=Decimal(0), observado=recibida)
+                    resultado.append({"insumo_id": insumo_id, "lote_id": lote_id, "lote_cuarentena_id": lote_cuarentena,
+                                      "conforme": str(conforme), "fecha_limite": limite.isoformat() if limite else None,
+                                      "vencido_al_recibir": bool(limite and limite < fecha)})
+                if orden_id:
+                    pendientes = self.pendientes_orden(actor, empresa_id, orden_id)
+                    estado = "completa" if all(p["pendiente"] == 0 for p in pendientes) else "parcial"
+                    self.c.execute("UPDATE ordenes_compra SET estado = %s WHERE empresa_id = %s AND id = %s",
+                                   (estado, empresa_id, orden_id))
+                self._auditar(actor, empresa_id, sucursal_id, "registrar_recepcion", "recepcion", recepcion_id)
+                self._evento(empresa_id, "recepcion.registrada", recepcion_id, recepcion_id,
+                             {"sucursal": sucursal_id, "orden": orden_id})
+                return {"recepcion_id": recepcion_id, "lineas": resultado}
+
+            return self._ejecutar(empresa_id, clave, "registrar_recepcion",
+                                  {"sucursal": sucursal_id, "proveedor": proveedor_id, "orden": orden_id,
+                                   "fecha": fecha.isoformat(), "lineas": lineas}, operacion)
+
+    def resolver_cuarentena(self, actor: Actor, empresa_id: str, lote_id: str, decision: str, motivo: str) -> dict:
+        """Administración libera (entra al stock) o bloquea (queda fuera, inmovilizado o para devolver)."""
+        if decision not in ("disponible", "bloqueado") or not motivo.strip():
+            raise TransicionInvalida("decisión disponible o bloqueado, con motivo")
+        with self.c.transaction():
+            fila = self.c.execute(
+                "SELECT l.sucursal_id, l.insumo_id, l.unidades_compra * l.factor_conversion, l.costo_unitario_clp, l.recepcion_id, "
+                f"{lotes.ESTADO_LOTE} FROM lotes l WHERE l.empresa_id = %s AND l.id = %s FOR UPDATE",
+                (empresa_id, lote_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            sucursal_id, insumo_id, cantidad, costo, recepcion_id, estado = fila
+            actor.exigir("liberar_cuarentena", empresa_id, sucursal_id)
+            if estado != "cuarentena":
+                raise TransicionInvalida(f"el lote está {estado}")
+            lotes.estado_lote(self.c, empresa_id, lote_id, decision, motivo, actor.usuario_id)
+            if decision == "disponible":
+                self.c.execute(
+                    "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, lote_id, recepcion_id, "
+                    "costo_unitario_clp, actor) VALUES (%s, %s, %s, %s, 'liberacion_cuarentena', %s, %s, %s, %s)",
+                    (empresa_id, sucursal_id, insumo_id, cantidad, lote_id, recepcion_id, costo, actor.usuario_id))
+            self._auditar(actor, empresa_id, sucursal_id, "resolver_cuarentena", "lote", lote_id, motivo=motivo,
+                          datos={"decision": decision})
+        return {"lote_id": lote_id, "estado": decision}
+
+    def bloquear_lote(self, actor: Actor, empresa_id: str, lote_id: str, motivo: str) -> dict:
+        """Reclamo con permanencia (RF-033): el lote queda fuera del stock vendible sin salida física."""
+        with self.c.transaction():
+            fila = self.c.execute("SELECT sucursal_id FROM lotes WHERE empresa_id = %s AND id = %s", (empresa_id, lote_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            actor.exigir("liberar_cuarentena", empresa_id, fila[0])
+            lotes.estado_lote(self.c, empresa_id, lote_id, "bloqueado", motivo, actor.usuario_id)
+            self._auditar(actor, empresa_id, fila[0], "bloquear_lote", "lote", lote_id, motivo=motivo)
+        return {"lote_id": lote_id, "estado": "bloqueado"}
+
+    def lotes_insumo(self, actor: Actor, empresa_id: str, sucursal_id: str, insumo_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT l.id, l.lote_proveedor, l.fecha_recepcion, l.fecha_limite, l.unidades_compra, l.factor_conversion, "
+            f"l.costo_unitario_clp, {lotes.ESTADO_LOTE}, "
+            "(SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id) "
+            "FROM lotes l WHERE l.empresa_id = %s AND l.sucursal_id = %s AND l.insumo_id = %s "
+            "ORDER BY l.fecha_limite NULLS LAST, l.fecha_recepcion, l.id",
+            (empresa_id, sucursal_id, insumo_id)).fetchall()
+        hoy = lotes.hoy()
+        return [{"lote_id": i, "lote_proveedor": lp, "fecha_recepcion": fr, "fecha_limite": fl, "unidades_compra": uc,
+                 "factor": f, "costo_unitario_clp": c, "estado": "vencido" if fl and fl < hoy and e == "disponible" else e,
+                 "saldo": s} for i, lp, fr, fl, uc, f, c, e, s in filas]
+
+    # ------------------------------------------------------------------ conteo y ajuste (RF-024)
+    def registrar_conteo(self, actor: Actor, empresa_id: str, sucursal_id: str, insumo_id: str, cantidad_fisica,
+                         causa: str, *, clave: str | None = None) -> dict:
+        actor.exigir("registrar_conteo", empresa_id, sucursal_id)
+        fisica = _dec(cantidad_fisica, "cantidad física")
+        with self.c.transaction():
+            def operacion():
+                saldo = self.c.execute("SELECT COALESCE(sum(cantidad), 0) FROM movimientos_kardex "
+                                       "WHERE empresa_id = %s AND sucursal_id = %s AND insumo_id = %s",
+                                       (empresa_id, sucursal_id, insumo_id)).fetchone()[0]
+                conteo_id = _id("CNT")
+                self.c.execute(
+                    "INSERT INTO conteos_inventario (empresa_id, id, sucursal_id, insumo_id, cantidad_fisica, saldo_sistema, "
+                    "causa, registrado_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, conteo_id, sucursal_id, insumo_id, fisica, saldo, causa, actor.usuario_id))
+                diferencia = fisica - saldo
+                if diferencia != 0:  # aviso a Administración por la bandeja de salida
+                    self._evento(empresa_id, "conteo.diferencia", conteo_id, conteo_id,
+                                 {"sucursal": sucursal_id, "insumo": insumo_id, "diferencia": str(diferencia)})
+                self._auditar(actor, empresa_id, sucursal_id, "registrar_conteo", "conteo", conteo_id, motivo=causa)
+                return {"conteo_id": conteo_id, "saldo_sistema": str(saldo), "diferencia": str(diferencia)}
+
+            return self._ejecutar(empresa_id, clave, "registrar_conteo",
+                                  {"sucursal": sucursal_id, "insumo": insumo_id, "fisica": str(fisica), "causa": causa}, operacion)
+
+    def resolver_conteo(self, actor: Actor, empresa_id: str, conteo_id: str, decision: str, motivo: str) -> dict:
+        """Solo Administración aprueba y ejecuta el ajuste; queda enlazado al conteo."""
+        if decision not in ("aprobado", "rechazado") or not motivo.strip():
+            raise TransicionInvalida("decisión aprobado o rechazado, con motivo")
+        with self.c.transaction():
+            fila = self.c.execute("SELECT sucursal_id, insumo_id, cantidad_fisica, saldo_sistema FROM conteos_inventario "
+                                  "WHERE empresa_id = %s AND id = %s FOR UPDATE", (empresa_id, conteo_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            sucursal_id, insumo_id, fisica, saldo_al_contar = fila
+            actor.exigir("aprobar_ajuste", empresa_id, sucursal_id)
+            if self.c.execute("SELECT 1 FROM ajustes_inventario WHERE empresa_id = %s AND conteo_id = %s",
+                              (empresa_id, conteo_id)).fetchone():
+                raise TransicionInvalida("el conteo ya fue resuelto")
+            diferencia = fisica - saldo_al_contar
+            costo = lotes.costo_vigente(self.c, empresa_id, insumo_id)
+            ajuste_id = _id("AJU")
+            self.c.execute(
+                "INSERT INTO ajustes_inventario (empresa_id, id, conteo_id, decision, cantidad, costo_gerencial_clp, motivo, "
+                "autorizado_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (empresa_id, ajuste_id, conteo_id, decision, diferencia if decision == "aprobado" else 0,
+                 None if costo is None or decision != "aprobado" else costo * diferencia, motivo, actor.usuario_id))
+            if decision == "aprobado" and diferencia < 0:
+                lotes.consumir(self.c, empresa_id, sucursal_id, insumo_id, -diferencia, "ajuste", actor.usuario_id,
+                               ajuste_id=ajuste_id)
+            elif decision == "aprobado" and diferencia > 0:
+                lote_id, _ = lotes.crear_lote(self.c, empresa_id, sucursal_id, insumo_id, fecha_recepcion=lotes.hoy(),
+                                              lote_proveedor="ajuste de conteo", costo_unitario=costo)
+                self.c.execute(
+                    "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, lote_id, ajuste_id, "
+                    "costo_unitario_clp, actor) VALUES (%s, %s, %s, %s, 'ajuste', %s, %s, %s, %s)",
+                    (empresa_id, sucursal_id, insumo_id, diferencia, lote_id, ajuste_id, costo, actor.usuario_id))
+            self._auditar(actor, empresa_id, sucursal_id, "resolver_conteo", "conteo", conteo_id, motivo=motivo,
+                          datos={"decision": decision, "ajuste": ajuste_id})
+        return {"ajuste_id": ajuste_id, "decision": decision, "cantidad": str(diferencia if decision == "aprobado" else 0),
+                "costo_gerencial_clp": None if costo is None or decision != "aprobado" else str(costo * diferencia)}
+
+    def informe_ajustes(self, actor: Actor, empresa_id: str, sucursal_id: str, anio: int, mes: int) -> list[dict]:
+        """Informe mensual: sucursal, causa, cantidad, costo gerencial y autorización, enlazados al conteo."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT c.id, c.insumo_id, c.causa, c.registrado_por, a.id, a.decision, a.cantidad, a.costo_gerencial_clp, "
+            "a.autorizado_por, a.motivo FROM conteos_inventario c "
+            "LEFT JOIN ajustes_inventario a ON a.empresa_id = c.empresa_id AND a.conteo_id = c.id "
+            "WHERE c.empresa_id = %s AND c.sucursal_id = %s AND extract(year FROM c.creado_en) = %s "
+            "AND extract(month FROM c.creado_en) = %s ORDER BY c.creado_en",
+            (empresa_id, sucursal_id, anio, mes)).fetchall()
+        return [dict(zip(("conteo_id", "insumo_id", "causa", "contado_por", "ajuste_id", "decision", "cantidad",
+                          "costo_gerencial_clp", "autorizado_por", "motivo_autorizacion"), f)) for f in filas]
+
+    # ------------------------------------------------------------------ temperaturas (RF-023)
+    def registrar_temperatura(self, actor: Actor, empresa_id: str, sucursal_id: str, equipo: str, temperatura_c,
+                              minimo_c, maximo_c, temporada: str, *, alimento: str | None = None,
+                              accion_correctiva: str | None = None) -> dict:
+        actor.exigir("registrar_temperatura", empresa_id, sucursal_id)
+        t, mn, mx = (_dec(v, n, Decimal(-100)) for v, n in ((temperatura_c, "temperatura"), (minimo_c, "mínimo"), (maximo_c, "máximo")))
+        fuera = t < mn or t > mx
+        with self.c.transaction():
+            registro_id = _id("TMP")
+            self.c.execute(
+                "INSERT INTO registros_temperatura (empresa_id, id, sucursal_id, equipo, alimento, temporada, temperatura_c, "
+                "minimo_c, maximo_c, fuera_de_rango, accion_correctiva, actor) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (empresa_id, registro_id, sucursal_id, equipo, alimento, temporada, t, mn, mx, fuera, accion_correctiva,
+                 actor.usuario_id))
+            if fuera:  # excepción trazable, con o sin acción correctiva registrada
+                self._evento(empresa_id, "temperatura.fuera_de_rango", registro_id, registro_id,
+                             {"sucursal": sucursal_id, "equipo": equipo, "temperatura": str(t),
+                              "accion_correctiva": accion_correctiva})
+        return {"registro_id": registro_id, "fuera_de_rango": fuera,
+                "excepcion_abierta": fuera and not (accion_correctiva or "").strip()}
+
+    # ------------------------------------------------------------------ facturas y conciliación (RF-032, RF-070)
+    def _diferencia(self, empresa_id, tipo, actor, *, orden_id=None, factura_id=None, insumo_id=None, esperado=None,
+                    observado=None) -> str:
+        dif_id = _id("DIF")
+        self.c.execute(
+            "INSERT INTO diferencias_abastecimiento (empresa_id, id, orden_id, factura_id, insumo_id, tipo, esperado, observado, "
+            "responsable) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (empresa_id, dif_id, orden_id, factura_id, insumo_id, tipo, esperado, observado, actor.usuario_id))
+        return dif_id
+
+    def registrar_factura(self, actor: Actor, empresa_id: str, proveedor_id: str, tipo_dte: int, folio: str,
+                          lineas: list[dict], *, orden_id: str | None = None, fecha_emision=None, monto_neto_clp=None,
+                          iva_clp=None, monto_total_clp=None, origen: str = "manual", clave: str | None = None) -> dict:
+        """Registra la factura y la concilia por línea contra la orden y lo recibido. No toca el stock."""
+        actor.exigir("registrar_factura", empresa_id, None)
+        with self.c.transaction():
+            def operacion():
+                existe = self.c.execute("SELECT id FROM facturas_compra WHERE empresa_id = %s AND proveedor_id = %s "
+                                        "AND tipo_dte = %s AND folio = %s", (empresa_id, proveedor_id, tipo_dte, folio)).fetchone()
+                if existe:
+                    return {"factura_id": existe[0], "repetida": True, "diferencias": []}
+                factura_id = _id("FAC")
+                self.c.execute(
+                    "INSERT INTO facturas_compra (empresa_id, id, proveedor_id, tipo_dte, folio, fecha_emision, orden_id, "
+                    "monto_neto_clp, iva_clp, monto_total_clp, origen, actor) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, factura_id, proveedor_id, tipo_dte, folio, _fecha(fecha_emision), orden_id, monto_neto_clp,
+                     iva_clp, monto_total_clp, origen, actor.usuario_id))
+                for n, l in enumerate(lineas, start=1):
+                    precio = l.get("precio_unitario_clp")
+                    self.c.execute(
+                        "INSERT INTO factura_lineas (empresa_id, factura_id, linea, descripcion, insumo_id, cantidad, precio_unitario_clp) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                        (empresa_id, factura_id, n, l.get("descripcion") or l.get("insumo_id") or "sin descripción",
+                         l.get("insumo_id"), _dec(l["cantidad"], "cantidad", Decimal("0.000001")),
+                         None if precio is None else _dec(precio, "precio")))
+                diferencias = self._conciliar(actor, empresa_id, factura_id, proveedor_id, orden_id, lineas)
+                self._auditar(actor, empresa_id, None, "registrar_factura", "factura", factura_id,
+                              datos={"folio": folio, "diferencias": len(diferencias)})
+                return {"factura_id": factura_id, "repetida": False, "diferencias": diferencias}
+
+            return self._ejecutar(empresa_id, clave, "registrar_factura",
+                                  {"proveedor": proveedor_id, "tipo": tipo_dte, "folio": folio, "lineas": lineas,
+                                   "orden": orden_id}, operacion)
+
+    def _conciliar(self, actor, empresa_id, factura_id, proveedor_id, orden_id, lineas) -> list[dict]:
+        diferencias = []
+
+        def anotar(tipo, insumo_id, esperado, observado):
+            dif_id = self._diferencia(empresa_id, tipo, actor, orden_id=orden_id, factura_id=factura_id, insumo_id=insumo_id,
+                                      esperado=esperado, observado=observado)
+            diferencias.append({"diferencia_id": dif_id, "tipo": tipo, "insumo_id": insumo_id,
+                                "esperado": None if esperado is None else str(esperado),
+                                "observado": None if observado is None else str(observado)})
+
+        pedido = {}
+        if orden_id:
+            pedido = {i: (c, p) for i, c, p in self.c.execute(
+                "SELECT insumo_id, cantidad, precio_unitario_clp FROM orden_lineas WHERE empresa_id = %s AND orden_id = %s",
+                (empresa_id, orden_id)).fetchall()}
+        for l in lineas:
+            insumo_id = l.get("insumo_id")
+            cantidad = _dec(l["cantidad"], "cantidad")
+            precio = None if l.get("precio_unitario_clp") is None else _dec(l["precio_unitario_clp"], "precio")
+            if not insumo_id:
+                anotar("sin_insumo", None, None, cantidad)
+                continue
+            if precio is not None:  # la factura también informa el último precio comparable (RF-025)
+                self.c.execute("INSERT INTO precios_compra (empresa_id, insumo_id, proveedor_id, costo_unitario_clp, origen, "
+                               "referencia) VALUES (%s, %s, %s, %s, 'factura', %s)",
+                               (empresa_id, insumo_id, proveedor_id, precio, factura_id))
+            if orden_id and insumo_id not in pedido:
+                anotar("sin_orden", insumo_id, Decimal(0), cantidad)
+                continue
+            # Recibido conforme (unidades de compra) del proveedor para esa orden o, sin orden, en total.
+            recibido = self.c.execute(
+                "SELECT COALESCE(sum(rl.cantidad_conforme), 0) FROM recepcion_lineas rl JOIN recepciones r "
+                "ON r.empresa_id = rl.empresa_id AND r.id = rl.recepcion_id WHERE rl.empresa_id = %s AND rl.insumo_id = %s "
+                "AND r.proveedor_id = %s AND (%s::text IS NULL OR r.orden_id = %s)",
+                (empresa_id, insumo_id, proveedor_id, orden_id, orden_id)).fetchone()[0]
+            if cantidad > recibido:
+                anotar("faltante", insumo_id, cantidad, recibido)  # se factura más de lo recibido conforme
+            elif cantidad < recibido:
+                anotar("excedente", insumo_id, cantidad, recibido)
+            if orden_id and precio is not None and pedido[insumo_id][1] is not None and precio != pedido[insumo_id][1]:
+                anotar("precio", insumo_id, pedido[insumo_id][1], precio)
+        return diferencias
+
+    def registrar_factura_xml(self, actor: Actor, empresa_id: str, contenido: bytes, equivalencias: dict[str, str],
+                              *, orden_id: str | None = None) -> list[dict]:
+        """Lee el XML del SII (reutiliza el lector de Herencia) y registra cada factura.
+        `equivalencias`: código o nombre del ítem del proveedor → insumo. Sin equivalencia queda `sin_insumo`."""
+        actor.exigir("registrar_factura", empresa_id, None)
+        raiz = importacion._raiz_xml(contenido)
+        resultado = []
+        for nodo in importacion.documentos_xml(raiz)[:50]:
+            leido = importacion.leer_documento_dte(nodo, importacion.TIPOS_DTE)
+            doc = leido["documento"]
+            proveedor = self.registrar_proveedor(actor, empresa_id, doc["emisor_rut"], doc.get("emisor_razon_social") or doc["emisor_rut"])
+            lineas = [{"descripcion": l["nombre"], "cantidad": l["cantidad"], "precio_unitario_clp": l.get("precio_unitario_clp"),
+                       "insumo_id": equivalencias.get(l.get("codigo") or "") or equivalencias.get(l["nombre"])}
+                      for l in leido["lineas"]]
+            resultado.append(self.registrar_factura(
+                actor, empresa_id, proveedor["proveedor_id"], doc["tipo_dte"], str(doc["folio"]), lineas, orden_id=orden_id,
+                fecha_emision=doc.get("fecha_emision"), monto_neto_clp=doc.get("monto_neto_clp"), iva_clp=doc.get("iva_clp"),
+                monto_total_clp=doc.get("monto_total_clp"), origen="xml"))
+        return resultado
+
+    def aprobar_diferencia(self, actor: Actor, empresa_id: str, diferencia_id: str) -> dict:
+        actor.exigir("aprobar_diferencia", empresa_id, None)
+        with self.c.transaction():
+            fila = self.c.execute("UPDATE diferencias_abastecimiento SET estado = 'aprobada', aprobado_por = %s "
+                                  "WHERE empresa_id = %s AND id = %s AND estado = 'abierta' RETURNING id",
+                                  (actor.usuario_id, empresa_id, diferencia_id)).fetchone()
+            if fila is None:
+                raise TransicionInvalida("la diferencia no existe o ya fue aprobada")
+            self._auditar(actor, empresa_id, None, "aprobar_diferencia", "diferencia", diferencia_id)
+        return {"diferencia_id": diferencia_id, "estado": "aprobada"}
+
+    def diferencias_abiertas(self, actor: Actor, empresa_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, None)
+        filas = self.c.execute("SELECT id, tipo, orden_id, factura_id, insumo_id, esperado, observado, responsable, creado_en "
+                               "FROM diferencias_abastecimiento WHERE empresa_id = %s AND estado = 'abierta' ORDER BY creado_en",
+                               (empresa_id,)).fetchall()
+        return [dict(zip(("diferencia_id", "tipo", "orden_id", "factura_id", "insumo_id", "esperado", "observado",
+                          "responsable", "creado_en"), f)) for f in filas]

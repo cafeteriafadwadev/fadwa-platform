@@ -25,6 +25,7 @@ from decimal import Decimal
 
 from .. import idempotencia
 from ..core.permisos import Actor, Denegado, NoEncontrado
+from . import lotes
 
 MEDIOS = ("efectivo", "tarjeta", "transferencia")
 
@@ -123,17 +124,17 @@ class Nucleo:
         ).fetchone()
         if fila is None:
             return False
-        # Receta congelada: la de la versión del producto aplicada en la línea.
-        self.c.execute(
-            "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, salida_id, costo_unitario_clp, actor) "
-            "SELECT u.empresa_id, u.sucursal_id, r.insumo_id, -r.cantidad, %s, %s, i.costo_referencia_clp, %s "
-            "FROM unidades_consumo u "
+        # Receta congelada: la de la versión del producto aplicada en la línea. Consumo por lote (FEFO),
+        # insumos en orden fijo para que dos salidas simultáneas bloqueen lotes en el mismo orden.
+        receta = self.c.execute(
+            "SELECT r.insumo_id, r.cantidad FROM unidades_consumo u "
             "JOIN lineas_cuenta l ON l.empresa_id = u.empresa_id AND l.id = u.linea_id "
             "JOIN receta_lineas r ON r.empresa_id = l.empresa_id AND r.producto_id = l.producto_id AND r.version = l.producto_version "
-            "JOIN insumos i ON i.empresa_id = r.empresa_id AND i.id = r.insumo_id "
-            "WHERE u.empresa_id = %s AND u.id = %s",
-            (causa, salida_id, actor.usuario_id, empresa_id, unidad_id),
-        )
+            "WHERE u.empresa_id = %s AND u.id = %s ORDER BY r.insumo_id",
+            (empresa_id, unidad_id),
+        ).fetchall()
+        for insumo_id, cantidad in receta:
+            lotes.consumir(self.c, empresa_id, sucursal_id, insumo_id, cantidad, causa, actor.usuario_id, salida_id=salida_id)
         return True
 
     # ------------------------------------------------------------------ catálogo (RF-010)
@@ -580,15 +581,19 @@ class Nucleo:
     def inventario_inicial(self, actor: Actor, empresa_id: str, sucursal_id: str, cantidades: dict[str, Decimal | str]) -> None:
         actor.exigir("inventario_inicial", empresa_id, sucursal_id)
         with self.c.transaction():
+            hoy = lotes.hoy()
             for insumo_id, cantidad in cantidades.items():
                 costo = self.c.execute("SELECT costo_referencia_clp FROM insumos WHERE empresa_id = %s AND id = %s",
                                        (empresa_id, insumo_id)).fetchone()
                 if costo is None:
                     raise NoEncontrado("recurso no encontrado")
+                # El inventario inicial también es un lote (sin vencimiento conocido) para que el FEFO lo vea.
+                lote_id, _ = lotes.crear_lote(self.c, empresa_id, sucursal_id, insumo_id, fecha_recepcion=hoy,
+                                              lote_proveedor="inventario inicial", costo_unitario=costo[0])
                 self.c.execute(
-                    "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, costo_unitario_clp, actor) "
-                    "VALUES (%s, %s, %s, %s, 'inventario_inicial', %s, %s)",
-                    (empresa_id, sucursal_id, insumo_id, Decimal(str(cantidad)), costo[0], actor.usuario_id),
+                    "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, costo_unitario_clp, "
+                    "lote_id, actor) VALUES (%s, %s, %s, %s, 'inventario_inicial', %s, %s, %s)",
+                    (empresa_id, sucursal_id, insumo_id, Decimal(str(cantidad)), costo[0], lote_id, actor.usuario_id),
                 )
             self._auditar(actor, empresa_id, sucursal_id, "inventario_inicial", "sucursal", sucursal_id,
                           datos={k: str(v) for k, v in cantidades.items()})

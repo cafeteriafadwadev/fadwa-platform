@@ -14,16 +14,20 @@ from dataclasses import dataclass
 # restringidas; finanzas concilia y gestiona deuda; gerencia aprueba cambios de
 # negocio; auditoría lee su ámbito.
 PERMISOS: dict[str, frozenset[str]] = {
-    "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago"}),
-    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega"}),
-    "bodega": frozenset({"ver", "inventario_inicial"}),
+    "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
+                       "registrar_conteo"}),
+    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura"}),
+    "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura"}),
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
         "inventario_inicial", "configurar_estructura", "revertir_pago",
+        # Incremento 2 · abastecimiento
+        "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
+        "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
     }),
-    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura"}),
+    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura"}),
+    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden"}),
     "auditoria": frozenset({"ver"}),
 }
 
