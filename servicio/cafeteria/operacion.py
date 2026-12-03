@@ -659,7 +659,7 @@ class Nucleo:
         """Pantalla de cocina o barra (KDS): unidades enviadas o preparadas, y cancelaciones recientes como aviso."""
         actor.exigir("ver", empresa_id, sucursal_id)
         filas = self.c.execute(
-            "SELECT co.id, co.revision, c.mesa_id, c.responsable, u.id, p.nombre, l.observacion, u.estado, co.creado_en "
+            "SELECT co.id, co.revision, c.mesa_id, m.nombre, c.responsable, u.id, p.nombre, l.observacion, u.estado, co.creado_en "
             "FROM unidades_consumo u "
             "JOIN cuentas c ON c.empresa_id = u.empresa_id AND c.id = u.cuenta_id "
             "JOIN lineas_cuenta l ON l.empresa_id = u.empresa_id AND l.id = u.linea_id "
@@ -667,14 +667,15 @@ class Nucleo:
             "JOIN LATERAL (SELECT e.comanda_id FROM comanda_eventos e WHERE e.empresa_id = u.empresa_id AND e.unidad_id = u.id "
             "  AND e.evento = 'enviada' ORDER BY e.id DESC LIMIT 1) ult ON true "
             "JOIN comandas co ON co.empresa_id = u.empresa_id AND co.id = ult.comanda_id "
+            "LEFT JOIN mesas m ON m.empresa_id = c.empresa_id AND m.sucursal_id = c.sucursal_id AND m.id = c.mesa_id "
             "WHERE u.empresa_id = %s AND u.sucursal_id = %s AND u.estacion = %s "
             "AND (u.estado IN ('enviada', 'preparada') OR (u.estado = 'cancelada' AND u.actualizado_en > now() - interval '15 minutes')) "
             "ORDER BY co.creado_en, co.id, u.id",
             (empresa_id, sucursal_id, estacion),
         ).fetchall()
         comandas: dict[str, dict] = {}
-        for comanda_id, revision, mesa, responsable, unidad_id, producto, obs, estado, creado in filas:
-            item = comandas.setdefault(comanda_id, {"comanda_id": comanda_id, "revision": revision, "mesa_id": mesa,
+        for comanda_id, revision, mesa, mesa_nombre, responsable, unidad_id, producto, obs, estado, creado in filas:
+            item = comandas.setdefault(comanda_id, {"comanda_id": comanda_id, "revision": revision, "mesa_id": mesa, "mesa": mesa_nombre,
                                                     "responsable": responsable, "enviada_en": creado, "unidades": []})
             item["unidades"].append({"unidad_id": unidad_id, "producto": producto, "observacion": obs, "estado": estado})
         return list(comandas.values())
