@@ -160,9 +160,13 @@ class FlujoHttpTest(unittest.TestCase):
         from servicio import seguridad
         with psycopg.connect(cls.url) as c:
             seguridad.crear_usuario(c, "EMP-FADWA-TEST", "cajera", "caja", "clave-cajera-larga-1")
+            seguridad.crear_usuario(c, "EMP-FADWA-TEST", "duena", "dueno", "clave-duena-larga-1")
             c.commit()
         cls.caja = TestClient(cls.app)
         r = cls.caja.post("/sesion", json={"usuario": "cajera", "clave": "clave-cajera-larga-1"})
+        assert r.status_code == 200, r.text
+        cls.dueno = TestClient(cls.app)
+        r = cls.dueno.post("/sesion", json={"usuario": "duena", "clave": "clave-duena-larga-1"})
         assert r.status_code == 200, r.text
 
     @classmethod
@@ -267,6 +271,13 @@ class FlujoHttpTest(unittest.TestCase):
             self.assertEqual(r.status_code, 403, ruta)
         r = self.caja.post("/fidelizacion/borrador/publicar", json={}, headers={"Idempotency-Key": uuid.uuid4().hex})
         self.assertEqual(r.status_code, 403)
+
+    def test_09b_el_dueno_lee_las_reglas_pero_no_escribe(self):
+        # sus lecturas llegan con el rol elevado a admin_hotel (heredado del hotel): no debe quedar fuera
+        self.assertEqual(self.dueno.get("/fidelizacion/reglas").status_code, 200)
+        self.assertEqual(self.dueno.get("/fidelizacion/versiones").status_code, 200)
+        self.assertEqual(self.dueno.put("/fidelizacion/borrador", json=R).status_code, 403)
+        self.assertEqual(self.dueno.post("/fidelizacion/borrador/publicar", json={}, headers={"Idempotency-Key": uuid.uuid4().hex}).status_code, 403)
 
     def test_10_sin_sesion_no_hay_acceso_y_los_cambios_quedan_auditados(self):
         from fastapi.testclient import TestClient
