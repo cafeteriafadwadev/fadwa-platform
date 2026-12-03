@@ -460,6 +460,52 @@ class Nucleo:
         return {"pago_id": pago_id, "estado": estado, "aplicado_clp": aplicado, "cambio_clp": cambio,
                 "saldo_clp": total - pagado, "repetido": repetido}
 
+    # ------------------------------------------------------------------ reversa de pago (RF-012, SDD-02)
+    def revertir_pago(self, actor: Actor, empresa_id: str, pago_id: str, motivo: str, *, clave: str | None = None) -> dict:
+        """Revierte un pago confirmado con autorización y motivo. El pago original no se modifica.
+
+        Si la cuenta estaba liquidada vuelve a quedar abierta con saldo. Las salidas de inventario ya
+        registradas se conservan (la mercadería se consumió) y un nuevo cobro no las duplica.
+        """
+        if not motivo or not motivo.strip():
+            raise TransicionInvalida("la reversa exige motivo")
+        with self.c.transaction():
+            fila = self.c.execute("SELECT cuenta_id FROM pagos WHERE empresa_id = %s AND id = %s", (empresa_id, pago_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            cuenta = self._cuenta(actor, empresa_id, fila[0], "revertir_pago")
+
+            def operacion():
+                estado, aplicado = self.c.execute(
+                    "SELECT estado, aplicado_clp FROM pagos WHERE empresa_id = %s AND id = %s", (empresa_id, pago_id)
+                ).fetchone()
+                previa = self.c.execute("SELECT id FROM reversas_pago WHERE empresa_id = %s AND pago_id = %s",
+                                        (empresa_id, pago_id)).fetchone()
+                if previa is not None:
+                    return {"reversa_id": previa[0], "repetida": True, **self._saldo(empresa_id, cuenta["id"])}
+                if estado != "confirmado" or aplicado <= 0:
+                    raise TransicionInvalida("solo se revierte un pago confirmado")
+                reversa_id = _id("REV")
+                self.c.execute(
+                    "INSERT INTO reversas_pago (empresa_id, id, pago_id, monto_clp, motivo, actor) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (empresa_id, reversa_id, pago_id, aplicado, motivo.strip(), actor.usuario_id),
+                )
+                self._tocar_cuenta(empresa_id, cuenta["id"], pagado_delta=-aplicado,
+                                   estado="abierta" if cuenta["estado"] == "liquidada" else None)
+                self._evento(empresa_id, "PagoRevertido", reversa_id, cuenta["id"],
+                             {"pago_id": pago_id, "monto_clp": aplicado, "cuenta_id": cuenta["id"]})
+                self._auditar(actor, empresa_id, cuenta["sucursal_id"], "revertir_pago", "pago", pago_id, motivo.strip(),
+                              datos={"monto": aplicado, "reversa_id": reversa_id})
+                return {"reversa_id": reversa_id, "repetida": False, **self._saldo(empresa_id, cuenta["id"])}
+
+            return self._ejecutar(empresa_id, clave, "revertir_pago", {"pago": pago_id, "motivo": motivo}, operacion)
+
+    def _saldo(self, empresa_id, cuenta_id) -> dict:
+        total, pagado, estado = self.c.execute(
+            "SELECT total_clp, pagado_clp, estado FROM cuentas WHERE empresa_id = %s AND id = %s", (empresa_id, cuenta_id)
+        ).fetchone()
+        return {"saldo_clp": total - pagado, "estado_cuenta": estado}
+
     # ------------------------------------------------------------------ crédito empresarial (RF-014) · SIMULATED
     def registrar_guia_emitida(self, actor: Actor, empresa_id: str, cuenta_id: str, folio: str, unidades: list[str], *,
                                clave: str | None = None) -> dict:
@@ -559,7 +605,9 @@ class Nucleo:
         with self.c.transaction():
             cuenta = self._cuenta(actor, empresa_id, cuenta_id, "ver", bloquear=False)
             pagado_hist = self.c.execute(
-                "SELECT COALESCE(sum(aplicado_clp), 0) FROM pagos WHERE empresa_id = %s AND cuenta_id = %s AND estado = 'confirmado'",
+                "SELECT COALESCE(sum(p.aplicado_clp), 0) - COALESCE(sum(r.monto_clp), 0) FROM pagos p "
+                "LEFT JOIN reversas_pago r ON r.empresa_id = p.empresa_id AND r.pago_id = p.id "
+                "WHERE p.empresa_id = %s AND p.cuenta_id = %s AND p.estado = 'confirmado'",
                 (empresa_id, cuenta_id),
             ).fetchone()[0]
             total_hist = self.c.execute(

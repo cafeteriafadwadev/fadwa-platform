@@ -120,3 +120,11 @@ def dar_de_baja(unidad_id: str, datos: dict = Body(...), idempotency_key: str | 
         raise HTTPException(status_code=422, detail="la baja exige motivo")
     with _nucleo(sesion, conexion) as (n, actor, empresa):
         return n.dar_de_baja_unidad(actor, empresa, unidad_id, motivo, clave=clave)
+
+
+@router.post("/pagos/{pago_id}/reversa")
+def revertir_pago(pago_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                  sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.revertir_pago(actor, empresa, pago_id, str(datos.get("motivo", "")), clave=clave)

@@ -20,9 +20,9 @@ PERMISOS: dict[str, frozenset[str]] = {
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
-        "inventario_inicial", "configurar_estructura",
+        "inventario_inicial", "configurar_estructura", "revertir_pago",
     }),
-    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago"}),
+    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago"}),
     "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura"}),
     "auditoria": frozenset({"ver"}),
 }

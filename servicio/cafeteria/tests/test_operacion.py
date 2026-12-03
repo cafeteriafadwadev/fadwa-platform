@@ -462,3 +462,39 @@ def test_auditoria_y_kardex_son_de_solo_insercion(n, c):
         c.execute("UPDATE auditoria_operaciones SET actor = 'otro' WHERE entidad_id = %s", (cuenta,))
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         c.execute("DELETE FROM movimientos_kardex")
+
+
+# ------------------------------------------------------------------ reversa de pago (RF-012, SDD-02)
+@pytest.mark.rf("RF-012", "RF-021", "SDD-02")
+def test_reversa_autorizada_reabre_saldo_conserva_pago_y_no_duplica_salidas(n, c):
+    cuenta, _ = mesa_con(n, c, [{"producto_id": "sandwich", "cantidad": 1}])
+    caja, adm = actor(c, "u-caja-a"), actor(c, "u-admin")
+    pago = n.registrar_pago(caja, EMP, cuenta, "tarjeta", 6000, k())
+    assert salidas(c, cuenta) == 1
+    with pytest.raises(Denegado):
+        n.revertir_pago(caja, EMP, pago["pago_id"], "error de digitación")
+    clave = k()
+    r = n.revertir_pago(adm, EMP, pago["pago_id"], "voucher anulado en el terminal", clave=clave)
+    assert (r["saldo_clp"], r["estado_cuenta"], r["repetida"]) == (6000, "abierta", False)
+    assert n.revertir_pago(adm, EMP, pago["pago_id"], "voucher anulado en el terminal", clave=clave) == r
+    assert n.revertir_pago(adm, EMP, pago["pago_id"], "otro motivo")["repetida"] is True
+    assert c.execute("SELECT estado, aplicado_clp FROM pagos WHERE id = %s", (pago["pago_id"],)).fetchone() == ("confirmado", 6000)
+    nuevo = n.registrar_pago(caja, EMP, cuenta, "efectivo", 6000, k())
+    assert nuevo["liquidada"] is True and nuevo["salidas"] == 0
+    assert salidas(c, cuenta) == 1
+    vista = n.ver_cuenta(caja, EMP, cuenta)
+    assert vista["pagado_desde_historial"] == vista["pagado_clp"] == 6000
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("DELETE FROM reversas_pago")
+
+
+@pytest.mark.rf("RF-012")
+def test_no_se_revierte_un_pago_pendiente_ni_sin_motivo(n, c):
+    cuenta, _ = mesa_con(n, c, [{"producto_id": "cafe", "cantidad": 1}])
+    pago = n.registrar_pago(actor(c, "u-caja-a"), EMP, cuenta, "tarjeta", 4000, k(), estado="pendiente")
+    with pytest.raises(TransicionInvalida):
+        n.revertir_pago(actor(c, "u-admin"), EMP, pago["pago_id"], "x")
+    with pytest.raises(TransicionInvalida):
+        n.revertir_pago(actor(c, "u-admin"), EMP, pago["pago_id"], "  ")
+    with pytest.raises(NoEncontrado):
+        n.revertir_pago(actor(c, "u-sb"), EMP, pago["pago_id"], "ajeno")
