@@ -9,8 +9,13 @@ administración, finanzas y gerencia (caja y bodega ven cantidades y fechas).
 from __future__ import annotations
 
 import base64
+import csv
+import io
+from datetime import date
+from decimal import Decimal
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
+from fastapi.responses import Response
 
 from ..rutas import comun
 from .abastecimiento import Abastecimiento
@@ -28,6 +33,13 @@ VEN_COSTOS = {"administracion", "finanzas", "gerencia"}
 
 def _ve_costos(actor, empresa) -> bool:
     return any(m.empresa_id == empresa and m.rol in VEN_COSTOS for m in actor.membresias)
+
+
+def _dia(texto: str):
+    try:
+        return date.fromisoformat(texto)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="fecha inválida (use AAAA-MM-DD)")
 
 
 def _clave(idempotency_key):
@@ -82,6 +94,54 @@ def informe_ajustes(sucursal_id: str, anio: int, mes: int, sesion=Depends(comun.
         return a.informe_ajustes(actor, empresa, sucursal_id, anio, mes)
 
 
+@router.get("/{sucursal_id}/temperaturas")
+def historial_temperaturas(sucursal_id: str, desde: str = Query(...), hasta: str = Query(...),
+                           sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.historial_temperaturas(actor, empresa, sucursal_id, _dia(desde), _dia(hasta))
+
+
+COLUMNAS_CSV = [("fecha", "Fecha"), ("hora", "Hora"), ("equipo", "Equipo"), ("alimento", "Alimento"),
+                ("temporada", "Temporada"), ("temperatura_c", "Temperatura °C"), ("minimo_c", "Mínimo °C"),
+                ("maximo_c", "Máximo °C"), ("fuera_de_rango", "Fuera de rango"), ("accion_correctiva", "Acción correctiva"),
+                ("responsable", "Responsable"), ("registro_id", "N° registro"), ("corrige_a", "Corrige al registro"),
+                ("motivo_correccion", "Motivo de la corrección"), ("corregido_por", "Corregido por el registro")]
+
+
+INICIO_FORMULA = ("=", "+", "-", "@", chr(9), chr(13))  # celdas de texto que una planilla tomaría como fórmula
+FIN_LINEA = chr(13) + chr(10)
+BOM = chr(0xFEFF)  # Excel reconoce UTF-8 con esta marca
+
+
+def _celda(valor) -> str:
+    if valor is None:
+        return ""
+    if isinstance(valor, bool):
+        return "Sí" if valor else "No"
+    texto = str(valor)
+    if not isinstance(valor, (int, float, Decimal)) and texto[:1] in INICIO_FORMULA:
+        texto = "'" + texto  # evita que una planilla lo interprete como fórmula
+    return texto
+
+
+@router.get("/{sucursal_id}/temperaturas.csv")
+def historial_temperaturas_csv(sucursal_id: str, desde: str = Query(...), hasta: str = Query(...),
+                               sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> Response:
+    """Planilla para fiscalización: separador punto y coma y coma decimal (Excel en Chile), UTF-8 con BOM."""
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        filas = a.historial_temperaturas(actor, empresa, sucursal_id, _dia(desde), _dia(hasta))
+    salida = io.StringIO()
+    w = csv.writer(salida, delimiter=";", lineterminator=FIN_LINEA)
+    w.writerow([f"Registro de temperaturas · sucursal {sucursal_id} · {desde} a {hasta}"])
+    w.writerow([t for _, t in COLUMNAS_CSV])
+    for f in filas:
+        w.writerow([_celda(f[k]).replace(".", ",") if k.endswith("_c") and f[k] is not None else _celda(f[k])
+                    for k, _ in COLUMNAS_CSV])
+    nombre = f"temperaturas_{sucursal_id}_{desde}_{hasta}.csv".replace("/", "-")
+    return Response(content=BOM + salida.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{nombre}"'})
+
+
 @router.get("/diferencias")
 def diferencias(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
     with _abast(sesion, conexion) as (a, actor, empresa):
@@ -116,6 +176,16 @@ def registrar_temperatura(sucursal_id: str, datos: dict = Body(...), idempotency
                                        datos.get("minimo_c"), datos.get("maximo_c"), datos.get("temporada", ""),
                                        alimento=datos.get("alimento"), accion_correctiva=datos.get("accion_correctiva"),
                                        clave=clave)
+
+
+@router.post("/temperaturas/{registro_id}/correccion")
+def corregir_temperatura(registro_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                         sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.corregir_temperatura(actor, empresa, registro_id, datos.get("temperatura_c"), datos.get("motivo", ""),
+                                      minimo_c=datos.get("minimo_c"), maximo_c=datos.get("maximo_c"),
+                                      accion_correctiva=datos.get("accion_correctiva"), clave=clave)
 
 
 @router.post("/{sucursal_id}/ordenes")

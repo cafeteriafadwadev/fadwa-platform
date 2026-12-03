@@ -5,6 +5,8 @@ import { api, accion, ApiCaida } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
 import { avisoVencimiento, cantidad, cuerpoLinea, lineaVacia, problemasLinea } from '../../lib/bodega.js'
 import { mensajeError } from '../../lib/mensajes.js'
+import { Temperaturas } from './temperaturas.js'
+import { Compras } from './compras.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -18,6 +20,7 @@ export default function Bodega() {
   const [aviso, setAviso] = useState({ tipo: '', texto: '' })
   const [sinRed, setSinRed] = useState(false)
   const administra = !!ambito && ambito.roles.includes('administracion')
+  const compras = !!ambito && ['administracion', 'gerencia', 'finanzas'].some((r) => ambito.roles.includes(r))
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -55,6 +58,7 @@ export default function Bodega() {
 
   const pestanas = [
     ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ...(compras ? [['compras', 'Compras y facturas']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
   ]
 
@@ -75,7 +79,9 @@ export default function Bodega() {
         {existencias !== null && pestana === 'existencias' && <Existencias sucursal={sucursal} existencias={existencias} />}
         {existencias !== null && pestana === 'recibir' && <Recibir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
-        {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar} />}
+        {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
+          nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
+        {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
       </main>
     </>
@@ -269,43 +275,6 @@ function Contar({ sucursal, insumos, ejecutar }) {
         <label>Causa<input value={causa} onChange={(e) => setCausa(e.target.value)} /></label>
         <button className="primario" disabled={!valido} onClick={registrar}>Registrar conteo</button>
       </div>
-    </section>
-  )
-}
-
-function Temperaturas({ sucursal, ejecutar }) {
-  const [f, setF] = useState({ equipo: '', temperatura_c: '', minimo_c: '0', maximo_c: '5', temporada: 'verano', alimento: '', accion_correctiva: '' })
-  const intento = useRef(crypto.randomUUID())
-  const num = (v) => Number(String(v).replace(',', '.'))
-  const fuera = f.temperatura_c !== '' && (num(f.temperatura_c) < num(f.minimo_c) || num(f.temperatura_c) > num(f.maximo_c))
-  const valido = f.equipo.trim() && f.temperatura_c !== '' && [f.temperatura_c, f.minimo_c, f.maximo_c].every((v) => Number.isFinite(num(v)))
-
-  async function registrar() {
-    const ok = await ejecutar(`temperatura:${intento.current}`, `${BASE}/${sucursal}/temperaturas`,
-      { ...f, temperatura_c: num(f.temperatura_c), minimo_c: num(f.minimo_c), maximo_c: num(f.maximo_c),
-        alimento: f.alimento || null, accion_correctiva: f.accion_correctiva || null },
-      (d) => (d.excepcion_abierta ? { tipo: 'error', texto: 'Temperatura fuera de rango registrada SIN acción correctiva: queda como alerta abierta para administración.' }
-        : d.fuera_de_rango ? 'Temperatura fuera de rango registrada con su acción correctiva.' : 'Temperatura registrada.'))
-    if (ok) { intento.current = crypto.randomUUID(); setF((x) => ({ ...x, temperatura_c: '', accion_correctiva: '' })) }
-  }
-
-  const campo = (k, nombre, extra = {}) => (
-    <label>{nombre}<input value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} {...extra} /></label>
-  )
-  return (
-    <section className="panel bloque">
-      <h2>Registro de temperaturas</h2>
-      <div className="campos">
-        {campo('equipo', 'Equipo (ej. refrigerador 1)')}
-        {campo('temperatura_c', 'Temperatura °C', { inputMode: 'decimal' })}
-        {campo('minimo_c', 'Mínimo °C', { inputMode: 'decimal' })}
-        {campo('maximo_c', 'Máximo °C', { inputMode: 'decimal' })}
-        {campo('temporada', 'Temporada')}
-        {campo('alimento', 'Alimento (opcional)')}
-        {campo('accion_correctiva', 'Acción correctiva')}
-        <button className="primario" disabled={!valido} onClick={registrar}>Registrar</button>
-      </div>
-      {fuera && <p className="alerta">Fuera de rango: anota la acción correctiva (por ejemplo, mover los productos a otro equipo).</p>}
     </section>
   )
 }

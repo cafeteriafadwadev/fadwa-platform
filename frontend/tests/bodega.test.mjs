@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento } from '../lib/bodega.js'
+import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -38,4 +38,20 @@ test('cantidades y vencimientos en palabras', () => {
   assert.equal(avisoVencimiento('2026-12-04', hoy), 'vence en 1 día')
   assert.equal(avisoVencimiento('2026-12-20', hoy), '')
   assert.equal(avisoVencimiento(null, hoy), '')
+})
+
+test('el registro de temperaturas abre en los últimos 7 días, cruzando meses', () => {
+  assert.deepEqual(periodoInicial(new Date(2026, 11, 3)), { desde: '2026-11-27', hasta: '2026-12-03' })
+  assert.deepEqual(periodoInicial(new Date(2027, 0, 2)), { desde: '2026-12-27', hasta: '2027-01-02' })
+})
+
+test('órdenes y facturas: insumo, cantidad positiva y precio válido', () => {
+  const l = { insumo_id: 'pan', cantidad: '10', precio_unitario_clp: '' }
+  assert.equal(lineasCompraValidas([l]), true)
+  assert.equal(lineasCompraValidas([l], { precioObligatorio: true }), false)
+  assert.equal(lineasCompraValidas([{ ...l, precio_unitario_clp: '300' }], { precioObligatorio: true }), true)
+  assert.equal(lineasCompraValidas([{ ...l, cantidad: '0' }]), false)
+  assert.equal(lineasCompraValidas([{ ...l, insumo_id: '' }]), false)
+  assert.equal(lineasCompraValidas([{ ...l, precio_unitario_clp: '-1' }]), false)
+  assert.equal(lineasCompraValidas([]), false)
 })

@@ -68,3 +68,25 @@ export function avisoVencimiento(fechaIso, hoy = new Date()) {
   if (d <= 2) return `vence en ${d} día${d === 1 ? '' : 's'}`
   return ''
 }
+
+function isoLocal(d) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/** Período por defecto del registro de temperaturas: los últimos 7 días, hoy incluido. */
+export function periodoInicial(hoy = new Date()) {
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6)
+  return { desde: isoLocal(desde), hasta: isoLocal(hoy) }
+}
+
+/** Líneas de una orden o factura: insumo elegido, cantidad mayor que cero y precio válido (vacío = sin precio pactado). */
+export function lineasCompraValidas(lineas, { precioObligatorio = false } = {}) {
+  if (!lineas.length) return false
+  return lineas.every((l) => {
+    const q = Number(String(l.cantidad).replace(',', '.'))
+    const vacio = l.precio_unitario_clp === '' || l.precio_unitario_clp === undefined
+    const p = Number(String(l.precio_unitario_clp).replace(',', '.'))
+    return l.insumo_id && l.cantidad !== '' && q > 0 && (vacio ? !precioObligatorio : p >= 0)
+  })
+}

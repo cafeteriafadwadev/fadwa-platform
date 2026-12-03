@@ -37,3 +37,11 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Falta de lote no bloquea la venta (D-04, RF-073 retirado): el faltante se registra `sin_lote` al costo vigente, o NULL si es desconocido (nunca cero).
 - La factura no mueve kardex; solo la recepción conforme o la liberación de cuarentena lo hacen, una vez por lote (índice único por lote y causa).
 - La fecha de negocio se calcula en Python con zona America/Santiago (`tzdata`), no con la zona del servidor de base de datos.
+
+## ADR-0005 · Registro sanitario de temperaturas inmutable con correcciones enlazadas
+
+- Estado: PROPUESTO. Origen: Gerencia, 2026-12-03 («el ministerio de salud así lo exige»).
+- Toda lectura se guarda, también las que están en rango. La tabla rechaza UPDATE y DELETE.
+- Una corrección es otra lectura con `corrige_a` y motivo obligatorio; cada lectura se corrige una vez y la cadena queda visible. La alerta de una lectura fuera de rango se cierra al corregirla o al registrar acción correctiva.
+- La consulta y la planilla usan fecha y hora de Chile y entregan el dato original junto a su corrección y responsable.
+- Pendiente de validar con la autoridad o asesor sanitario: frecuencia mínima de registro por equipo, rangos por tipo de alimento y tiempo de conservación del registro (VT-07).

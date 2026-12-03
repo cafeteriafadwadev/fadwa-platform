@@ -5,6 +5,11 @@ const BASE = (process.env.API_BASE_URL || '/api').replace(/\/$/, '')
 
 export class ApiCaida extends Error {}
 
+/** Dirección completa de una ruta del servicio (para descargas con enlace). */
+export function urlApi(ruta) {
+  return BASE + ruta
+}
+
 const pendientes = new ClavesPendientes()
 
 export async function api(ruta, { metodo = 'GET', cuerpo, clave } = {}) {
