@@ -33,7 +33,7 @@ RF-052,P2,Expansión comercial,,,NO_DISPONIBLE,,,,,,BACKLOG,
 RF-053,P2,Gestión e IA,SDD-C02,,NO_DISPONIBLE,,,,,,BACKLOG,
 RF-060,P0,Autorización,SDD-06,CP-03.03;CP-04.01,NO_DISPONIBLE,ADR-0001,,#145;#147;#155,servicio/cafeteria/tests/test_operacion.py: test_permisos_por_rol; test_cuenta_de_otro_local_responde_404_por_http; test_api: segundo factor,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,RBAC por ámbito y MFA obligatorio (administración, finanzas, gerencia) probados
 RF-061,P0,Trazabilidad y protección,SDD-06,,NO_DISPONIBLE,ADR-0001,,#147;#155,servicio/cafeteria/tests/test_operacion.py: test_auditoria_y_kardex_son_de_solo_insercion,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Retención y secretos en logs sin revisar
-RF-062,P0,Continuidad y recuperación,SDD-06,CP-06.03;CP-06.05,NO_DISPONIBLE,,,,,,BACKLOG,VT-06
+RF-062,P0,Continuidad y recuperación,SDD-06,CP-06.03;CP-06.05,NO_DISPONIBLE,ADR-0001,,#156,servicio/cafeteria/tests/test_api.py: test_cola_sin_conexion_reenviada_dos_veces_deja_una_comanda; frontend/tests/cola.test.mjs,evidence/capturas/20261203_inc1_caja_sin_conexion.jpg,PARTIAL,CP-06.03 probado; CP-06.05 (respaldo y restauración) y política VT-06 pendientes
 RF-063,P1,Operabilidad,,,NO_DISPONIBLE,,,,,,BACKLOG,
 RF-070,P1,Captura desde factura (D-01),SDD-05,CP-05.06,NO_DISPONIBLE,,,#143,tests/test_procurement_rf070.py (PR 143),,SIMULATED,Aprobado D-01
 RF-071,P1,Ajustes de supervisor (D-02),SDD-05,CP-05.07,NO_DISPONIBLE,,,,,,BACKLOG,Aprobado D-02

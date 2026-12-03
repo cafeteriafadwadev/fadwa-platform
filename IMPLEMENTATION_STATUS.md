@@ -42,4 +42,6 @@ ADR-0001 aceptado el 2026-12-03: consolidar sobre la línea 2 y portar a ella lo
 - Demo local con datos sintéticos: `scripts/demo_local.py` (solo PostgreSQL local).
 - Pruebas: `servicio/cafeteria/tests/test_operacion.py` (25), `servicio/cafeteria/tests/test_api.py` (3), `frontend/tests` (13, `node --test`). Recorrido manual en navegador el 2026-12-03 (ingreso, mesa, envío, cocina, cobro con vuelto, rechazo por rol): `evidence/capturas/20261203_inc1_caja_mesa_pagada.jpg`.
 
-Pendiente dentro del Incremento 1: operación sin conexión (RF-062). Apertura y cierre de caja quedan en el Incremento 3.
+- Operación sin conexión (RF-062, CP-06.03): la caja guarda en el equipo abrir cuenta, agregar productos y enviar a cocina, con la misma clave de idempotencia del intento original (`frontend/lib/cola.js`). Al volver la conexión envía en orden y sin duplicar; los rechazos quedan visibles como conflictos. Los cobros no se guardan sin conexión. Carta y mesas se muestran desde la última copia conocida. Ensayo en navegador el 2026-12-03 cortando el servidor: Mesa 5 abierta y pedida sin conexión, sincronizada al volver; la cola reenviada dos veces dejó una cuenta y una comanda por estación (`evidence/capturas/20261203_inc1_caja_sin_conexion.jpg`).
+
+Pendiente: respaldo y restauración probada (CP-06.05) y la política de operación sin internet acordada en VT-06 antes del piloto. Apertura y cierre de caja quedan en el Incremento 3.

@@ -23,6 +23,8 @@ export async function api(ruta, { metodo = 'GET', cuerpo, clave } = {}) {
   } catch {
     throw new ApiCaida('sin conexión con el sistema')
   }
+  // El proxy (Vercel → Railway) responde 502-504 cuando el servicio no está alcanzable: es caída, no rechazo.
+  if ([502, 503, 504].includes(respuesta.status)) throw new ApiCaida(`servicio no alcanzable (${respuesta.status})`)
   const texto = await respuesta.text()
   let datos = {}
   try {
@@ -36,7 +38,14 @@ export async function api(ruta, { metodo = 'GET', cuerpo, clave } = {}) {
 /** Mutación idempotente: reintentar la misma intención reusa su clave. */
 export async function accion(intencion, ruta, cuerpo = {}) {
   const clave = pendientes.para(intencion)
-  const r = await api(ruta, { metodo: 'POST', cuerpo, clave })
+  let r
+  try {
+    r = await api(ruta, { metodo: 'POST', cuerpo, clave })
+  } catch (e) {
+    // La petición pudo llegar al servicio: quien la encole debe usar esta misma clave.
+    if (e instanceof ApiCaida) e.clave = clave
+    throw e
+  }
   pendientes.liberar(intencion) // el servicio respondió: la intención terminó
   return r
 }

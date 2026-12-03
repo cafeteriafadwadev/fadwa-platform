@@ -23,6 +23,8 @@ export function nombreEstacion(e) {
 
 const ESTADOS = {
   registrada: 'Por enviar',
+  guardada: 'Guardado sin conexión',
+  guardada_envio: 'Se enviará a cocina al volver internet',
   enviada: 'En preparación',
   preparada: 'Lista para entregar',
   entregada: 'Entregada',

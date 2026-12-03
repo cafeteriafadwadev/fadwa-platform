@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, accion, ApiCaida } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
 import { agregar, aItems, porEstacion, quitar, totalReferencia } from '../../lib/carrito.js'
 import { nombreEstacion, nombreEstado, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
+import { ColaSinConexion, esLocal } from '../../lib/cola.js'
 
 // Caja: mesas, cuenta abierta, carta, envío a cocina y cobro.
 // Todos los montos los calcula el servicio; aquí solo se muestran.
@@ -19,31 +20,88 @@ export default function Caja() {
   const [carrito, setCarrito] = useState([])
   const [aviso, setAviso] = useState(null)
   const [ocupado, setOcupado] = useState(false)
+  const [sinRed, setSinRed] = useState(false)
+  const [cola, setCola] = useState(null)
+  const [enCola, setEnCola] = useState({ pendientes: [], conflictos: [] })
+  const sincronizando = useRef(false)
+
+  // Cola local por usuario y sucursal (RF-062). Solo guarda productos y cantidades, nunca claves ni pagos.
+  useEffect(() => {
+    if (!ambito || !sucursal || typeof window === 'undefined') return
+    setCola(new ColaSinConexion(window.localStorage, `fadwa-cola:${ambito.usuario}:${sucursal}`))
+  }, [ambito, sucursal])
+
+  const refrescarCola = useCallback(() => {
+    if (cola) setEnCola({ pendientes: cola.pendientes(), conflictos: cola.conflictos() })
+  }, [cola])
 
   const cargarSucursal = useCallback(async () => {
     if (!sucursal) return
-    const [m, c, a] = await Promise.all([
-      api(`/cafeteria/sucursales/${sucursal}/mesas`),
-      api(`/cafeteria/sucursales/${sucursal}/carta`),
-      api(`/cafeteria/sucursales/${sucursal}/cuentas-abiertas`),
-    ])
-    if (m.estado === 200) setMesas(m.datos)
-    if (c.estado === 200) setCarta(c.datos)
-    if (a.estado === 200) setAbiertas(a.datos)
+    const memo = `fadwa-copia:${sucursal}`
+    try {
+      const [m, c, a] = await Promise.all([
+        api(`/cafeteria/sucursales/${sucursal}/mesas`),
+        api(`/cafeteria/sucursales/${sucursal}/carta`),
+        api(`/cafeteria/sucursales/${sucursal}/cuentas-abiertas`),
+      ])
+      if (m.estado === 200) setMesas(m.datos)
+      if (c.estado === 200) setCarta(c.datos)
+      if (a.estado === 200) setAbiertas(a.datos)
+      if (m.estado === 200 && c.estado === 200) window.localStorage.setItem(memo, JSON.stringify({ mesas: m.datos, carta: c.datos }))
+      setSinRed(false)
+    } catch (e) {
+      if (!(e instanceof ApiCaida)) throw e
+      setSinRed(true)
+      // Sin red: última carta y mesas conocidas, para seguir tomando pedidos.
+      const copia = JSON.parse(window.localStorage.getItem(memo) || 'null')
+      if (copia) {
+        setMesas((x) => (x.length ? x : copia.mesas))
+        setCarta((x) => (x.length ? x : copia.carta))
+      }
+    }
   }, [sucursal])
 
   const cargarCuenta = useCallback(async (id) => {
-    if (!id) return setDetalle(null)
-    const r = await api(`/cafeteria/cuentas/${id}/detalle`)
-    if (r.estado === 200) setDetalle(r.datos)
-    else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    if (!id || esLocal(id)) return setDetalle(id ? detalleLocal(id) : null)
+    try {
+      const r = await api(`/cafeteria/cuentas/${id}/detalle`)
+      if (r.estado === 200) setDetalle(r.datos)
+      else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    } catch {
+      setSinRed(true)
+    }
   }, [])
 
-  useEffect(() => { cargarSucursal().catch(() => setAviso({ tipo: 'error', texto: 'No hay conexión con el sistema.' })) }, [cargarSucursal])
-  useEffect(() => { cargarCuenta(cuentaId).catch(() => {}) }, [cuentaId, cargarCuenta])
+  const sincronizar = useCallback(async () => {
+    if (!cola || cola.pendientes().length === 0 || sincronizando.current) return
+    sincronizando.current = true // una sola sincronización a la vez en esta pestaña
+    let r
+    try {
+      r = await cola.sincronizar((ruta, cuerpo, clave) => api(ruta, { metodo: 'POST', cuerpo, clave }))
+    } finally {
+      sincronizando.current = false
+    }
+    refrescarCola()
+    if (r.enviados) {
+      setSinRed(r.pendientes > 0)
+      setAviso({ tipo: r.conflictos ? 'error' : 'ok', texto: `Se enviaron ${r.enviados} acciones guardadas sin conexión.${r.conflictos ? ' Revisa los conflictos.' : ''}` })
+      if (esLocal(cuentaId) && r.mapa[cuentaId]) setCuentaId(r.mapa[cuentaId])
+      await cargarSucursal().catch(() => {})
+    }
+  }, [cola, refrescarCola, cargarSucursal, cuentaId])
 
-  /** Ejecuta una acción y recarga. Si la red cae, la misma intención reusa su clave al reintentar. */
-  async function hacer(intencion, ruta, cuerpo, exito) {
+  useEffect(() => { cargarSucursal().catch(() => setAviso({ tipo: 'error', texto: 'Error inesperado.' })) }, [cargarSucursal])
+  useEffect(() => { cargarCuenta(cuentaId) }, [cuentaId, cargarCuenta])
+  useEffect(() => {
+    refrescarCola()
+    sincronizar().catch(() => {}) // al abrir la pantalla, enviar lo que quedó guardado
+    const t = setInterval(() => { sincronizar().catch(() => {}) }, 10000)
+    window.addEventListener('online', sincronizar)
+    return () => { clearInterval(t); window.removeEventListener('online', sincronizar) }
+  }, [refrescarCola, sincronizar])
+
+  /** Ejecuta una acción y recarga. Si la red cae y la acción es encolable, se guarda con la misma clave. */
+  async function hacer(intencion, ruta, cuerpo, exito, encolable) {
     setOcupado(true)
     setAviso(null)
     try {
@@ -55,7 +113,18 @@ export default function Caja() {
       setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
       return null
     } catch (e) {
-      setAviso({ tipo: 'error', texto: e instanceof ApiCaida ? 'Sin conexión. Vuelve a presionar: no se duplicará.' : 'Error inesperado.' })
+      if (!(e instanceof ApiCaida)) {
+        setAviso({ tipo: 'error', texto: 'Error inesperado.' })
+        return null
+      }
+      setSinRed(true)
+      if (encolable && cola) {
+        encolable(e.clave)
+        refrescarCola()
+        setAviso({ tipo: 'ok', texto: 'Sin conexión: quedó guardado en este equipo y se enviará solo al volver internet.' })
+        return { encolado: true }
+      }
+      setAviso({ tipo: 'error', texto: 'Sin conexión. Vuelve a presionar cuando regrese: no se duplicará.' })
       return null
     } finally {
       setOcupado(false)
@@ -63,21 +132,49 @@ export default function Caja() {
     }
   }
 
+  function detalleLocal(ref) {
+    const items = cola ? cola.pendientes().filter((i) => i.cuentaRef === ref) : []
+    const unidades = items.flatMap((i, k) => i.tipo !== 'lineas' ? [] : i.cuerpo.items.map((x, n) => ({
+      unidad_id: `${i.id}-${n}`, producto: (carta.find((p) => p.producto_id === x.producto_id) || {}).nombre || x.producto_id,
+      precio_clp: null, cantidad: x.cantidad,
+      // Si después de agregarlo se pidió enviar a cocina, ya no se ofrece enviar de nuevo.
+      estado: items.slice(k + 1).some((j) => j.tipo === 'comanda') ? 'guardada_envio' : 'guardada' })))
+    return { id: ref, local: true, estado: 'abierta', modalidad: 'ordinaria', unidades, pagos: [], version: null,
+      total_clp: null, pagado_clp: null, saldo_clp: null }
+  }
+
   async function abrirCuenta(modalidad, mesaId, responsable) {
     const cuerpo = { sucursal_id: sucursal, modalidad, mesa_id: mesaId || null, responsable: responsable || null }
-    const r = await hacer(`abrir:${modalidad}:${mesaId || responsable}`, '/cafeteria/cuentas', cuerpo, () => 'Cuenta abierta.')
-    if (r) setCuentaId(r.cuenta_id || r.id)
+    let ref = null
+    const r = await hacer(`abrir:${modalidad}:${mesaId || responsable}`, '/cafeteria/cuentas', cuerpo, () => 'Cuenta abierta.',
+      (clave) => { ref = cola.nuevaCuentaLocal(); cola.encolar('abrir', ref, cuerpo, clave) })
+    if (r && r.encolado) setCuentaId(ref)
+    else if (r) setCuentaId(r.cuenta_id)
   }
 
   async function agregarALaCuenta() {
+    if (detalle.local) {
+      cola.encolar('lineas', cuentaId, { items: aItems(carrito) })
+      setCarrito([])
+      refrescarCola()
+      return setDetalle(detalleLocal(cuentaId))
+    }
     const cuerpo = { items: aItems(carrito), version_esperada: detalle.version }
-    const r = await hacer(`lineas:${cuentaId}:${JSON.stringify(cuerpo)}`, `/cafeteria/cuentas/${cuentaId}/lineas`, cuerpo, () => 'Agregado a la cuenta.')
+    const r = await hacer(`lineas:${cuentaId}:${JSON.stringify(cuerpo)}`, `/cafeteria/cuentas/${cuentaId}/lineas`, cuerpo,
+      () => 'Agregado a la cuenta.', (clave) => cola.encolar('lineas', cuentaId, cuerpo, clave))
     if (r) setCarrito([])
     await cargarCuenta(cuentaId)
   }
 
   async function enviarACocina() {
-    await hacer(`comanda:${cuentaId}:${detalle.version}`, `/cafeteria/cuentas/${cuentaId}/comandas`, {}, () => 'Enviado a cocina y barra.')
+    if (detalle.local) {
+      cola.encolar('comanda', cuentaId)
+      refrescarCola()
+      setDetalle(detalleLocal(cuentaId))
+      return setAviso({ tipo: 'ok', texto: 'Guardado: se enviará a cocina al volver internet.' })
+    }
+    await hacer(`comanda:${cuentaId}:${detalle.version}`, `/cafeteria/cuentas/${cuentaId}/comandas`, {},
+      () => 'Enviado a cocina y barra.', (clave) => cola.encolar('comanda', cuentaId, {}, clave))
     await cargarCuenta(cuentaId)
   }
 
@@ -96,8 +193,14 @@ export default function Caja() {
     return r !== null
   }
 
-  const cuentaDeMesa = (m) => m.cuenta_id
-  const sinMesa = abiertas.filter((a) => !a.mesa_id)
+  // Mesa abierta sin conexión: se muestra ocupada y lleva a su cuenta local (evita abrirla dos veces).
+  const localDeMesa = (m) => (enCola.pendientes.find((i) => i.tipo === 'abrir' && i.cuerpo.mesa_id === m.mesa_id) || {}).cuentaRef
+  const cuentaDeMesa = (m) => m.cuenta_id || localDeMesa(m)
+  const sinMesa = [
+    ...abiertas.filter((a) => !a.mesa_id),
+    ...enCola.pendientes.filter((i) => i.tipo === 'abrir' && !i.cuerpo.mesa_id)
+      .map((i) => ({ cuenta_id: i.cuentaRef, responsable: `${i.cuerpo.responsable} (sin conexión)`, modalidad: i.cuerpo.modalidad, total_clp: null, pagado_clp: 0 })),
+  ]
 
   return (
     <>
@@ -105,16 +208,18 @@ export default function Caja() {
       <main className="pagina">
         {errorAmbito && <div className="aviso error" role="alert">{errorAmbito}</div>}
         {aviso && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
+        <EstadoConexion sinRed={sinRed} enCola={enCola} onSincronizar={() => sincronizar().catch(() => {})}
+          onDescartar={(id) => { cola.descartarConflicto(id); refrescarCola() }} />
         <div className="columnas">
           <section className="panel">
             <h2>Mesas</h2>
             <div className="grilla">
               {mesas.map((m) => (
-                <button key={m.mesa_id} className={`mesa ${m.cuenta_id ? 'ocupada' : ''} ${m.cuenta_id && m.cuenta_id === cuentaId ? 'activa' : ''}`}
+                <button key={m.mesa_id} className={`mesa ${cuentaDeMesa(m) ? 'ocupada' : ''} ${cuentaDeMesa(m) && cuentaDeMesa(m) === cuentaId ? 'activa' : ''}`}
                   disabled={ocupado}
-                  onClick={() => (cuentaDeMesa(m) ? setCuentaId(m.cuenta_id) : abrirCuenta('ordinaria', m.mesa_id))}>
+                  onClick={() => (cuentaDeMesa(m) ? setCuentaId(cuentaDeMesa(m)) : abrirCuenta('ordinaria', m.mesa_id))}>
                   <strong>{m.nombre}</strong>
-                  <span className="chico">{m.cuenta_id ? `Saldo ${pesos(m.saldo_clp)}` : 'Libre · abrir'}</span>
+                  <span className="chico">{m.cuenta_id ? `Saldo ${pesos(m.saldo_clp)}` : localDeMesa(m) ? 'Guardada sin conexión' : 'Libre · abrir'}</span>
                 </button>
               ))}
             </div>
@@ -125,7 +230,7 @@ export default function Caja() {
                   <button className={a.cuenta_id === cuentaId ? 'primario' : ''} onClick={() => setCuentaId(a.cuenta_id)}>
                     {a.responsable || 'Cliente'} · {a.modalidad === 'virtual' ? 'en línea' : a.modalidad}
                   </button>
-                  <span className="chico">{pesos(a.total_clp - a.pagado_clp)}</span>
+                  <span className="chico">{pesos(a.total_clp === null ? null : a.total_clp - a.pagado_clp)}</span>
                 </li>
               ))}
             </ul>
@@ -161,7 +266,7 @@ function NuevaSinMesa({ onAbrir, ocupado, enLinea }) {
 }
 
 function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar, onEnviar, onCancelar, onCobrar }) {
-  const porEnviar = detalle.unidades.filter((u) => u.estado === 'registrada').length
+  const porEnviar = detalle.unidades.filter((u) => u.estado === (detalle.local ? 'guardada' : 'registrada')).length
   const abierta = detalle.estado === 'abierta'
   return (
     <section className="panel" style={{ display: 'grid', gap: '1rem' }}>
@@ -174,7 +279,7 @@ function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar
       <ul className="lista">
         {detalle.unidades.map((u) => (
           <li key={u.unidad_id}>
-            <span className={`estado-${u.estado}`}>{u.producto} <span className="chico">· {nombreEstado(u.estado)}</span></span>
+            <span className={`estado-${u.estado}`}>{u.cantidad ? `${u.cantidad} × ` : ''}{u.producto} <span className="chico">· {nombreEstado(u.estado)}</span></span>
             <span className="fila">
               {pesos(u.precio_clp)}
               {abierta && ['registrada', 'enviada'].includes(u.estado) && <button className="peligro" onClick={() => onCancelar(u.unidad_id)} disabled={ocupado}>Cancelar</button>}
@@ -215,7 +320,9 @@ function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar
               </div>
             </div>
           )}
-          <Cobro saldo={detalle.saldo_clp} ocupado={ocupado} onCobrar={onCobrar} />
+          {detalle.local
+            ? <p className="chico">Cuenta abierta sin conexión. Se podrá cobrar cuando vuelva internet y el sistema la confirme.</p>
+            : <Cobro saldo={detalle.saldo_clp} ocupado={ocupado} onCobrar={onCobrar} />}
         </>
       )}
 
@@ -269,5 +376,30 @@ function Cobro({ saldo, ocupado, onCobrar }) {
       )}
       <button className="primario" disabled={ocupado || !(valor > 0)}>Registrar pago de {pesos(valor)}</button>
     </form>
+  )
+}
+
+function EstadoConexion({ sinRed, enCola, onSincronizar, onDescartar }) {
+  const n = enCola.pendientes.length
+  if (!sinRed && n === 0 && enCola.conflictos.length === 0) return null
+  return (
+    <div className="aviso error" role="status">
+      {sinRed && <strong>Sin conexión. </strong>}
+      {n > 0 && <span>{n === 1 ? '1 acción guardada' : `${n} acciones guardadas`} en este equipo, a la espera de enviarse. </span>}
+      {n > 0 && <button onClick={onSincronizar}>Enviar ahora</button>}
+      {enCola.conflictos.length > 0 && (
+        <div style={{ marginTop: '.5rem' }}>
+          <strong>No se pudo aplicar al reconectar:</strong>
+          <ul className="lista">
+            {enCola.conflictos.map((c) => (
+              <li key={c.id}>
+                <span>{c.tipo === 'abrir' ? 'Abrir cuenta' : c.tipo === 'lineas' ? 'Agregar productos' : 'Enviar a cocina'}: {c.motivo || mensajeError(c.estado, c.datos)}</span>
+                <button onClick={() => onDescartar(c.id)}>Entendido</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }
