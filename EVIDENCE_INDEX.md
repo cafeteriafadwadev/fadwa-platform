@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-03 22:45 | e8363b7 (rama inc2/equivalencias-xml) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 76 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T224541Z_e8363b77.json` |
+| 2026-12-03 22:40 | e8363b7 | local, demo sintética | navegador: XML con ítem desconocido → «Asociar» a Leche → segunda factura XML reconocida sola; front 26 PASS | conforme | `evidence/capturas/20261203_inc2_xml_item_sin_insumo.jpg` |
 | 2026-12-03 21:46 | cc37568 (rama inc2/temperaturas-compras) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con registro de temperaturas | 74 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T214610Z_cc375680.json` |
 | 2026-12-03 21:42 | cc37568 | local, demo sintética, Node 24 | navegador: corrección de temperatura con original visible, planilla CSV; administración con dos pasos aprueba orden, libera cuarentena y registra factura con diferencias; front 26 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`, `evidence/capturas/20261203_inc2_factura_diferencias.jpg` |
 | 2026-12-03 19:06 | a447e7d (rama inc2/api-bodega) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con API de bodega | 73 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T190616Z_a447e7d6.json` |
