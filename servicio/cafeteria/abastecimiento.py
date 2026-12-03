@@ -266,6 +266,8 @@ class Abastecimiento(Nucleo):
 
     def bloquear_lote(self, actor: Actor, empresa_id: str, lote_id: str, motivo: str) -> dict:
         """Reclamo con permanencia (RF-033): el lote queda fuera del stock vendible sin salida física."""
+        if not motivo.strip():
+            raise TransicionInvalida("el bloqueo exige motivo")
         with self.c.transaction():
             fila = self.c.execute("SELECT sucursal_id FROM lotes WHERE empresa_id = %s AND id = %s", (empresa_id, lote_id)).fetchone()
             if fila is None:
@@ -367,22 +369,34 @@ class Abastecimiento(Nucleo):
     # ------------------------------------------------------------------ temperaturas (RF-023)
     def registrar_temperatura(self, actor: Actor, empresa_id: str, sucursal_id: str, equipo: str, temperatura_c,
                               minimo_c, maximo_c, temporada: str, *, alimento: str | None = None,
-                              accion_correctiva: str | None = None) -> dict:
+                              accion_correctiva: str | None = None, clave: str | None = None) -> dict:
         actor.exigir("registrar_temperatura", empresa_id, sucursal_id)
         t, mn, mx = (_dec(v, n, Decimal(-100)) for v, n in ((temperatura_c, "temperatura"), (minimo_c, "mínimo"), (maximo_c, "máximo")))
+        if mn > mx:
+            raise TransicionInvalida("el mínimo no puede ser mayor que el máximo")
         fuera = t < mn or t > mx
         with self.c.transaction():
-            registro_id = _id("TMP")
-            self.c.execute(
-                "INSERT INTO registros_temperatura (empresa_id, id, sucursal_id, equipo, alimento, temporada, temperatura_c, "
-                "minimo_c, maximo_c, fuera_de_rango, accion_correctiva, actor) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (empresa_id, registro_id, sucursal_id, equipo, alimento, temporada, t, mn, mx, fuera, accion_correctiva,
-                 actor.usuario_id))
-            if fuera:  # excepción trazable, con o sin acción correctiva registrada
-                self._evento(empresa_id, "temperatura.fuera_de_rango", registro_id, registro_id,
-                             {"sucursal": sucursal_id, "equipo": equipo, "temperatura": str(t),
-                              "accion_correctiva": accion_correctiva})
+            return self._ejecutar(
+                empresa_id, clave, "registrar_temperatura",
+                {"sucursal": sucursal_id, "equipo": equipo, "t": str(t), "min": str(mn), "max": str(mx), "temporada": temporada,
+                 "alimento": alimento, "accion": accion_correctiva},
+                lambda: self._temperatura(actor, empresa_id, sucursal_id, equipo, t, mn, mx, fuera, temporada, alimento,
+                                          accion_correctiva))
+
+    def _temperatura(self, actor, empresa_id, sucursal_id, equipo, t, mn, mx, fuera, temporada, alimento, accion_correctiva):
+        registro_id = _id("TMP")
+        self.c.execute(
+            "INSERT INTO registros_temperatura (empresa_id, id, sucursal_id, equipo, alimento, temporada, temperatura_c, "
+            "minimo_c, maximo_c, fuera_de_rango, accion_correctiva, actor) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (empresa_id, registro_id, sucursal_id, equipo, alimento, temporada, t, mn, mx, fuera, accion_correctiva,
+             actor.usuario_id))
+        if fuera:  # excepción trazable, con o sin acción correctiva registrada
+            self._evento(empresa_id, "temperatura.fuera_de_rango", registro_id, registro_id,
+                         {"sucursal": sucursal_id, "equipo": equipo, "temperatura": str(t),
+                          "accion_correctiva": accion_correctiva})
+        self._auditar(actor, empresa_id, sucursal_id, "registrar_temperatura", "temperatura", registro_id,
+                      datos={"equipo": equipo, "temperatura": str(t), "fuera_de_rango": fuera})
         return {"registro_id": registro_id, "fuera_de_rango": fuera,
                 "excepcion_abierta": fuera and not (accion_correctiva or "").strip()}
 
@@ -478,10 +492,14 @@ class Abastecimiento(Nucleo):
         """Lee el XML del SII (reutiliza el lector de Herencia) y registra cada factura.
         `equivalencias`: código o nombre del ítem del proveedor → insumo. Sin equivalencia queda `sin_insumo`."""
         actor.exigir("registrar_factura", empresa_id, None)
-        raiz = importacion._raiz_xml(contenido)
+        try:
+            raiz = importacion._raiz_xml(contenido)
+            leidos = [importacion.leer_documento_dte(nodo, importacion.TIPOS_DTE)
+                      for nodo in importacion.documentos_xml(raiz)[:50]]
+        except (importacion.FacturaInvalida, importacion.ImportacionInvalida) as error:
+            raise TransicionInvalida(str(error)) from error
         resultado = []
-        for nodo in importacion.documentos_xml(raiz)[:50]:
-            leido = importacion.leer_documento_dte(nodo, importacion.TIPOS_DTE)
+        for leido in leidos:
             doc = leido["documento"]
             proveedor = self.registrar_proveedor(actor, empresa_id, doc["emisor_rut"], doc.get("emisor_razon_social") or doc["emisor_rut"])
             lineas = [{"descripcion": l["nombre"], "cantidad": l["cantidad"], "precio_unitario_clp": l.get("precio_unitario_clp"),
@@ -511,3 +529,65 @@ class Abastecimiento(Nucleo):
                                (empresa_id,)).fetchall()
         return [dict(zip(("diferencia_id", "tipo", "orden_id", "factura_id", "insumo_id", "esperado", "observado",
                           "responsable", "creado_en"), f)) for f in filas]
+
+    # ------------------------------------------------------------------ consultas para la pantalla de bodega
+    def proveedores(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute("SELECT id, rut, razon_social FROM proveedores WHERE empresa_id = %s AND activo "
+                               "ORDER BY razon_social", (empresa_id,)).fetchall()
+        return [{"proveedor_id": i, "rut": r, "razon_social": n} for i, r, n in filas]
+
+    def existencias(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Por insumo: saldo físico reconocido, lo consumido sin lote, lo apartado en
+        cuarentena y el próximo vencimiento de un lote disponible con saldo."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        hoy = lotes.hoy()
+        filas = self.c.execute(
+            "WITH l AS (SELECT l.insumo_id, l.id, l.fecha_limite, l.unidades_compra, l.factor_conversion, "
+            f"  {lotes.ESTADO_LOTE} AS estado, "
+            "  (SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id) AS saldo "
+            "  FROM lotes l WHERE l.empresa_id = %s AND l.sucursal_id = %s) "
+            "SELECT i.id, i.nombre, i.unidad, "
+            " (SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = i.empresa_id "
+            "   AND k.sucursal_id = %s AND k.insumo_id = i.id), "
+            " (SELECT COALESCE(-sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = i.empresa_id "
+            "   AND k.sucursal_id = %s AND k.insumo_id = i.id AND k.sin_lote), "
+            " (SELECT COALESCE(sum(l.unidades_compra * l.factor_conversion), 0) FROM l WHERE l.insumo_id = i.id AND l.estado = 'cuarentena'), "
+            " (SELECT min(l.fecha_limite) FROM l WHERE l.insumo_id = i.id AND l.estado = 'disponible' AND l.saldo > 0 "
+            "   AND l.fecha_limite >= %s), "
+            " (SELECT COALESCE(sum(l.saldo), 0) FROM l WHERE l.insumo_id = i.id AND l.estado = 'disponible' AND l.saldo > 0 "
+            "   AND l.fecha_limite < %s) "
+            "FROM insumos i WHERE i.empresa_id = %s AND COALESCE(i.activo, true) ORDER BY i.nombre",
+            (empresa_id, sucursal_id, sucursal_id, sucursal_id, hoy, hoy, empresa_id)).fetchall()
+        return [{"insumo_id": i, "nombre": n, "unidad": u, "saldo": s, "sin_lote": sl, "en_cuarentena": q,
+                 "proximo_vencimiento": pv, "vencido_con_saldo": v} for i, n, u, s, sl, q, pv, v in filas]
+
+    def ordenes_abiertas(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Órdenes de la sucursal que aún esperan aprobación o mercadería, con lo pendiente por línea."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT o.id, o.estado, o.proveedor_id, p.razon_social, o.creado_en FROM ordenes_compra o "
+            "JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
+            "WHERE o.empresa_id = %s AND o.sucursal_id = %s AND o.estado IN ('borrador', 'aprobada', 'parcial') "
+            "ORDER BY o.creado_en", (empresa_id, sucursal_id)).fetchall()
+        return [{"orden_id": i, "estado": e, "proveedor_id": pid, "proveedor": pn, "creada_en": c,
+                 "lineas": self.pendientes_orden(actor, empresa_id, i)} for i, e, pid, pn, c in filas]
+
+    def lotes_en_cuarentena(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT l.id, l.insumo_id, l.unidades_compra * l.factor_conversion, l.fecha_recepcion, "
+            "(SELECT e.motivo FROM lote_eventos e WHERE e.empresa_id = l.empresa_id AND e.lote_id = l.id ORDER BY e.id DESC LIMIT 1) "
+            f"FROM lotes l WHERE l.empresa_id = %s AND l.sucursal_id = %s AND {lotes.ESTADO_LOTE} = 'cuarentena' "
+            "ORDER BY l.fecha_recepcion, l.id", (empresa_id, sucursal_id)).fetchall()
+        return [{"lote_id": i, "insumo_id": ins, "cantidad": q, "fecha_recepcion": f, "motivo": m} for i, ins, q, f, m in filas]
+
+    def conteos_pendientes(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT c.id, c.insumo_id, c.cantidad_fisica, c.saldo_sistema, c.causa, c.registrado_por, c.creado_en "
+            "FROM conteos_inventario c WHERE c.empresa_id = %s AND c.sucursal_id = %s AND c.cantidad_fisica <> c.saldo_sistema "
+            "AND NOT EXISTS (SELECT 1 FROM ajustes_inventario a WHERE a.empresa_id = c.empresa_id AND a.conteo_id = c.id) "
+            "ORDER BY c.creado_en", (empresa_id, sucursal_id)).fetchall()
+        return [{"conteo_id": i, "insumo_id": ins, "contado": f, "sistema": s, "diferencia": f - s, "causa": ca,
+                 "contado_por": u, "creado_en": cr} for i, ins, f, s, ca, u, cr in filas]

@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-03 19:06 | a447e7d (rama inc2/api-bodega) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con API de bodega | 73 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T190616Z_a447e7d6.json` |
+| 2026-12-03 19:00 | a447e7d | local, demo sintética, Node 24 | pantalla de bodega en navegador: recepción con cuarentena, conteo con diferencia, temperatura fuera de rango; front 24 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_bodega_recepcion_cuarentena.jpg` |
 | 2026-12-03 18:42 | fecafe0 (rama inc2/abastecimiento-lotes) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con Incremento 2 | 69 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T184205Z_fecafe0b.json` |
 | 2026-12-03 18:12 | 24609df (rama inc1/pantallas) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 57 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T181249Z_24609df2.json` |
 | 2026-12-03 18:10 | 24609df | local, demo sintética | ensayo sin conexión: corte del servidor, Mesa 5 abierta y pedida, sincronización al volver; cola reenviada dos veces sin duplicados; front 18 PASS | conforme | `evidence/capturas/20261203_inc1_caja_sin_conexion.jpg` |

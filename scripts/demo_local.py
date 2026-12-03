@@ -8,7 +8,7 @@ carga una sucursal con mesas y carta de ejemplo y deja el servicio en
 http://127.0.0.1:8000. El front se levanta aparte con
 `BACKEND_URL=http://127.0.0.1:8000 npm run dev` en `frontend/`.
 
-Usuarios de demo (clave DEMO_CLAVE): cajera, cocina.
+Usuarios de demo (clave DEMO_CLAVE): cajera, cocina, bodega.
 """
 from __future__ import annotations
 
@@ -87,7 +87,15 @@ def main() -> None:
                 for pid, nombre, precio, estacion, receta in CARTA:
                     Nucleo(c).publicar_producto(gerente, EMP, pid, nombre, precio, estacion, receta, ["CENTRO"])
             print("Datos de demo cargados.")
-    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina")
+        if not c.execute("SELECT 1 FROM membresias WHERE empresa_id = %s AND rol = 'bodega'", (EMP,)).fetchone():
+            with c.transaction():  # Incremento 2: bodega y un proveedor sintético
+                bodega = seguridad.crear_usuario(c, EMP, "bodega", "caja", DEMO_CLAVE)
+                c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, 'CENTRO', 'bodega')",
+                          (bodega, EMP))
+                c.execute("INSERT INTO proveedores (empresa_id, id, rut, razon_social) VALUES "
+                          "(%s, 'PRV-DEMO', '76.543.210-3', 'Distribuidora Sintética')", (EMP,))
+            print("Datos de bodega cargados.")
+    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

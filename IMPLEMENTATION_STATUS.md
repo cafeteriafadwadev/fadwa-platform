@@ -1,13 +1,13 @@
 # Estado de implementación
 
-Corte: 2026-12-03, Incremento 2 (rama `inc2/abastecimiento-lotes`, sobre `feat/fidelizacion-parametrizable` con #155 y #156). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-03, Incremento 2 (rama `inc2/api-bodega`, sobre `feat/fidelizacion-parametrizable` con #155, #156 y #157). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 69 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
+| TESTED (PostgreSQL 16 local, 73 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
@@ -59,4 +59,7 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 - Temperaturas: lectura fuera de rango sin acción correctiva queda como excepción abierta y evento.
 - Pruebas: `servicio/cafeteria/tests/test_abastecimiento.py` (12, incluye dos consumos simultáneos sobre el mismo lote). Evidencia: `evidence/runs/20261203T184205Z_fecafe0b.json` (69 PASS).
 
-Pendiente del Incremento 2: rutas de API y pantalla de bodega para recepción, conteo y temperaturas; solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).
+- API (`servicio/cafeteria/rutas_abastecimiento.py`, prefijo `/cafeteria/abastecimiento`): consultas de existencias, proveedores, órdenes, cuarentena, conteos pendientes, lotes, informe de ajustes y diferencias; altas con `Idempotency-Key`; decisiones protegidas por estado (repetir responde 409). El costo de los lotes solo se entrega a administración, finanzas y gerencia. Pruebas: `servicio/cafeteria/tests/test_api_abastecimiento.py` (4).
+- Pantalla `/bodega` (`frontend/app/bodega/page.js`): existencias con lotes y avisos de vencimiento, recepción con rechazo y cuarentena, conteo, temperaturas y, para administración, lo que espera aprobación. Validación de formularios en `frontend/lib/bodega.js` (costo vacío = desconocido, nunca cero). Recorrido en navegador el 2026-12-03 con la demo sintética: recepción de leche con 2 en cuarentena, conteo con diferencia y temperatura fuera de rango (`evidence/capturas/20261203_inc2_bodega_recepcion_cuarentena.jpg`). Evidencia: `evidence/runs/20261203T190616Z_a447e7d6.json` (73 PASS).
+
+Pendiente del Incremento 2: pantallas de órdenes de compra y facturas (la API ya existe); solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).

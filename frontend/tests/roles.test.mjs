@@ -1,10 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pantallaInicial } from '../lib/roles.js'
+import { pantallaInicial, pantallasPara } from '../lib/roles.js'
 
-test('producción entra a cocina; caja y otros a caja', () => {
+test('producción entra a cocina; caja y otros a caja; bodega a bodega', () => {
   assert.equal(pantallaInicial(['produccion']), '/cocina')
   assert.equal(pantallaInicial(['caja', 'produccion']), '/caja')
   assert.equal(pantallaInicial(['gerencia']), '/caja')
+  assert.equal(pantallaInicial(['bodega']), '/bodega')
   assert.equal(pantallaInicial(), '/caja')
+})
+
+test('el menú muestra solo las pantallas del rol', () => {
+  assert.deepEqual(pantallasPara(['bodega']).map((p) => p.ruta), ['/bodega'])
+  assert.deepEqual(pantallasPara(['caja']).map((p) => p.ruta), ['/caja', '/bodega'])
+  assert.deepEqual(pantallasPara(['administracion']).map((p) => p.ruta), ['/caja', '/cocina', '/bodega'])
+  assert.deepEqual(pantallasPara([]), [])
 })
