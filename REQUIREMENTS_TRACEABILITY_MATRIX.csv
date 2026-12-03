@@ -12,13 +12,13 @@ RF-014,P0,Crédito empresarial,SDD-04,CP-04.01..04,NO_DISPONIBLE,ADR-0001,,#155,
 RF-015,P0,Rechazo y reposición,SDD-05,CP-05.01;CP-05.02,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: test_sandwich_preparado_y_rechazado...; test_unidad_cobrada_y_devuelta...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Devolución con reintegro de dinero pendiente (Incremento 3)
 RF-020,P0,Disparadores de salida,SDD-05,CP-02.01;CP-03.01;CP-04.02,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: CP-02.01; CP-03.01; CP-04.02,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Tres disparadores; crédito con guía simulada
 RF-021,P0,Identidad del consumo,SDD-05,CP-03.02;CP-06.01,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: test_dos_confirmaciones_simultaneas...; test_entrega_repetida...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,UNIQUE salida_unica_por_unidad
-RF-022,P1,Preparación y porciones,SDD-05,CP-05.03,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-023,P1,Recepción y aptitud,SDD-05,CP-05.03,NO_DISPONIBLE,,,,,,BACKLOG,VT-07: plazos sanitarios por protocolo
-RF-024,P1,Conteo y ajustes,SDD-05,CP-05.04,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-025,P1,Valorización de gestión,SDD-05,,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: test_costo_desconocido_queda_nulo_y_no_cero,evidence/runs/20261202T214548Z_9164cd2c.json,IN_PROGRESS,Solo regla de costo nulo; valorización en Incremento 2
+RF-022,P1,Preparación y porciones,SDD-05,CP-05.03,NO_DISPONIBLE,ADR-0004,,inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_torta_de_diez_porciones_vende_dos_baja_una_quedan_siete_ligadas_al_lote,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Factor de conversión por lote; producción interna en Incremento 5
+RF-023,P1,Recepción y aptitud,SDD-05,CP-05.03,NO_DISPONIBLE,ADR-0004,,inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_fefo_*; test_fecha_limite_*; test_cuarentena_*; test_temperatura_*,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,VT-07: plazos sanitarios por protocolo (plazo interno parametrizable por insumo)
+RF-024,P1,Conteo y ajustes,SDD-05,CP-05.04,NO_DISPONIBLE,ADR-0004,,inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_cajero_registra_diferencia_sin_poder_ajustar_y_administracion_ajusta_con_informe,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,
+RF-025,P1,Valorización de gestión,SDD-05,,NO_DISPONIBLE,ADR-0001;ADR-0004,,#155;inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_compra_posterior_*; test_costo_desconocido_queda_nulo_nunca_cero,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Último precio de compra comparable; costo desconocido NULL
 RF-030,P1,Lista semanal,,CP-03.04,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-031,P1,Solicitud y orden,SDD-C01,,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-032,P0,Recepción efectiva,SDD-05,CP-05.05;CP-05.06,NO_DISPONIBLE,,,#143;#147,tests/test_procurement_rf070.py (PR 143); servicio/facturas_proveedor.py (PR 147),,SIMULATED,PR 147 trae facturas de Herencia sin pruebas portadas
+RF-031,P1,Solicitud y orden,SDD-C01,,NO_DISPONIBLE,ADR-0004,,inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_recepcion_parcial_*; test_permisos_de_abastecimiento,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Orden con aprobación de administración o gerencia; solicitud previa no implementada
+RF-032,P0,Recepción efectiva,SDD-05,CP-05.05;CP-05.06,NO_DISPONIBLE,ADR-0004,,#143;#147;inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_recepcion_parcial_*; test_factura_anticipada_*; test_cuarentena_*,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Solo la recepción conforme sube stock; la factura concilia
 RF-033,P1,Reclamo y nota de crédito,,,NO_DISPONIBLE,,,#147,servicio/notas_credito_proveedor.py (PR 147),,NOT_VERIFIED,Código de Herencia sin pruebas en Fadwa
 RF-034,P1,Obligaciones de proveedores,,,NO_DISPONIBLE,,,#147,,,NOT_VERIFIED,
 RF-040,P0,Caja y custodia,SDD-02,CP-02.03,NO_DISPONIBLE,,,,,,BACKLOG,
@@ -35,7 +35,7 @@ RF-060,P0,Autorización,SDD-06,CP-03.03;CP-04.01,NO_DISPONIBLE,ADR-0001,,#145;#1
 RF-061,P0,Trazabilidad y protección,SDD-06,,NO_DISPONIBLE,ADR-0001,,#147;#155,servicio/cafeteria/tests/test_operacion.py: test_auditoria_y_kardex_son_de_solo_insercion,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Retención y secretos en logs sin revisar
 RF-062,P0,Continuidad y recuperación,SDD-06,CP-06.03;CP-06.05,NO_DISPONIBLE,ADR-0001,,#156,servicio/cafeteria/tests/test_api.py: test_cola_sin_conexion_reenviada_dos_veces_deja_una_comanda; frontend/tests/cola.test.mjs,evidence/capturas/20261203_inc1_caja_sin_conexion.jpg,PARTIAL,CP-06.03 probado; CP-06.05 (respaldo y restauración) y política VT-06 pendientes
 RF-063,P1,Operabilidad,,,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-070,P1,Captura desde factura (D-01),SDD-05,CP-05.06,NO_DISPONIBLE,,,#143,tests/test_procurement_rf070.py (PR 143),,SIMULATED,Aprobado D-01
+RF-070,P1,Captura desde factura (D-01),SDD-05,CP-05.06,NO_DISPONIBLE,ADR-0004,,#143;inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_factura_anticipada_no_mueve_stock_y_queda_diferencia,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Aprobado D-01; XML DTE reutiliza el lector de importación
 RF-071,P1,Ajustes de supervisor (D-02),SDD-05,CP-05.07,NO_DISPONIBLE,,,,,,BACKLOG,Aprobado D-02
 RF-072,P1,"Agotamiento, mínimos y Excel (D-03, D-09)",SDD-C01,CP-C01.01,NO_DISPONIBLE,,,,,,BACKLOG,D-09 abierto
 RF-073,-,Bloqueo de pedidos por insumos (D-04),,CP-01.05,NO_DISPONIBLE,,,,,,RETIRED,Retirado 2026-12-02; número no se reutiliza
