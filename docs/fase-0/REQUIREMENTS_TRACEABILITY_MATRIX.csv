@@ -1,0 +1,58 @@
+Requirement ID,Priority,Title,SDD ID,Repository,Epic,Status,Source,Issue,PR,Test,Evidence,Owner,Dependency,ADR
+RF-001,P0,Perímetro empresarial,SDD-19,ambos,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-03,ADR-001; ADR-003
+RF-002,P0,Aislamiento,SDD-06;SDD-19,ambos,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-03,ADR-001; ADR-003
+RF-003,P0,Núcleo transaccional,SDD-06;SDD-19,fadwa-platform,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-01,ADR-001
+RF-004,P0,Intercambio confiable,SDD-06;SDD-19,ambos,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-01,ADR-001; ADR-003
+RF-005,P1,Financiamiento empresarial,SDD-18,fadwa-platform,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-010,P1,Catálogo y venta,SDD-01;SDD-10,ambos,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-011,P1,Ciclo de comanda,SDD-01,fadwa-platform,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-012,P0,Liquidación,SDD-02,fadwa-platform,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-013,P0,Cuenta virtual autorizada,SDD-03,fadwa-platform,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-014,P0,Crédito empresarial,SDD-04,fadwa-platform,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-015,P0,Rechazo y reposición,SDD-05,fadwa-platform,"Venta, caja y credito",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-020,P0,Disparadores de salida,SDD-03;SDD-05,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-04; tres disparadores vigentes,ADR-001
+RF-021,P0,Identidad del consumo,SDD-03;SDD-05,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-022,P1,Preparación y porciones,SDD-05;SDD-08,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-023,P1,Recepción y aptitud,SDD-05;SDD-08,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-024,P1,Conteo y ajustes,SDD-05;SDD-08,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-025,P1,Valorización de gestión,SDD-05;SDD-08,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-030,P1,Lista semanal,SDD-07;SDD-09;SDD-15,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-031,P1,Solicitud y orden,SDD-07;SDD-09;SDD-15,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-032,P0,Recepción efectiva,SDD-07;SDD-15,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-05; RF-070 no sustituye la recepcion fisica,ADR-001
+RF-033,P1,Reclamo y nota de crédito,SDD-07;SDD-15,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-034,P1,Obligaciones de proveedores,SDD-07;SDD-15,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-040,P0,Caja y custodia,SDD-02;SDD-11,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-041,P0,Conciliación Getnet,SDD-02;SDD-11,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-03 Getnet,ADR-001
+RF-042,P0,Documento de venta,SDD-02,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-01 SII,ADR-001
+RF-043,P0,Documentación empresarial,SDD-04,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-044,P1,Contabilidad en Nubox,SDD-16,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-04 Nubox,ADR-001
+RF-045,P1,Personal y Previred,SDD-16,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-05 Previred,ADR-001
+RF-050,P1,Pedidos por QR,SDD-17,ambos,"Canales, QR y fidelizacion",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,RF-010; contrato publico,ADR-001; ADR-003
+RF-051,P1,Fidelización y campañas,SDD-13,ambos,"Canales, QR y fidelizacion",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,revision del sistema de puntos; VT-04,ADR-001; ADR-003
+RF-052,P2,Expansión comercial,SDD-17,fadwa-landing,"Canales, QR y fidelizacion",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-053,P2,Gestión e IA,SDD-12,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-060,P0,Autorización,SDD-06;SDD-19,ambos,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-061,P0,Trazabilidad y protección,SDD-06;SDD-19,ambos,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-062,P0,Continuidad y recuperación,SDD-06;SDD-19,fadwa-platform,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-063,P1,Operabilidad,SDD-06;SDD-19,fadwa-platform,"Perimetro, aislamiento y continuidad",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-070,P0,Importación de factura y recepción,SDD-07,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,"DA-05; fixtures, no DTE real",ADR-001
+RF-071,P0,"Caducidad, descongelación y aptitud",SDD-08,fadwa-platform,Inventario y aptitud,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-072,P1,"Reposición, Excel y correo",SDD-09,fadwa-platform,Compras y recepcion,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-073,P1,Catálogo y discontinuación,SDD-10,fadwa-platform,Identidad y carta publica,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-074,P0,Custodia y depósitos de efectivo,SDD-11,fadwa-platform,"Tesoreria, documentos e integraciones",PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,DA-05,ADR-001
+RF-075,P1,Inteligencia comercial interna,SDD-12,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-076,P1,Registro de competidores y fuentes,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-077,P1,Recolección OSINT autorizada,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-08; licencia no verificada,ADR-001
+RF-078,P1,Extracción y normalización,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-079,P1,Tendencias y oportunidades,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001
+RF-080,P2,Eventos locales,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-081,P1,Simulación de precios,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-082,P1,Promociones y merma,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-083,P1,Experimentación comercial,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-084,P2,Memoria y aprendizaje,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,acta v1.1 sin firma,ADR-001; ADR-003
+RF-085,P0,Gobernanza de fuentes e IA,SDD-14,fadwa-platform,Inteligencia comercial,PENDIENTE_REVISION,Fadwa_SDD_v1.1_2026-12-02,,,,no verificada en codigo Fadwa,,VT-08; antes de fuentes externas,ADR-001; ADR-003
+RF-086,P1,Identidad visual y design tokens,SDD-20,fadwa-landing,Identidad y carta publica,PROPUESTO_V1.2_NO_APROBADO,06_Adenda_Identidad_y_Catalogo_Fadwa_v1.2.docx; fuera de la carpeta final,,,,no aprobada; no implementada,,decision de identidad; DA-06 en colision de codigos,ADR-005
+RF-087,P0,Migracion controlada de la carta actual,SDD-20,fadwa-platform,Identidad y carta publica,PROPUESTO_V1.2_NO_APROBADO,06_Adenda_Identidad_y_Catalogo_Fadwa_v1.2.docx; fuera de la carpeta final,,,,no aprobada; no implementada,,cotejo humano; no usar la carta como stock,ADR-003
+RF-088,P0,Publicacion coherente de carta y precios,SDD-20,ambos,Identidad y carta publica,PROPUESTO_V1.2_NO_APROBADO,06_Adenda_Identidad_y_Catalogo_Fadwa_v1.2.docx; fuera de la carpeta final,,,,no aprobada; no implementada,,decision de dueno del catalogo,ADR-003
+RF-089,P1,Experiencia de cliente y accesibilidad,SDD-20,fadwa-landing,Identidad y carta publica,PROPUESTO_V1.2_NO_APROBADO,06_Adenda_Identidad_y_Catalogo_Fadwa_v1.2.docx; fuera de la carpeta final,,,,no aprobada; no implementada,,acta v1.1 sin firma,ADR-003
+RF-090,P1,Experiencia operativa y control visual,SDD-20,fadwa-platform,Identidad y carta publica,PROPUESTO_V1.2_NO_APROBADO,06_Adenda_Identidad_y_Catalogo_Fadwa_v1.2.docx; fuera de la carpeta final,,,,no aprobada; no implementada,,acta v1.1 sin firma,ADR-003

@@ -1,0 +1,67 @@
+Requirement ID,Repository,Action,URL,Title
+RF-001,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/1,RF-001 Perímetro empresarial
+RF-001,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/1,RF-001 Perímetro empresarial
+RF-002,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/2,RF-002 Aislamiento
+RF-002,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/2,RF-002 Aislamiento
+RF-003,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/3,RF-003 Núcleo transaccional
+RF-004,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/3,RF-004 Intercambio confiable
+RF-004,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/4,RF-004 Intercambio confiable
+RF-005,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/5,RF-005 Financiamiento empresarial
+RF-010,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/4,RF-010 Catálogo y venta
+RF-010,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/6,RF-010 Catálogo y venta
+RF-011,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/7,RF-011 Ciclo de comanda
+RF-012,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/8,RF-012 Liquidación
+RF-013,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/9,RF-013 Cuenta virtual autorizada
+RF-014,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/10,RF-014 Crédito empresarial
+RF-015,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/11,RF-015 Rechazo y reposición
+RF-020,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/12,RF-020 Disparadores de salida
+RF-021,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/13,RF-021 Identidad del consumo
+RF-022,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/14,RF-022 Preparación y porciones
+RF-023,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/15,RF-023 Recepción y aptitud
+RF-024,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/16,RF-024 Conteo y ajustes
+RF-025,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/17,RF-025 Valorización de gestión
+RF-030,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/18,RF-030 Lista semanal
+RF-031,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/19,RF-031 Solicitud y orden
+RF-032,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/20,RF-032 Recepción efectiva
+RF-033,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/21,RF-033 Reclamo y nota de crédito
+RF-034,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/22,RF-034 Obligaciones de proveedores
+RF-040,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/23,RF-040 Caja y custodia
+RF-041,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/24,RF-041 Conciliación Getnet
+RF-042,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/25,RF-042 Documento de venta
+RF-043,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/26,RF-043 Documentación empresarial
+RF-044,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/27,RF-044 Contabilidad en Nubox
+RF-045,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/28,RF-045 Personal y Previred
+RF-050,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/5,RF-050 Pedidos por QR
+RF-050,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/29,RF-050 Pedidos por QR
+RF-051,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/6,RF-051 Fidelización y campañas
+RF-051,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/30,RF-051 Fidelización y campañas
+RF-052,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/7,RF-052 Expansión comercial
+RF-053,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/31,RF-053 Gestión e IA
+RF-060,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/8,RF-060 Autorización
+RF-060,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/32,RF-060 Autorización
+RF-061,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/9,RF-061 Trazabilidad y protección
+RF-061,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/33,RF-061 Trazabilidad y protección
+RF-062,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/34,RF-062 Continuidad y recuperación
+RF-063,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/35,RF-063 Operabilidad
+RF-070,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/36,RF-070 Importación de factura y recepción
+RF-071,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/37,"RF-071 Caducidad, descongelación y aptitud"
+RF-072,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/38,"RF-072 Reposición, Excel y correo"
+RF-073,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/39,RF-073 Catálogo y discontinuación
+RF-074,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/40,RF-074 Custodia y depósitos de efectivo
+RF-075,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/41,RF-075 Inteligencia comercial interna
+RF-076,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/42,RF-076 Registro de competidores y fuentes
+RF-077,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/43,RF-077 Recolección OSINT autorizada
+RF-078,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/44,RF-078 Extracción y normalización
+RF-079,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/45,RF-079 Tendencias y oportunidades
+RF-080,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/46,RF-080 Eventos locales
+RF-081,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/47,RF-081 Simulación de precios
+RF-082,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/48,RF-082 Promociones y merma
+RF-083,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/49,RF-083 Experimentación comercial
+RF-084,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/50,RF-084 Memoria y aprendizaje
+RF-085,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/51,RF-085 Gobernanza de fuentes e IA
+RF-086,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/10,RF-086 Identidad visual y design tokens
+RF-087,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/52,RF-087 Migracion controlada de la carta actual
+RF-088,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/11,RF-088 Publicacion coherente de carta y precios
+RF-088,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/53,RF-088 Publicacion coherente de carta y precios
+RF-089,fadwa-landing,creado,https://github.com/cafeteriafadwadev/fadwa-landing/issues/12,RF-089 Experiencia de cliente y accesibilidad
+RF-090,fadwa-platform,creado,https://github.com/cafeteriafadwadev/fadwa-platform/issues/54,RF-090 Experiencia operativa y control visual
