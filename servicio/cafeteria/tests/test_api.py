@@ -52,9 +52,11 @@ def clientes():
                 ids[usuario] = seguridad.crear_usuario(c, EMP, usuario, "caja", "clave-de-prueba-larga-2")
                 c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, %s, %s)",
                           (ids[usuario], EMP, sucursal, rol))
+            sesiones = {}
             Nucleo(c).publicar_producto(cargar_actor(c, ids["gerente"]), EMP, "cafe", "Café", 4000, "barra", {"cafe": 18}, ["A", "B"])
-        sesiones = {}
-        for usuario in ("cajera-a", "cajera-b"):
+        sesiones["ids"] = ids
+        sesiones["url"] = _url(nombre)
+        for usuario in ("cajera-a", "cajera-b", "gerente"):
             cliente = TestClient(app)
             r = cliente.post("/sesion", json={"usuario": usuario, "clave": "clave-de-prueba-larga-2"})
             assert r.status_code == 200, r.text
@@ -107,3 +109,15 @@ def test_cuenta_de_otro_local_responde_404_por_http(clientes):
                        headers=h()).status_code == 404
     assert caja_a.post("/cafeteria/cuentas", json={"sucursal_id": "A", "modalidad": "virtual", "responsable": "Gerencia"},
                        headers=h()).status_code == 403
+
+
+@pytest.mark.rf("RF-060")
+def test_rol_privilegiado_sin_segundo_factor_no_opera(clientes):
+    gerente = clientes["gerente"]
+    r = gerente.get("/cafeteria/cuentas/CTA-cualquiera")
+    assert r.status_code == 403 and r.json()["detail"]["codigo"] == "segundo_factor_requerido"
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        c.execute("UPDATE usuarios SET totp_activado = true WHERE id = %s", (clientes["ids"]["gerente"],))
+    assert gerente.get("/cafeteria/cuentas/CTA-cualquiera").status_code == 404
+    # La caja no necesita segundo factor para operar.
+    assert clientes["cajera-a"].get("/cafeteria/cuentas/CTA-cualquiera").status_code == 404

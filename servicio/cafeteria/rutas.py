@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 
 from .. import idempotencia
-from ..core.permisos import Denegado, NoEncontrado, cargar_actor
+from ..core.permisos import Denegado, NoEncontrado, SegundoFactorRequerido, cargar_actor, exigir_segundo_factor
 from ..rutas import comun
 from .operacion import ConflictoVersion, Nucleo, TransicionInvalida
 
@@ -23,8 +23,13 @@ router = APIRouter(prefix="/cafeteria")
 def _nucleo(sesion, conexion):
     conexion.commit()  # cierra la transacción de la validación de sesión
     conexion.autocommit = True
+    actor = cargar_actor(conexion, sesion.usuario_id)
     try:
-        yield Nucleo(conexion), cargar_actor(conexion, sesion.usuario_id), sesion.empresa_id
+        exigir_segundo_factor(conexion, actor)
+    except SegundoFactorRequerido as error:
+        raise HTTPException(status_code=403, detail={"codigo": "segundo_factor_requerido", "detalle": str(error)})
+    try:
+        yield Nucleo(conexion), actor, sesion.empresa_id
     except NoEncontrado:
         raise HTTPException(status_code=404, detail="no_encontrado")
     except Denegado as error:

@@ -28,6 +28,10 @@ PERMISOS: dict[str, frozenset[str]] = {
 }
 
 
+# RF-060: cuentas privilegiadas con autenticación reforzada (segundo factor TOTP de Herencia).
+ROLES_CON_DOBLE_FACTOR = frozenset({"administracion", "finanzas", "gerencia"})
+
+
 class NoEncontrado(LookupError):
     """No existe o está fuera del ámbito del actor (indistinguibles a propósito)."""
 
@@ -54,6 +58,10 @@ class Actor:
             if m.empresa_id == empresa_id and (m.sucursal_id is None or m.sucursal_id == sucursal_id)
         ]
 
+    @property
+    def privilegiado(self) -> bool:
+        return any(m.rol in ROLES_CON_DOBLE_FACTOR for m in self.membresias)
+
     def exigir(self, accion: str, empresa_id: str, sucursal_id: str | None) -> None:
         aplicables = self._aplicables(empresa_id, sucursal_id)
         if not aplicables:
@@ -71,3 +79,15 @@ def cargar_actor(conexion, usuario_id: str) -> Actor:
         (usuario_id,),
     ).fetchall()
     return Actor(usuario_id, tuple(Membresia(*f) for f in filas))
+
+
+class SegundoFactorRequerido(PermissionError):
+    """Un rol privilegiado sin TOTP activo no opera (RF-060)."""
+
+
+def exigir_segundo_factor(conexion, actor: Actor) -> None:
+    if not actor.privilegiado:
+        return
+    fila = conexion.execute("SELECT totp_activado FROM usuarios WHERE id = %s", (actor.usuario_id,)).fetchone()
+    if fila is None or not fila[0]:
+        raise SegundoFactorRequerido("activa el segundo factor en /cuenta antes de operar")
