@@ -121,3 +121,31 @@ def test_rol_privilegiado_sin_segundo_factor_no_opera(clientes):
     assert gerente.get("/cafeteria/cuentas/CTA-cualquiera").status_code == 404
     # La caja no necesita segundo factor para operar.
     assert clientes["cajera-a"].get("/cafeteria/cuentas/CTA-cualquiera").status_code == 404
+
+
+@pytest.mark.rf("RF-062", "CP-06.03")
+def test_cola_sin_conexion_reenviada_dos_veces_deja_una_comanda(clientes):
+    """La caja sin internet guarda abrir, agregar y enviar con claves estables; al reconectar
+    la cola puede llegar dos veces (reintento u otra pestaña) y debe quedar un solo registro."""
+    caja = clientes["cajera-a"]
+    claves = [uuid.uuid4().hex for _ in range(3)]
+
+    def reenviar():
+        r = caja.post("/cafeteria/cuentas", json={"sucursal_id": "A", "modalidad": "ordinaria", "responsable": "offline"},
+                      headers={"Idempotency-Key": claves[0]})
+        assert r.status_code == 200, r.text
+        cuenta = r.json()["cuenta_id"]
+        r = caja.post(f"/cafeteria/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 2}]},
+                      headers={"Idempotency-Key": claves[1]})
+        assert r.status_code == 200, r.text
+        r = caja.post(f"/cafeteria/cuentas/{cuenta}/comandas", headers={"Idempotency-Key": claves[2]})
+        assert r.status_code == 200, r.text
+        return cuenta
+
+    primera, segunda = reenviar(), reenviar()
+    assert primera == segunda
+    with psycopg.connect(clientes["url"]) as c:
+        comandas = c.execute("SELECT count(*) FROM comandas WHERE cuenta_id = %s", (primera,)).fetchone()[0]
+        unidades = c.execute("SELECT count(*) FROM unidades_consumo WHERE cuenta_id = %s", (primera,)).fetchone()[0]
+        cuentas = c.execute("SELECT count(*) FROM cuentas WHERE responsable = 'offline'").fetchone()[0]
+    assert (cuentas, comandas, unidades) == (1, 1, 2)
