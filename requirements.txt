@@ -1,4 +1,12 @@
-# Versiones alineadas con el servicio de Herencia (servicio/requirements.txt, SHA 1b8ab6a).
+# Versiones fijadas igual que el servicio de Herencia (servicio/requirements.txt, SHA 1b8ab6a).
 fastapi==0.162.0
 uvicorn==0.54.0
 psycopg[binary]==3.3.6
+argon2-cffi==25.1.0
+httpx==0.28.1
+qrcode==8.2
+cryptography==50.0.2
+defusedxml==0.7.1
+zxing-cpp==3.1.1
+pillow==13.0.0
+pypdfium2==5.15.2

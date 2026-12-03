@@ -1,4 +1,4 @@
-"""API del núcleo transaccional (Incremento 1): cuentas, líneas, comandas, entregas, pagos, guías y bajas.
+"""API de Cafetería Fadwa (Incremento 1): cuentas, líneas, comandas, entregas, pagos, guías y bajas.
 
 La empresa sale de la sesión y el ámbito de las membresías del usuario (RF-002): el
 cliente nunca elige la empresa. Las mutaciones exigen `Idempotency-Key` (RF-004).
@@ -12,11 +12,11 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
 
 from .. import idempotencia
-from ..transaccional.permisos import Denegado, NoEncontrado, cargar_actor
-from ..transaccional.servicio import ConflictoVersion, Nucleo, TransicionInvalida
-from . import comun
+from ..core.permisos import Denegado, NoEncontrado, cargar_actor
+from ..rutas import comun
+from .operacion import ConflictoVersion, Nucleo, TransicionInvalida
 
-router = APIRouter(prefix="/nucleo")
+router = APIRouter(prefix="/cafeteria")
 
 
 @contextmanager

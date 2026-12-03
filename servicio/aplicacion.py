@@ -93,7 +93,7 @@ def _preparar_base_de_datos(config: Configuracion, aplicacion: Aplicacion) -> No
 from .rutas import acceso  # noqa: E402
 from .rutas import facturas_proveedor as rutas_facturas  # noqa: E402
 from .rutas import fidelizacion as rutas_fidelizacion  # noqa: E402
-from .rutas import nucleo as rutas_nucleo  # noqa: E402
+from .cafeteria import rutas as rutas_cafeteria  # noqa: E402
 from .rutas import productos as rutas_productos  # noqa: E402
 
 
@@ -186,7 +186,7 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_facturas.router)
     app.include_router(rutas_productos.router)
     app.include_router(rutas_fidelizacion.router)
-    app.include_router(rutas_nucleo.router)
+    app.include_router(rutas_cafeteria.router)
 
     @app.exception_handler(RequestValidationError)
     async def manejar_validacion(_request: Request, exc: RequestValidationError) -> JSONResponse:

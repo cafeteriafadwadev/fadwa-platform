@@ -27,8 +27,8 @@ def clientes():
     from servicio import seguridad
     from servicio.aplicacion import crear_app
     from servicio.configuracion import cargar_desde_entorno
-    from servicio.transaccional.permisos import cargar_actor
-    from servicio.transaccional.servicio import Nucleo
+    from servicio.core.permisos import cargar_actor
+    from servicio.cafeteria.operacion import Nucleo
 
     nombre = f"fadwa_http_{uuid.uuid4().hex[:8]}_test"
     with psycopg.connect(_url("postgres"), autocommit=True) as admin:
@@ -75,35 +75,35 @@ def h():
 def test_flujo_de_mesa_por_http_con_idempotencia(clientes):
     caja = clientes["cajera-a"]
     clave = h()
-    r1 = caja.post("/nucleo/cuentas", json={"sucursal_id": "A", "modalidad": "ordinaria", "mesa_id": "A1"}, headers=clave)
-    r2 = caja.post("/nucleo/cuentas", json={"sucursal_id": "A", "modalidad": "ordinaria", "mesa_id": "A1"}, headers=clave)
+    r1 = caja.post("/cafeteria/cuentas", json={"sucursal_id": "A", "modalidad": "ordinaria", "mesa_id": "A1"}, headers=clave)
+    r2 = caja.post("/cafeteria/cuentas", json={"sucursal_id": "A", "modalidad": "ordinaria", "mesa_id": "A1"}, headers=clave)
     assert r1.status_code == 200 and r1.json() == r2.json()
     cuenta = r1.json()["cuenta_id"]
-    assert caja.post(f"/nucleo/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 2}]}).status_code == 400
-    r = caja.post(f"/nucleo/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 2}]}, headers=h())
+    assert caja.post(f"/cafeteria/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 2}]}).status_code == 400
+    r = caja.post(f"/cafeteria/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 2}]}, headers=h())
     assert r.status_code == 200 and len(r.json()["unidades"]) == 2
-    assert caja.post(f"/nucleo/cuentas/{cuenta}/comandas", headers=h()).status_code == 200
-    p1 = caja.post(f"/nucleo/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 4000, "referencia_externa": "V-1"},
+    assert caja.post(f"/cafeteria/cuentas/{cuenta}/comandas", headers=h()).status_code == 200
+    p1 = caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 4000, "referencia_externa": "V-1"},
                    headers=h()).json()
     assert (p1["saldo_clp"], p1["liquidada"]) == (4000, False)
-    p2 = caja.post(f"/nucleo/cuentas/{cuenta}/pagos", json={"medio": "efectivo", "monto_clp": 5000, "referencia_externa": "E-1"},
+    p2 = caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "efectivo", "monto_clp": 5000, "referencia_externa": "E-1"},
                    headers=h()).json()
     assert (p2["saldo_clp"], p2["cambio_clp"], p2["liquidada"], p2["salidas"]) == (0, 1000, True, 2)
     clave_conflicto = h()
-    caja.post(f"/nucleo/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 1, "referencia_externa": "X"}, headers=clave_conflicto)
-    r = caja.post(f"/nucleo/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 2, "referencia_externa": "Y"},
+    caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 1, "referencia_externa": "X"}, headers=clave_conflicto)
+    r = caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "tarjeta", "monto_clp": 2, "referencia_externa": "Y"},
                   headers=clave_conflicto)
     assert r.status_code == 409
 
 
 @pytest.mark.rf("RF-002", "CP-01.04")
 def test_cuenta_de_otro_local_responde_404_por_http(clientes):
-    r = clientes["cajera-b"].post("/nucleo/cuentas", json={"sucursal_id": "B", "modalidad": "ordinaria", "mesa_id": "B1"}, headers=h())
+    r = clientes["cajera-b"].post("/cafeteria/cuentas", json={"sucursal_id": "B", "modalidad": "ordinaria", "mesa_id": "B1"}, headers=h())
     cuenta_b = r.json()["cuenta_id"]
     caja_a = clientes["cajera-a"]
-    assert caja_a.get(f"/nucleo/cuentas/{cuenta_b}").status_code == 404
-    assert caja_a.get("/nucleo/cuentas/CTA-inexistente").status_code == 404
-    assert caja_a.post(f"/nucleo/cuentas/{cuenta_b}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 1}]},
+    assert caja_a.get(f"/cafeteria/cuentas/{cuenta_b}").status_code == 404
+    assert caja_a.get("/cafeteria/cuentas/CTA-inexistente").status_code == 404
+    assert caja_a.post(f"/cafeteria/cuentas/{cuenta_b}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 1}]},
                        headers=h()).status_code == 404
-    assert caja_a.post("/nucleo/cuentas", json={"sucursal_id": "A", "modalidad": "virtual", "responsable": "Gerencia"},
+    assert caja_a.post("/cafeteria/cuentas", json={"sucursal_id": "A", "modalidad": "virtual", "responsable": "Gerencia"},
                        headers=h()).status_code == 403

@@ -4,10 +4,10 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 
 ## ADR-0001 · Monolito modular FastAPI + PostgreSQL sobre la base de Herencia
 
-- Estado: PROPUESTO. Resuelve DA-01 del Diseño de Arquitectura y Datos; requiere aceptación de Cristóbal y Mikhail.
+- Estado: ACEPTADO por Gerencia el 2026-12-03 (mensaje en el hilo del proyecto). Condición: Hotel y Cafetería comparten la base de Herencia, pero la cafetería se construye en directorios y archivos independientes. Resuelve DA-01.
 - Contexto: hay dos líneas en platform (ver `IMPLEMENTATION_STATUS.md`). El prompt maestro prioriza el stack de Herencia (Next.js, FastAPI, PostgreSQL, Vercel, Railway). RF-003, RF-004 y RF-021 exigen transacciones ACID, unicidad y bloqueo que una simulación en memoria no demuestra.
 - Decisión: una aplicación FastAPI (`servicio/`) con PostgreSQL 16, migraciones SQL numeradas (`servicio/migracion.py`), idempotencia por empresa y clave (`servicio/idempotencia.py`) y outbox transaccional en la misma base. Sin workers, colas externas ni bases adicionales hasta que una medición lo justifique.
-- Consecuencias: #143 a #146 quedan como fuente de casos y reglas (ADAPT), no como runtime. El núcleo del Incremento 1 vive en `servicio/nucleo/` y sus migraciones siguen la numeración de `servicio/migraciones/`.
+- Consecuencias: #143 a #146 quedan como fuente de casos y reglas (ADAPT), no como runtime. Estructura: `servicio/core/` (empresas, sucursales, membresías, permisos, outbox, auditoría; sin reglas de vertical) y `servicio/cafeteria/` (operación, API `/cafeteria`, pruebas). Migraciones separadas por archivo: `0101_core_estructura.sql` y `0102_cafeteria_operacion.sql`. Lo del hotel no se copia a este repositorio.
 - Costo: una base PostgreSQL y un servicio web en Railway; sin licencias.
 
 ## ADR-0002 · Harness con evidencia estructurada

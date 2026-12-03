@@ -18,8 +18,9 @@ import pytest
 
 from servicio import idempotencia
 from servicio.migracion import aplicar_migraciones
-from servicio.transaccional.permisos import Denegado, NoEncontrado, cargar_actor
-from servicio.transaccional.servicio import ConflictoVersion, Nucleo, TransicionInvalida, procesar_outbox
+from servicio.core.permisos import Denegado, NoEncontrado, cargar_actor
+from servicio.cafeteria.operacion import ConflictoVersion, Nucleo, TransicionInvalida
+from servicio.core.outbox import procesar_outbox
 
 URL_SERVIDOR = os.environ.get("DATABASE_URL_TEST")
 pytestmark = [pytest.mark.postgres,

@@ -28,13 +28,13 @@ Dos líneas de trabajo divergentes en platform:
 1. #143 → #144 → #145 → #146: servidor con biblioteca estándar y estado en memoria. 67 pruebas PASS (local, 2026-12-02).
 2. #147 → #148: servicio FastAPI + PostgreSQL tomado de Herencia `1b8ab6a`. #148: 25/25 PASS en PostgreSQL 16 local (`evidence/runs/20261202T213216Z_ea6181fa_pr148.json`). #147 no trae pruebas propias.
 
-Propuesta (ADR-0001, pendiente de aceptación): consolidar sobre la línea 2 y portar a ella los casos de la línea 1.
+ADR-0001 aceptado el 2026-12-03: consolidar sobre la línea 2 y portar a ella los casos de la línea 1.
 
 ## Incremento 1 · núcleo transaccional
 
-- Esquema: `servicio/migraciones/0101_nucleo_transaccional.sql` (empresas, unidades, sucursales, membresías, insumos, carta versionada, mesas, cuentas, líneas, unidades de consumo, comandas, pagos, guías, salidas, kardex, outbox, auditoría).
-- Comandos: `servicio/transaccional/servicio.py`. Permisos: `servicio/transaccional/permisos.py`. API: `servicio/rutas/nucleo.py` (`/nucleo/...`, exige `Idempotency-Key`).
+- Esquema: `servicio/migraciones/0101_core_estructura.sql y 0102_cafeteria_operacion.sql` (empresas, unidades, sucursales, membresías, insumos, carta versionada, mesas, cuentas, líneas, unidades de consumo, comandas, pagos, guías, salidas, kardex, outbox, auditoría).
+- Comandos: `servicio/cafeteria/operacion.py`. Permisos: `servicio/core/permisos.py`. API: `servicio/cafeteria/rutas.py` (`/cafeteria/...`, exige `Idempotency-Key`).
 - Invariantes con respaldo en la base: una salida por unidad de consumo (`salida_unica_por_unidad`), una referencia externa por medio y empresa, FK compuestas por empresa y sucursal, kardex, salidas, auditoría y versiones de producto de solo inserción.
-- Pruebas: `servicio/tests/test_nucleo_transaccional.py` (22) y `servicio/tests/test_nucleo_http.py` (2). Evidencia: `evidence/runs/20261202T214548Z_9164cd2c.json`.
+- Pruebas: `servicio/cafeteria/tests/test_operacion.py` (22) y `servicio/cafeteria/tests/test_api.py` (2). Evidencia: `evidence/runs/20261202T214548Z_9164cd2c.json`.
 
 Pendiente dentro del Incremento 1: pantalla de caja y KDS (frontend), MFA obligatorio para administración (reutilizar TOTP de #147), reverso de pagos, operación sin conexión (RF-062), apertura y cierre de caja (Incremento 3).
