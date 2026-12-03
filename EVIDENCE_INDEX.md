@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-03 18:12 | 24609df (rama inc1/pantallas) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 57 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T181249Z_24609df2.json` |
+| 2026-12-03 18:10 | 24609df | local, demo sintética | ensayo sin conexión: corte del servidor, Mesa 5 abierta y pedida, sincronización al volver; cola reenviada dos veces sin duplicados; front 18 PASS | conforme | `evidence/capturas/20261203_inc1_caja_sin_conexion.jpg` |
 | 2026-12-03 17:50 | 5a0e89d (rama inc1) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 56 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T175008Z_5a0e89d5.json` |
 | 2026-12-03 17:45 | 5a0e89d (rama inc1) | local, Node 24 | `frontend/tests` (node --test) y `next build` | 13 PASS; build OK | registro manual |
 | 2026-12-03 17:40 | 5a0e89d (rama inc1) | local, demo sintética (`scripts/demo_local.py`) | recorrido en navegador: ingreso, mesa, envío, cocina, cobro con vuelto, rechazo por rol | conforme | `evidence/capturas/20261203_inc1_caja_mesa_pagada.jpg` |
