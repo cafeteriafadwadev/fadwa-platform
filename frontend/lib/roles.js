@@ -1,6 +1,19 @@
-// Pantalla de inicio según el rol en la cafetería: producción va a cocina,
-// el resto a caja (el servicio decide igual qué puede hacer cada uno).
+// Pantalla de inicio y pantallas visibles según el rol en la cafetería.
+// El servicio decide igual qué puede hacer cada uno; esto solo ordena el menú.
+
+const PANTALLAS = [
+  { ruta: '/caja', nombre: 'Caja', roles: ['caja', 'administracion', 'gerencia'] },
+  { ruta: '/cocina', nombre: 'Cocina', roles: ['produccion', 'administracion', 'gerencia'] },
+  { ruta: '/bodega', nombre: 'Bodega', roles: ['bodega', 'caja', 'administracion', 'gerencia', 'finanzas'] },
+]
+
 export function pantallaInicial(roles = []) {
-  if (roles.includes('produccion') && !roles.includes('caja')) return '/cocina'
+  if (roles.includes('caja')) return '/caja'
+  if (roles.includes('produccion')) return '/cocina'
+  if (roles.includes('bodega') || roles.includes('finanzas')) return '/bodega'
   return '/caja'
+}
+
+export function pantallasPara(roles = []) {
+  return PANTALLAS.filter((p) => p.roles.some((r) => roles.includes(r)))
 }

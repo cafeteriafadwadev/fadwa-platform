@@ -20,7 +20,7 @@ router = APIRouter(prefix="/cafeteria")
 
 
 @contextmanager
-def _nucleo(sesion, conexion):
+def _nucleo(sesion, conexion, clase=Nucleo):
     conexion.commit()  # cierra la transacción de la validación de sesión
     conexion.autocommit = True
     actor = cargar_actor(conexion, sesion.usuario_id)
@@ -29,7 +29,7 @@ def _nucleo(sesion, conexion):
     except SegundoFactorRequerido as error:
         raise HTTPException(status_code=403, detail={"codigo": "segundo_factor_requerido", "detalle": str(error)})
     try:
-        yield Nucleo(conexion), actor, sesion.empresa_id
+        yield clase(conexion), actor, sesion.empresa_id
     except NoEncontrado:
         raise HTTPException(status_code=404, detail="no_encontrado")
     except Denegado as error:
