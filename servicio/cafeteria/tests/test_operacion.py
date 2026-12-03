@@ -498,3 +498,26 @@ def test_no_se_revierte_un_pago_pendiente_ni_sin_motivo(n, c):
         n.revertir_pago(actor(c, "u-admin"), EMP, pago["pago_id"], "  ")
     with pytest.raises(NoEncontrado):
         n.revertir_pago(actor(c, "u-sb"), EMP, pago["pago_id"], "ajeno")
+
+
+# ------------------------------------------------------------------ consultas de caja y cocina
+@pytest.mark.rf("RF-011", "CP-01.01", "CP-01.02")
+def test_pantalla_de_cocina_muestra_cada_unidad_en_su_estacion_y_avisa_cancelaciones(n, c):
+    cuenta, unidades = mesa_con(n, c, [{"producto_id": "sandwich", "cantidad": 2, "observacion": "sin lechuga"},
+                                       {"producto_id": "cafe", "cantidad": 1}], suc=B, uid="u-caja-b")
+    caja = actor(c, "u-caja-b")
+    n.enviar_comanda(caja, EMP, cuenta)
+    n.cancelar_unidad(caja, EMP, unidades[1], "cliente cambió")
+    cocina = n.pendientes_estacion(caja, EMP, B, "cocina")
+    mias = [com for com in cocina if any(u["unidad_id"] in unidades for u in com["unidades"])]
+    assert len(mias) == 1 and mias[0]["revision"] == 2 and mias[0]["mesa_id"] == "A1"
+    estados = sorted(u["estado"] for u in mias[0]["unidades"])
+    assert estados == ["cancelada", "enviada"]
+    assert all(u["observacion"] == "sin lechuga" for u in mias[0]["unidades"])
+    barra = [com for com in n.pendientes_estacion(caja, EMP, B, "barra") if com["unidades"][0]["unidad_id"] in unidades]
+    assert len(barra) == 1
+    with pytest.raises(NoEncontrado):
+        n.pendientes_estacion(actor(c, "u-caja-a"), EMP, B, "cocina")
+    detalle = n.detalle_cuenta(caja, EMP, cuenta)
+    assert len(detalle["unidades"]) == 3 and detalle["total_clp"] == 10000
+    assert any(m["cuenta_id"] == cuenta for m in n.mesas(caja, EMP, B))

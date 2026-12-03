@@ -133,3 +133,46 @@ def revertir_pago(pago_id: str, datos: dict = Body(...), idempotency_key: str | 
     clave = comun.clave_idempotencia_o_400(idempotency_key)
     with _nucleo(sesion, conexion) as (n, actor, empresa):
         return n.revertir_pago(actor, empresa, pago_id, str(datos.get("motivo", "")), clave=clave)
+
+
+@router.get("/sucursales/{sucursal_id}/carta")
+def carta(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.carta(actor, empresa, sucursal_id)
+
+
+@router.get("/sucursales/{sucursal_id}/mesas")
+def mesas(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.mesas(actor, empresa, sucursal_id)
+
+
+@router.get("/sucursales/{sucursal_id}/cuentas-abiertas")
+def cuentas_abiertas(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.cuentas_abiertas(actor, empresa, sucursal_id)
+
+
+@router.get("/sucursales/{sucursal_id}/estaciones/{estacion}/pendientes")
+def pendientes(sucursal_id: str, estacion: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.pendientes_estacion(actor, empresa, sucursal_id, estacion)
+
+
+@router.get("/cuentas/{cuenta_id}/detalle")
+def detalle(cuenta_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.detalle_cuenta(actor, empresa, cuenta_id)
+
+
+@router.get("/yo")
+def yo(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """Ámbitos del usuario para que la pantalla ofrezca solo sus sucursales y estaciones."""
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        sucursales = conexion.execute(
+            "SELECT id, nombre FROM sucursales WHERE empresa_id = %s AND pos_habilitado ORDER BY nombre", (empresa,)
+        ).fetchall()
+        visibles = [{"sucursal_id": s, "nombre": nom} for s, nom in sucursales
+                    if any(m.empresa_id == empresa and m.sucursal_id in (None, s) for m in actor.membresias)]
+        return {"usuario": sesion.nombre, "roles": sorted({m.rol for m in actor.membresias if m.empresa_id == empresa}),
+                "sucursales": visibles}

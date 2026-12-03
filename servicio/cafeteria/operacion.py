@@ -601,6 +601,84 @@ class Nucleo:
             (empresa_id, sucursal_id, insumo_id),
         ).fetchone()[0]
 
+    # ------------------------------------------------------------------ consultas para caja y cocina
+    def carta(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT p.id, p.nombre, v.version, v.precio_clp, v.estacion, c.disponible FROM carta_sucursal c "
+            "JOIN productos_venta p ON p.empresa_id = c.empresa_id AND p.id = c.producto_id "
+            "JOIN producto_versiones v ON v.empresa_id = c.empresa_id AND v.producto_id = c.producto_id AND v.version = c.version "
+            "WHERE c.empresa_id = %s AND c.sucursal_id = %s ORDER BY v.estacion, p.nombre",
+            (empresa_id, sucursal_id),
+        ).fetchall()
+        return [dict(zip(("producto_id", "nombre", "version", "precio_clp", "estacion", "disponible"), f)) for f in filas]
+
+    def mesas(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Mesas con su cuenta abierta, si tiene. Las cuentas abiertas quedan visibles al cierre (RF-012)."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT m.id, m.nombre, c.id, c.total_clp - c.pagado_clp, c.version FROM mesas m "
+            "LEFT JOIN cuentas c ON c.empresa_id = m.empresa_id AND c.sucursal_id = m.sucursal_id AND c.mesa_id = m.id "
+            "AND c.estado = 'abierta' WHERE m.empresa_id = %s AND m.sucursal_id = %s ORDER BY m.nombre",
+            (empresa_id, sucursal_id),
+        ).fetchall()
+        return [dict(zip(("mesa_id", "nombre", "cuenta_id", "saldo_clp", "version"), f)) for f in filas]
+
+    def cuentas_abiertas(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT id, modalidad, mesa_id, responsable, cliente_id, total_clp, pagado_clp, abierta_en FROM cuentas "
+            "WHERE empresa_id = %s AND sucursal_id = %s AND estado = 'abierta' ORDER BY abierta_en",
+            (empresa_id, sucursal_id),
+        ).fetchall()
+        return [dict(zip(("cuenta_id", "modalidad", "mesa_id", "responsable", "cliente_id", "total_clp", "pagado_clp", "abierta_en"), f))
+                for f in filas]
+
+    def detalle_cuenta(self, actor: Actor, empresa_id: str, cuenta_id: str) -> dict:
+        cuenta = self.ver_cuenta(actor, empresa_id, cuenta_id)
+        unidades = self.c.execute(
+            "SELECT u.id, p.nombre, l.precio_unitario_clp, l.observacion, u.estacion, u.estado, l.id FROM unidades_consumo u "
+            "JOIN lineas_cuenta l ON l.empresa_id = u.empresa_id AND l.id = u.linea_id "
+            "JOIN productos_venta p ON p.empresa_id = l.empresa_id AND p.id = l.producto_id "
+            "WHERE u.empresa_id = %s AND u.cuenta_id = %s ORDER BY l.creado_en, u.id",
+            (empresa_id, cuenta_id),
+        ).fetchall()
+        pagos = self.c.execute(
+            "SELECT p.id, p.medio, p.monto_clp, p.aplicado_clp, p.cambio_clp, p.estado, r.id IS NOT NULL FROM pagos p "
+            "LEFT JOIN reversas_pago r ON r.empresa_id = p.empresa_id AND r.pago_id = p.id "
+            "WHERE p.empresa_id = %s AND p.cuenta_id = %s ORDER BY p.creado_en",
+            (empresa_id, cuenta_id),
+        ).fetchall()
+        cuenta["unidades"] = [dict(zip(("unidad_id", "producto", "precio_clp", "observacion", "estacion", "estado", "linea_id"), f))
+                              for f in unidades]
+        cuenta["pagos"] = [dict(zip(("pago_id", "medio", "monto_clp", "aplicado_clp", "cambio_clp", "estado", "revertido"), f))
+                           for f in pagos]
+        return cuenta
+
+    def pendientes_estacion(self, actor: Actor, empresa_id: str, sucursal_id: str, estacion: str) -> list[dict]:
+        """Pantalla de cocina o barra (KDS): unidades enviadas o preparadas, y cancelaciones recientes como aviso."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT co.id, co.revision, c.mesa_id, c.responsable, u.id, p.nombre, l.observacion, u.estado, co.creado_en "
+            "FROM unidades_consumo u "
+            "JOIN cuentas c ON c.empresa_id = u.empresa_id AND c.id = u.cuenta_id "
+            "JOIN lineas_cuenta l ON l.empresa_id = u.empresa_id AND l.id = u.linea_id "
+            "JOIN productos_venta p ON p.empresa_id = l.empresa_id AND p.id = l.producto_id "
+            "JOIN LATERAL (SELECT e.comanda_id FROM comanda_eventos e WHERE e.empresa_id = u.empresa_id AND e.unidad_id = u.id "
+            "  AND e.evento = 'enviada' ORDER BY e.id DESC LIMIT 1) ult ON true "
+            "JOIN comandas co ON co.empresa_id = u.empresa_id AND co.id = ult.comanda_id "
+            "WHERE u.empresa_id = %s AND u.sucursal_id = %s AND u.estacion = %s "
+            "AND (u.estado IN ('enviada', 'preparada') OR (u.estado = 'cancelada' AND u.actualizado_en > now() - interval '15 minutes')) "
+            "ORDER BY co.creado_en, co.id, u.id",
+            (empresa_id, sucursal_id, estacion),
+        ).fetchall()
+        comandas: dict[str, dict] = {}
+        for comanda_id, revision, mesa, responsable, unidad_id, producto, obs, estado, creado in filas:
+            item = comandas.setdefault(comanda_id, {"comanda_id": comanda_id, "revision": revision, "mesa_id": mesa,
+                                                    "responsable": responsable, "enviada_en": creado, "unidades": []})
+            item["unidades"].append({"unidad_id": unidad_id, "producto": producto, "observacion": obs, "estado": estado})
+        return list(comandas.values())
+
     def ver_cuenta(self, actor: Actor, empresa_id: str, cuenta_id: str) -> dict:
         with self.c.transaction():
             cuenta = self._cuenta(actor, empresa_id, cuenta_id, "ver", bloquear=False)
