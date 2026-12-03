@@ -1,16 +1,16 @@
 # Estado de implementación
 
-Corte: 2026-12-03, Incremento 1 (rama `inc1/nucleo-transaccional`, apilada sobre #148 e Incremento 0). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-03, Incremento 2 (rama `inc2/abastecimiento-lotes`, sobre `feat/fidelizacion-parametrizable` con #155 y #156). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 52 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061 |
+| TESTED (PostgreSQL 16 local, 69 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
-| IN_PROGRESS | RF-025 (solo costo desconocido = NULL) |
-| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-032, RF-050, RF-070, RF-085 |
+| PARTIAL | RF-062 (falta VT-06) |
+| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
 | NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-033, RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
 | RETIRED | RF-073 (D-04) |
@@ -45,3 +45,18 @@ ADR-0001 aceptado el 2026-12-03: consolidar sobre la línea 2 y portar a ella lo
 - Operación sin conexión (RF-062, CP-06.03): la caja guarda en el equipo abrir cuenta, agregar productos y enviar a cocina, con la misma clave de idempotencia del intento original (`frontend/lib/cola.js`). Al volver la conexión envía en orden y sin duplicar; los rechazos quedan visibles como conflictos. Los cobros no se guardan sin conexión. Carta y mesas se muestran desde la última copia conocida. Ensayo en navegador el 2026-12-03 cortando el servidor: Mesa 5 abierta y pedida sin conexión, sincronizada al volver; la cola reenviada dos veces dejó una cuenta y una comanda por estación (`evidence/capturas/20261203_inc1_caja_sin_conexion.jpg`).
 
 Pendiente: respaldo y restauración probada (CP-06.05) y la política de operación sin internet acordada en VT-06 antes del piloto. Apertura y cierre de caja quedan en el Incremento 3.
+
+## Incremento 2 · abastecimiento, lotes y facturas
+
+- Esquema: `servicio/migraciones/0104_cafeteria_abastecimiento.sql` (proveedores, órdenes de compra y líneas, recepciones, lotes con eventos de estado, precios de compra, conteos, ajustes, temperaturas, facturas y diferencias). Las tablas de evidencia son de solo inserción.
+- Reglas: `servicio/cafeteria/lotes.py` (fecha límite, costo vigente, consumo FEFO) y `servicio/cafeteria/abastecimiento.py` (comandos con idempotencia, permisos, auditoría y outbox).
+- Solo la recepción física conforme sube stock. Lo rechazado no entra; lo dudoso entra como lote en cuarentena y suma recién cuando administración lo libera. Rechazo y cuarentena exigen motivo.
+- Cada movimiento de kardex queda ligado a su lote. Venta y baja descuentan por FEFO (primero vence, primero sale); lotes vencidos, en cuarentena o bloqueados no se usan. Si no alcanza, el movimiento queda `sin_lote` y la venta sigue (D-04); la diferencia queda visible.
+- Fecha límite = la más restrictiva entre vencimiento del proveedor y plazo interno del insumo, en fecha de Chile.
+- Porciones: una unidad de compra con factor (torta = 10 porciones); el saldo del lote se lleva en porciones.
+- Conteo: caja y bodega registran diferencias; solo administración aprueba el ajuste, que queda en un informe con costo (NULL si es desconocido).
+- Factura (manual o XML DTE): nunca mueve stock; concilia contra lo recibido conforme y deja diferencias de faltante, excedente, precio o insumo sin orden para aprobación.
+- Temperaturas: lectura fuera de rango sin acción correctiva queda como excepción abierta y evento.
+- Pruebas: `servicio/cafeteria/tests/test_abastecimiento.py` (12, incluye dos consumos simultáneos sobre el mismo lote). Evidencia: `evidence/runs/20261203T184205Z_fecafe0b.json` (69 PASS).
+
+Pendiente del Incremento 2: rutas de API y pantalla de bodega para recepción, conteo y temperaturas; solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).

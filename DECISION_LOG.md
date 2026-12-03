@@ -27,3 +27,13 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - La autorización se evalúa antes de consultar la clave de idempotencia, para que una clave conocida no devuelva datos a quien no tiene ámbito.
 - Unicidad en la base, no solo en código: salida por unidad, pago por referencia externa, guía por folio, evento de outbox por agregado.
 - Tablas de evidencia (kardex, salidas, auditoría, versiones de producto) rechazan UPDATE y DELETE por trigger. Una corrección es un movimiento compensatorio.
+
+## ADR-0004 · Lotes, FEFO y excepción sin lote
+
+- Estado: PROPUESTO con el Incremento 2.
+- El saldo de un lote es la suma de sus movimientos de kardex; no hay columna de saldo que pueda desalinearse. Todo movimiento nuevo lleva lote o queda marcado `sin_lote` (restricción `kardex_lote_o_excepcion`, NOT VALID para no reescribir historia previa).
+- El estado del lote (disponible, cuarentena, bloqueado) es el último evento de `lote_eventos`, de solo inserción.
+- Consumo FEFO con bloqueo de los lotes del insumo en orden fijo (`ORDER BY id FOR UPDATE`): dos ventas simultáneas no reparten el mismo saldo.
+- Falta de lote no bloquea la venta (D-04, RF-073 retirado): el faltante se registra `sin_lote` al costo vigente, o NULL si es desconocido (nunca cero).
+- La factura no mueve kardex; solo la recepción conforme o la liberación de cuarentena lo hacen, una vez por lote (índice único por lote y causa).
+- La fecha de negocio se calcula en Python con zona America/Santiago (`tzdata`), no con la zona del servidor de base de datos.
