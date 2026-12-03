@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Corte: 2026-12-02, Incremento 1 (rama `inc1/nucleo-transaccional`, apilada sobre #148 e Incremento 0). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-03, Incremento 1 (rama `inc1/nucleo-transaccional`, apilada sobre #148 e Incremento 0). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
@@ -35,6 +35,11 @@ ADR-0001 aceptado el 2026-12-03: consolidar sobre la línea 2 y portar a ella lo
 - Esquema: `servicio/migraciones/0101_core_estructura.sql y 0102_cafeteria_operacion.sql` (empresas, unidades, sucursales, membresías, insumos, carta versionada, mesas, cuentas, líneas, unidades de consumo, comandas, pagos, guías, salidas, kardex, outbox, auditoría).
 - Comandos: `servicio/cafeteria/operacion.py`. Permisos: `servicio/core/permisos.py`. API: `servicio/cafeteria/rutas.py` (`/cafeteria/...`, exige `Idempotency-Key`).
 - Invariantes con respaldo en la base: una salida por unidad de consumo (`salida_unica_por_unidad`), una referencia externa por medio y empresa, FK compuestas por empresa y sucursal, kardex, salidas, auditoría y versiones de producto de solo inserción.
-- Pruebas: `servicio/cafeteria/tests/test_operacion.py` (22) y `servicio/cafeteria/tests/test_api.py` (2). Evidencia: `evidence/runs/20261202T214548Z_9164cd2c.json`.
+- Reverso de pagos: `revertir_pago` (administración y finanzas, con motivo; el pago original no cambia; `reversas_pago` de solo inserción, una por pago). Migración `0103_cafeteria_reversas_pago.sql`.
+- Verificación en dos pasos: administración, finanzas y gerencia no operan la API de cafetería sin TOTP activado (403 `segundo_factor_requerido`). Reutiliza el TOTP de Herencia.
+- Consultas de pantalla: carta, mesas, cuentas abiertas, detalle de cuenta, pendientes por estación (KDS) y ámbito del usuario (`/cafeteria/yo`).
+- Front operacional (`frontend/`, Next.js 16): ingreso con código TOTP, caja (mesas, carta, envío a cocina, cancelación, cobro con vuelto) y cocina/barra (pendientes cada 5 s, Listo, Entregado). Cada acción lleva una clave de idempotencia que se reusa al reintentar. El front no calcula montos. Despliegue: Vercel con `BACKEND_URL` hacia Railway (sin configurar; B-03).
+- Demo local con datos sintéticos: `scripts/demo_local.py` (solo PostgreSQL local).
+- Pruebas: `servicio/cafeteria/tests/test_operacion.py` (25), `servicio/cafeteria/tests/test_api.py` (3), `frontend/tests` (13, `node --test`). Recorrido manual en navegador el 2026-12-03 (ingreso, mesa, envío, cocina, cobro con vuelto, rechazo por rol): `evidence/capturas/20261203_inc1_caja_mesa_pagada.jpg`.
 
-Pendiente dentro del Incremento 1: pantalla de caja y KDS (frontend), MFA obligatorio para administración (reutilizar TOTP de #147), reverso de pagos, operación sin conexión (RF-062), apertura y cierre de caja (Incremento 3).
+Pendiente dentro del Incremento 1: operación sin conexión (RF-062). Apertura y cierre de caja quedan en el Incremento 3.

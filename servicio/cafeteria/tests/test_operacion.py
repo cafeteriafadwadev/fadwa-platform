@@ -510,7 +510,7 @@ def test_pantalla_de_cocina_muestra_cada_unidad_en_su_estacion_y_avisa_cancelaci
     n.cancelar_unidad(caja, EMP, unidades[1], "cliente cambió")
     cocina = n.pendientes_estacion(caja, EMP, B, "cocina")
     mias = [com for com in cocina if any(u["unidad_id"] in unidades for u in com["unidades"])]
-    assert len(mias) == 1 and mias[0]["revision"] == 2 and mias[0]["mesa_id"] == "A1"
+    assert len(mias) == 1 and mias[0]["revision"] == 2 and mias[0]["mesa_id"] == "A1" and "mesa" in mias[0]
     estados = sorted(u["estado"] for u in mias[0]["unidades"])
     assert estados == ["cancelada", "enviada"]
     assert all(u["observacion"] == "sin lechuga" for u in mias[0]["unidades"])
