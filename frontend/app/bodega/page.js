@@ -279,6 +279,24 @@ function Contar({ sucursal, insumos, ejecutar }) {
   )
 }
 
+const NOMBRE_DIFERENCIA = {
+  faltante: 'Facturado sin recibir', excedente: 'Recibido sin facturar', precio: 'Precio distinto al pactado',
+  sin_orden: 'Fuera de la orden', sin_insumo: 'Ítem sin insumo asociado', rechazo: 'Rechazo en recepción',
+}
+
+function Asociar({ insumos, onAsociar }) {
+  const [insumo, setInsumo] = useState('')
+  return (
+    <div className="fila">
+      <select aria-label="Insumo al que corresponde" value={insumo} onChange={(e) => setInsumo(e.target.value)} style={{ maxWidth: 200 }}>
+        <option value="">¿Qué insumo es?</option>
+        {insumos.map((x) => <option key={x.insumo_id} value={x.insumo_id}>{x.nombre}</option>)}
+      </select>
+      <button className="primario" disabled={!insumo} onClick={() => onAsociar(insumo)}>Asociar</button>
+    </div>
+  )
+}
+
 function Decision({ etiqueta, opciones, onDecidir }) {
   const [motivo, setMotivo] = useState('')
   return (
@@ -363,8 +381,19 @@ function PorAprobar({ sucursal, insumos, ejecutar }) {
           <ul className="lista">
             {datos.diferencias.map((d) => (
               <li key={d.diferencia_id}>
-                <span>{d.tipo}{d.insumo_id && ` · ${nombreInsumo(insumos, d.insumo_id)}`}{d.esperado !== null && ` · esperado ${Number(d.esperado)}`}{d.observado !== null && `, observado ${Number(d.observado)}`}</span>
-                <button onClick={() => decidir(`diferencia:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/aprobacion`, {}, 'Diferencia aprobada.')}>Aprobar</button>
+                <span>
+                  {NOMBRE_DIFERENCIA[d.tipo] || d.tipo}
+                  {d.insumo_id && ` · ${nombreInsumo(insumos, d.insumo_id)}`}
+                  {d.descripcion && ` · «${d.descripcion}»`}
+                  {d.esperado !== null && ` · esperado ${Number(d.esperado)}`}{d.observado !== null && `, observado ${Number(d.observado)}`}
+                  {d.folio && <div className="chico">{d.proveedor} · factura {d.folio}</div>}
+                </span>
+                {d.tipo === 'sin_insumo'
+                  ? <Asociar insumos={insumos} onAsociar={(insumo) => decidir(`asociar:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/asociacion`,
+                      { insumo_id: insumo }, (r) => (r.diferencias.length
+                        ? { tipo: 'error', texto: `Ítem asociado y recordado para las próximas facturas. Al compararlo con lo recibido quedaron ${r.diferencias.length} diferencia(s).` }
+                        : 'Ítem asociado y recordado para las próximas facturas de este proveedor.'))} />
+                  : <button onClick={() => decidir(`diferencia:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/aprobacion`, {}, 'Diferencia aprobada.')}>Aprobar</button>}
               </li>
             ))}
           </ul>

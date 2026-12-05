@@ -265,6 +265,19 @@ def resolver_conteo(conteo_id: str, datos: dict = Body(...), sesion=Depends(comu
         return a.resolver_conteo(actor, empresa, conteo_id, datos.get("decision", ""), datos.get("motivo", ""))
 
 
+@router.post("/diferencias/{diferencia_id}/asociacion")
+def asociar_item(diferencia_id: str, datos: dict = Body(...), sesion=Depends(comun.requerir_sesion),
+                 conexion=Depends(comun.conexion)) -> dict:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.asociar_item(actor, empresa, diferencia_id, datos.get("insumo_id", ""))
+
+
+@router.get("/proveedores/{proveedor_id}/equivalencias")
+def equivalencias(proveedor_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.equivalencias(actor, empresa, proveedor_id)
+
+
 @router.post("/diferencias/{diferencia_id}/aprobacion")
 def aprobar_diferencia(diferencia_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
     with _abast(sesion, conexion) as (a, actor, empresa):

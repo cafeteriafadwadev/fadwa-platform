@@ -1,13 +1,13 @@
 # Estado de implementación
 
-Corte: 2026-12-03, Incremento 2 (rama `inc2/temperaturas-compras`, sobre `feat/fidelizacion-parametrizable` con #155 a #158). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-03, Incremento 2 (rama `inc2/equivalencias-xml`, sobre `feat/fidelizacion-parametrizable` con #155 a #159). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 74 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
+| TESTED (PostgreSQL 16 local, 76 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
@@ -65,7 +65,9 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 - Registro sanitario de temperaturas (exigencia de la autoridad sanitaria, pedida por Gerencia el 2026-12-03): toda lectura queda, dentro o fuera de rango, con fecha, hora de Chile, equipo y responsable; no se edita ni se borra (trigger de solo inserción). Un error se corrige con una lectura nueva enlazada y motivo (migración `0105_cafeteria_registro_temperaturas.sql`, una corrección por lectura). Consulta por período, impresión y planilla CSV para fiscalización. Prueba: `test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_exportable`. Captura: `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`.
 - Compras y facturas en `/bodega` (administración, gerencia y finanzas): proveedores, órdenes con aprobación, pendiente y cancelación, factura manual y XML del SII. Recorrido el 2026-12-03: orden de pan aprobada, factura con precio distinto sin recepción dejó dos diferencias para aprobar y no movió inventario (`evidence/capturas/20261203_inc2_factura_diferencias.jpg`). Evidencia: `evidence/runs/20261203T214610Z_cc375680.json` (74 PASS).
 
-Pendiente del Incremento 2: equivalencias de ítems del XML con insumos (hoy quedan como diferencia `sin_insumo`); solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).
+- Ítems de factura XML: una línea sin insumo queda como diferencia con su ítem; al asociarla en «Por aprobar» se guarda la equivalencia por proveedor (migración `0106`, de solo inserción) y la siguiente factura la reconoce. La conciliación descuenta lo ya facturado por el proveedor y la orden: una entrega en dos facturas no deja diferencia y un cobro repetido aparece como «facturado sin recibir». Evidencia: `evidence/runs/20261203T224541Z_e8363b77.json` (76 PASS), `evidence/capturas/20261203_inc2_xml_item_sin_insumo.jpg`.
+
+Pendiente del Incremento 2: conversión de precio por unidad de compra cuando la factura XML trae otra unidad que la recepción; solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).
 
 ## Incremento 3 · caja y custodia (RF-040)
 
