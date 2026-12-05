@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-05 18:58 | 6adc78f (rama feat/inc3-caja) | local, PostgreSQL 16.15, Python 3.12 | suite completa backend con caja y custodia (Incremento 3) | 136 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261205T185853Z_6adc78f5.json` |
+| 2026-12-05 18:58 | 6adc78f | local, Node 24 | front 32 PASS (6 de turno de caja); next build OK; sin recorrido en navegador | conforme | sin captura |
 | 2026-12-03 21:46 | cc37568 (rama inc2/temperaturas-compras) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con registro de temperaturas | 74 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T214610Z_cc375680.json` |
 | 2026-12-03 21:42 | cc37568 | local, demo sintética, Node 24 | navegador: corrección de temperatura con original visible, planilla CSV; administración con dos pasos aprueba orden, libera cuarentena y registra factura con diferencias; front 26 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`, `evidence/capturas/20261203_inc2_factura_diferencias.jpg` |
 | 2026-12-03 19:06 | a447e7d (rama inc2/api-bodega) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con API de bodega | 73 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T190616Z_a447e7d6.json` |

@@ -21,7 +21,7 @@ RF-031,P1,Solicitud y orden,SDD-C01,,NO_DISPONIBLE,ADR-0004,,inc2,servicio/cafet
 RF-032,P0,Recepción efectiva,SDD-05,CP-05.05;CP-05.06,NO_DISPONIBLE,ADR-0004,,#143;#147;inc2,servicio/cafeteria/tests/test_abastecimiento.py: test_recepcion_parcial_*; test_factura_anticipada_*; test_cuarentena_*,evidence/runs/20261203T184205Z_fecafe0b.json,TESTED,Solo la recepción conforme sube stock; la factura concilia
 RF-033,P1,Reclamo y nota de crédito,,,NO_DISPONIBLE,,,#147,servicio/notas_credito_proveedor.py (PR 147),,NOT_VERIFIED,Código de Herencia sin pruebas en Fadwa
 RF-034,P1,Obligaciones de proveedores,,,NO_DISPONIBLE,,,#147,,,NOT_VERIFIED,
-RF-040,P0,Caja y custodia,SDD-02;SDD-11,CP-02.03,NO_DISPONIBLE,ADR-0006,,feat/inc3-caja,servicio/cafeteria/tests/test_caja.py; servicio/cafeteria/tests/test_api_caja.py; frontend/tests/turno.test.mjs,,TESTED,Turno, movimientos con custodia, arqueo y cierre de turno. Falta cierre diario definitivo con reapertura autorizada y subtotal Getnet automático (VT-03)
+RF-040,P0,Caja y custodia,SDD-02;SDD-11,CP-02.03,NO_DISPONIBLE,ADR-0006,,feat/inc3-caja,servicio/cafeteria/tests/test_caja.py; servicio/cafeteria/tests/test_api_caja.py; frontend/tests/turno.test.mjs,evidence/runs/20261205T185853Z_6adc78f5.json,TESTED,Turno, movimientos con custodia, arqueo y cierre de turno. Falta cierre diario definitivo con reapertura autorizada y subtotal Getnet automático (VT-03)
 RF-041,P0,Conciliación Getnet,SDD-02,,NO_DISPONIBLE,,,#147,servicio/conciliacion_bancaria.py (PR 147),,BLOCKED,VT-03 sin muestras Getnet
 RF-042,P0,Documento de venta,SDD-02,CP-02.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-01
 RF-043,P0,Documentación empresarial,SDD-04,CP-04.03;CP-04.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-02
