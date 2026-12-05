@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#307f80">
+  <title>Administrar carta · Fadwa Café Cultura</title>
+  <link rel="icon" href="/img/logo-fadwa.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/carta.css"><script src="/admin.js" type="module"></script>
+</head>
+<body>
+  <a href="#administracion" class="skip-link">Saltar a la administración</a>
+  <header class="site-header"><a class="wordmark" href="/index.html">FADWA<span>CAFÉ CULTURA</span></a><div class="header-links"><a href="/carta.html">Ver carta ↗</a><a href="/interludio.html">Ver Interludio ↗</a><button class="text-button" id="change-password" hidden>Cambiar contraseña</button><button class="text-button" id="sign-out" hidden>Cerrar sesión</button></div></header>
+  <main class="page-width admin-main" id="administracion">
+    <div class="admin-heading"><div><p class="eyebrow">FADWA · ADMINISTRACIÓN</p><h1>Tu <em>carta.</em></h1><p>Los cambios guardados se reflejan en la carta y en el Menú Interludio para todos tus visitantes.</p></div><button class="button" id="new-item" hidden>+ Agregar producto</button></div>
+    <p id="status" role="status" aria-live="polite">Comprobando acceso…</p>
+    <div id="login" class="admin-panel" hidden>
+      <h2 id="auth-title">Acceso de administrador</h2><p id="auth-description">Ingresa tu usuario y contraseña para gestionar la carta.</p>
+      <form id="auth-form" class="credentials-form">
+        <fieldset id="auth-fields">
+          <label for="auth-username">Usuario</label><input id="auth-username" name="username" required minlength="3" maxlength="100" pattern="[a-zA-Z0-9._@\-]{3,100}" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="username-help"><p id="username-help" class="field-help">Puedes usar letras, números, puntos, guiones y @.</p>
+          <label for="auth-password">Contraseña</label><input id="auth-password" name="password" type="password" required maxlength="72" autocomplete="current-password">
+          <div id="confirm-password-field" hidden><label for="auth-confirm">Repetir contraseña</label><input id="auth-confirm" name="confirmPassword" type="password" maxlength="72" autocomplete="new-password" disabled></div>
+          <div id="setup-token-field" hidden><label for="setup-token">Clave de configuración inicial</label><input id="setup-token" name="setupToken" type="password" autocomplete="off" disabled></div>
+          <p id="password-help" class="field-help" hidden>Elige una contraseña de al menos 12 caracteres.</p>
+          <button id="auth-submit" class="button" type="submit">Iniciar sesión</button>
+        </fieldset>
+        <p id="auth-error" role="alert" hidden></p>
+      </form>
+    </div>
+    <button id="retry" class="button secondary" hidden>Recargar lista</button>
+    <section id="management" hidden aria-label="Productos de la carta">
+      <div class="admin-toolbar"><label for="category-filter">Categoría <select id="category-filter"><option value="">Todas las categorías</option></select></label><p id="product-count"></p><button class="button secondary" id="reload">Actualizar lista</button></div>
+      <div id="products"></div>
+    </section>
+    <noscript><p>Activa JavaScript para administrar los productos. Puedes consultar la <a href="/carta.html">carta</a> sin JavaScript.</p></noscript>
+  </main>
+  <dialog id="password-dialog" aria-labelledby="password-title">
+    <form id="password-form" class="credentials-form"><h2 id="password-title">Cambiar contraseña</h2><p class="field-help">Al guardar se cerrarán todas tus sesiones. Vuelve a ingresar con tu nueva contraseña.</p>
+      <fieldset id="password-fields"><label for="current-password">Contraseña actual</label><input id="current-password" name="currentPassword" type="password" required maxlength="72" autocomplete="current-password">
+        <label for="new-password">Nueva contraseña</label><input id="new-password" name="newPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password">
+        <label for="new-password-confirm">Repetir nueva contraseña</label><input id="new-password-confirm" name="confirmPassword" type="password" required minlength="12" maxlength="72" autocomplete="new-password">
+      </fieldset><p id="password-error" role="alert" hidden></p><div class="dialog-actions"><button id="cancel-password" class="button secondary" type="button">Cancelar</button><button id="save-password" class="button" type="submit">Guardar contraseña</button></div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="item-form">
+      <div class="dialog-heading"><h2 id="editor-title">Agregar producto</h2><button type="button" class="icon-button" id="close-editor" aria-label="Cerrar formulario">×</button></div>
+      <p class="field-help">Título y precio son obligatorios. Precios en pesos chilenos.</p>
+      <fieldset id="item-fields">
+        <label for="item-title">Título *</label><input id="item-title" name="title" required maxlength="160" autocomplete="off">
+        <label for="item-description">Descripción</label><textarea id="item-description" name="description" rows="3" maxlength="2000"></textarea>
+        <div class="form-row"><div><label for="item-price">Precio (CLP) *</label><input id="item-price" name="price" type="number" required min="0" max="999999999" step="1" inputmode="numeric"></div><div><label for="item-category">Categoría *</label><select id="item-category" name="categoryId" required></select></div></div>
+        <label class="checkbox-label"><input type="checkbox" name="active" checked> Activo: visible en la carta</label>
+        <details id="extras"><summary>Variantes de precio y nota</summary><p class="field-help">Conserva o ajusta las alternativas de este producto.</p><div id="variants"></div><button class="button secondary small" type="button" id="add-variant">Agregar variante</button><label for="item-note">Nota del producto</label><textarea id="item-note" name="note" rows="2" maxlength="500"></textarea></details>
+      </fieldset>
+      <p id="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button secondary" id="cancel-editor">Cancelar</button><button type="submit" class="button" id="save-item">Guardar producto</button></div>
+    </form>
+  </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">Eliminar producto</h2><p id="delete-message"></p><p>Se eliminará de la carta. Si quieres ocultarlo temporalmente, edítalo y desmarca «Activo».</p><p id="delete-error" role="alert" hidden></p><div class="dialog-actions"><button class="button secondary" id="cancel-delete">Cancelar</button><button class="button danger" id="confirm-delete">Eliminar producto</button></div></dialog>
+</body>
+</html>
