@@ -4,6 +4,17 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-03 21:46 | cc37568 (rama inc2/temperaturas-compras) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con registro de temperaturas | 74 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T214610Z_cc375680.json` |
+| 2026-12-03 21:42 | cc37568 | local, demo sintética, Node 24 | navegador: corrección de temperatura con original visible, planilla CSV; administración con dos pasos aprueba orden, libera cuarentena y registra factura con diferencias; front 26 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`, `evidence/capturas/20261203_inc2_factura_diferencias.jpg` |
+| 2026-12-03 19:06 | a447e7d (rama inc2/api-bodega) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con API de bodega | 73 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T190616Z_a447e7d6.json` |
+| 2026-12-03 19:00 | a447e7d | local, demo sintética, Node 24 | pantalla de bodega en navegador: recepción con cuarentena, conteo con diferencia, temperatura fuera de rango; front 24 PASS; next build OK | conforme | `evidence/capturas/20261203_inc2_bodega_recepcion_cuarentena.jpg` |
+| 2026-12-03 18:42 | fecafe0 (rama inc2/abastecimiento-lotes) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con Incremento 2 | 69 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T184205Z_fecafe0b.json` |
+| 2026-12-03 18:12 | 24609df (rama inc1/pantallas) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 57 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T181249Z_24609df2.json` |
+| 2026-12-03 18:10 | 24609df | local, demo sintética | ensayo sin conexión: corte del servidor, Mesa 5 abierta y pedida, sincronización al volver; cola reenviada dos veces sin duplicados; front 18 PASS | conforme | `evidence/capturas/20261203_inc1_caja_sin_conexion.jpg` |
+| 2026-12-03 17:50 | 5a0e89d (rama inc1) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend | 56 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261203T175008Z_5a0e89d5.json` |
+| 2026-12-03 17:45 | 5a0e89d (rama inc1) | local, Node 24 | `frontend/tests` (node --test) y `next build` | 13 PASS; build OK | registro manual |
+| 2026-12-03 17:40 | 5a0e89d (rama inc1) | local, demo sintética (`scripts/demo_local.py`) | recorrido en navegador: ingreso, mesa, envío, cocina, cobro con vuelto, rechazo por rol | conforme | `evidence/capturas/20261203_inc1_caja_mesa_pagada.jpg` |
+| 2026-12-02 21:45 | 9164cd2 (rama inc1) | local, PostgreSQL 16.2, Python 3.12 | suite completa: `tests/` y `servicio/tests` | 52 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261202T214548Z_9164cd2c.json` |
 | 2026-12-02 21:32 | ea6181f (PR #148; árbol modificado solo por copiar el harness) | local, PostgreSQL 16.2, Python 3.12 | `servicio/tests` fidelización | 25 PASS, 0 FAIL | `evidence/runs/20261202T213216Z_ea6181fa_pr148.json` |
 
 Ejecuciones sin archivo (registro manual, 2026-12-02, Python 3.14 local):
@@ -15,3 +26,5 @@ Ejecuciones sin archivo (registro manual, 2026-12-02, Python 3.14 local):
 | fadwa-landing main `tests/` | 4 PASS |
 | Herencia 1b8ab6a `verticales/cafeteria/incremento1` | 19 PASS |
 | Herencia 1b8ab6a `core/incremento1` | 13 PASS, 1 FAIL (B-08) |
+
+Prueba de discriminación (2026-12-02, manual): quitando el `FOR UPDATE` de la cuenta, 2 de las 3 pruebas de concurrencia fallan en 3 de 3 ejecuciones; con el bloqueo vuelven a PASS.

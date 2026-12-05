@@ -1,15 +1,17 @@
 # Estado de implementación
 
-Corte: 2026-12-02, Incremento 0. Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-03, Incremento 2 (rama `inc2/temperaturas-compras`, sobre `feat/fidelizacion-parametrizable` con #155 a #158). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
-| ACCEPTED | ninguno |
+| ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
+| TESTED (PostgreSQL 16 local, 74 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
-| SIMULATED (en memoria, PR abiertos #143 a #146) | RF-001 a RF-004, RF-010, RF-012, RF-032, RF-050, RF-070, RF-085 |
-| NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-033, RF-034, RF-060, RF-061 |
+| PARTIAL | RF-062 (falta VT-06) |
+| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
+| NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-033, RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
 | RETIRED | RF-073 (D-04) |
 | BACKLOG | el resto |
@@ -26,4 +28,41 @@ Dos líneas de trabajo divergentes en platform:
 1. #143 → #144 → #145 → #146: servidor con biblioteca estándar y estado en memoria. 67 pruebas PASS (local, 2026-12-02).
 2. #147 → #148: servicio FastAPI + PostgreSQL tomado de Herencia `1b8ab6a`. #148: 25/25 PASS en PostgreSQL 16 local (`evidence/runs/20261202T213216Z_ea6181fa_pr148.json`). #147 no trae pruebas propias.
 
-Propuesta (ADR-0001, pendiente de aceptación): consolidar sobre la línea 2 y portar a ella los casos de la línea 1.
+ADR-0001 aceptado el 2026-12-03: consolidar sobre la línea 2 y portar a ella los casos de la línea 1.
+
+## Incremento 1 · núcleo transaccional
+
+- Esquema: `servicio/migraciones/0101_core_estructura.sql y 0102_cafeteria_operacion.sql` (empresas, unidades, sucursales, membresías, insumos, carta versionada, mesas, cuentas, líneas, unidades de consumo, comandas, pagos, guías, salidas, kardex, outbox, auditoría).
+- Comandos: `servicio/cafeteria/operacion.py`. Permisos: `servicio/core/permisos.py`. API: `servicio/cafeteria/rutas.py` (`/cafeteria/...`, exige `Idempotency-Key`).
+- Invariantes con respaldo en la base: una salida por unidad de consumo (`salida_unica_por_unidad`), una referencia externa por medio y empresa, FK compuestas por empresa y sucursal, kardex, salidas, auditoría y versiones de producto de solo inserción.
+- Reverso de pagos: `revertir_pago` (administración y finanzas, con motivo; el pago original no cambia; `reversas_pago` de solo inserción, una por pago). Migración `0103_cafeteria_reversas_pago.sql`.
+- Verificación en dos pasos: administración, finanzas y gerencia no operan la API de cafetería sin TOTP activado (403 `segundo_factor_requerido`). Reutiliza el TOTP de Herencia.
+- Consultas de pantalla: carta, mesas, cuentas abiertas, detalle de cuenta, pendientes por estación (KDS) y ámbito del usuario (`/cafeteria/yo`).
+- Front operacional (`frontend/`, Next.js 16): ingreso con código TOTP, caja (mesas, carta, envío a cocina, cancelación, cobro con vuelto) y cocina/barra (pendientes cada 5 s, Listo, Entregado). Cada acción lleva una clave de idempotencia que se reusa al reintentar. El front no calcula montos. Despliegue: Vercel con `BACKEND_URL` hacia Railway (sin configurar; B-03).
+- Demo local con datos sintéticos: `scripts/demo_local.py` (solo PostgreSQL local).
+- Pruebas: `servicio/cafeteria/tests/test_operacion.py` (25), `servicio/cafeteria/tests/test_api.py` (3), `frontend/tests` (13, `node --test`). Recorrido manual en navegador el 2026-12-03 (ingreso, mesa, envío, cocina, cobro con vuelto, rechazo por rol): `evidence/capturas/20261203_inc1_caja_mesa_pagada.jpg`.
+
+- Operación sin conexión (RF-062, CP-06.03): la caja guarda en el equipo abrir cuenta, agregar productos y enviar a cocina, con la misma clave de idempotencia del intento original (`frontend/lib/cola.js`). Al volver la conexión envía en orden y sin duplicar; los rechazos quedan visibles como conflictos. Los cobros no se guardan sin conexión. Carta y mesas se muestran desde la última copia conocida. Ensayo en navegador el 2026-12-03 cortando el servidor: Mesa 5 abierta y pedida sin conexión, sincronizada al volver; la cola reenviada dos veces dejó una cuenta y una comanda por estación (`evidence/capturas/20261203_inc1_caja_sin_conexion.jpg`).
+
+Pendiente: respaldo y restauración probada (CP-06.05) y la política de operación sin internet acordada en VT-06 antes del piloto. Apertura y cierre de caja quedan en el Incremento 3.
+
+## Incremento 2 · abastecimiento, lotes y facturas
+
+- Esquema: `servicio/migraciones/0104_cafeteria_abastecimiento.sql` (proveedores, órdenes de compra y líneas, recepciones, lotes con eventos de estado, precios de compra, conteos, ajustes, temperaturas, facturas y diferencias). Las tablas de evidencia son de solo inserción.
+- Reglas: `servicio/cafeteria/lotes.py` (fecha límite, costo vigente, consumo FEFO) y `servicio/cafeteria/abastecimiento.py` (comandos con idempotencia, permisos, auditoría y outbox).
+- Solo la recepción física conforme sube stock. Lo rechazado no entra; lo dudoso entra como lote en cuarentena y suma recién cuando administración lo libera. Rechazo y cuarentena exigen motivo.
+- Cada movimiento de kardex queda ligado a su lote. Venta y baja descuentan por FEFO (primero vence, primero sale); lotes vencidos, en cuarentena o bloqueados no se usan. Si no alcanza, el movimiento queda `sin_lote` y la venta sigue (D-04); la diferencia queda visible.
+- Fecha límite = la más restrictiva entre vencimiento del proveedor y plazo interno del insumo, en fecha de Chile.
+- Porciones: una unidad de compra con factor (torta = 10 porciones); el saldo del lote se lleva en porciones.
+- Conteo: caja y bodega registran diferencias; solo administración aprueba el ajuste, que queda en un informe con costo (NULL si es desconocido).
+- Factura (manual o XML DTE): nunca mueve stock; concilia contra lo recibido conforme y deja diferencias de faltante, excedente, precio o insumo sin orden para aprobación.
+- Temperaturas: lectura fuera de rango sin acción correctiva queda como excepción abierta y evento.
+- Pruebas: `servicio/cafeteria/tests/test_abastecimiento.py` (12, incluye dos consumos simultáneos sobre el mismo lote). Evidencia: `evidence/runs/20261203T184205Z_fecafe0b.json` (69 PASS).
+
+- API (`servicio/cafeteria/rutas_abastecimiento.py`, prefijo `/cafeteria/abastecimiento`): consultas de existencias, proveedores, órdenes, cuarentena, conteos pendientes, lotes, informe de ajustes y diferencias; altas con `Idempotency-Key`; decisiones protegidas por estado (repetir responde 409). El costo de los lotes solo se entrega a administración, finanzas y gerencia. Pruebas: `servicio/cafeteria/tests/test_api_abastecimiento.py` (4).
+- Pantalla `/bodega` (`frontend/app/bodega/page.js`): existencias con lotes y avisos de vencimiento, recepción con rechazo y cuarentena, conteo, temperaturas y, para administración, lo que espera aprobación. Validación de formularios en `frontend/lib/bodega.js` (costo vacío = desconocido, nunca cero). Recorrido en navegador el 2026-12-03 con la demo sintética: recepción de leche con 2 en cuarentena, conteo con diferencia y temperatura fuera de rango (`evidence/capturas/20261203_inc2_bodega_recepcion_cuarentena.jpg`). Evidencia: `evidence/runs/20261203T190616Z_a447e7d6.json` (73 PASS).
+
+- Registro sanitario de temperaturas (exigencia de la autoridad sanitaria, pedida por Gerencia el 2026-12-03): toda lectura queda, dentro o fuera de rango, con fecha, hora de Chile, equipo y responsable; no se edita ni se borra (trigger de solo inserción). Un error se corrige con una lectura nueva enlazada y motivo (migración `0105_cafeteria_registro_temperaturas.sql`, una corrección por lectura). Consulta por período, impresión y planilla CSV para fiscalización. Prueba: `test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_exportable`. Captura: `evidence/capturas/20261203_inc2_registro_temperaturas_correccion.jpg`.
+- Compras y facturas en `/bodega` (administración, gerencia y finanzas): proveedores, órdenes con aprobación, pendiente y cancelación, factura manual y XML del SII. Recorrido el 2026-12-03: orden de pan aprobada, factura con precio distinto sin recepción dejó dos diferencias para aprobar y no movió inventario (`evidence/capturas/20261203_inc2_factura_diferencias.jpg`). Evidencia: `evidence/runs/20261203T214610Z_cc375680.json` (74 PASS).
+
+Pendiente del Incremento 2: equivalencias de ítems del XML con insumos (hoy quedan como diferencia `sin_insumo`); solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).

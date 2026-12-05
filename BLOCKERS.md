@@ -2,7 +2,7 @@
 
 | ID | Bloqueo | Afecta | Quién desbloquea | Estado |
 |---|---|---|---|---|
-| B-01 | Sin credenciales de escritura de GitHub en el equipo (git sin credencial guardada, sin `gh`). No se usa el token pegado en el chat. | Push de ramas, PR, GitHub Project | Dueño de la cuenta: `git credential-manager github login` | ABIERTO |
+| B-01 | Sin credenciales de escritura de GitHub en el equipo (git sin credencial guardada, sin `gh`). No se usa el token pegado en el chat. | Push de ramas, PR, GitHub Project | Dueño de la cuenta: `git credential-manager github login` | CERRADO 2026-12-03 (credencial guardada por el usuario) |
 | B-02 | `Fadwa_SDD_v1.2_2026-12-02.zip` y `Fadwa_Research_Iteration01_2026-12-02.zip` no están en el equipo. Sin ellos faltan IMP-01 a IMP-16, las fichas SDD-07 a SDD-20 y el inventario de APIs. | Columna `imp` de la matriz; RF-085 a RF-090 | Gerencia | ABIERTO |
 | B-03 | Carpeta de Drive de requerimientos sin acceso desde el equipo. Se usan los tres Word "actualizada" del 2026-12-02. | Requerimientos originales | Gerencia | ABIERTO |
 | B-04 | `cherrera0001/Agents_Learning_Loops` es privado. | Incremento 6 | Cristóbal | ABIERTO |
@@ -10,3 +10,4 @@
 | B-06 | PR #143 a #148 sin revisar ni fusionar; dos líneas divergentes. | Base del Incremento 1 | Cristóbal y Mikhail (ADR-0001) | ABIERTO |
 | B-07 | VT-01 a VT-07 abiertas (SII, guía y factura, Getnet, Nubox y Previred, puntos, operación, sanitaria). | RF-014, RF-023, RF-041 a RF-045 y RF-051 en producción | Ver Documento Maestro cap. 9 | ABIERTO |
 | B-08 | Herencia `core/incremento1` tiene 1 prueba en FAIL en su HEAD (`test_catalogo_separa_roles_core_y_hotel`: aparece `super_admin`). | Reutilización del catálogo de roles | Equipo Herencia | ABIERTO |
+| B-09 | Política de operación sin internet (qué se permite, por cuánto tiempo, quién autoriza) y objetivos de recuperación sin acordar (VT-06). La cola local está construida y probada, pero no se habilita en piloto sin esa política. | RF-062 en piloto | Gerencia y responsables de tienda | ABIERTO |

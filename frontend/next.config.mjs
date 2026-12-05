@@ -1,0 +1,26 @@
+/** El front no calcula negocio: solo habla con el servicio por /api.
+ *  BACKEND_URL (origen del servicio en Railway) se fija en Vercel; sin ella
+ *  el rewrite no existe y /api responde 404, nunca a un destino por defecto. */
+const backend = (process.env.BACKEND_URL || '').replace(/\/$/, '')
+
+const seguridad = [
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  {
+    key: 'Content-Security-Policy',
+    value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'",
+  },
+]
+
+export default {
+  env: { API_BASE_URL: process.env.API_BASE_URL || '/api' },
+  async rewrites() {
+    return backend ? [{ source: '/api/:path*', destination: `${backend}/:path*` }] : []
+  },
+  async headers() {
+    return [{ source: '/(.*)', headers: seguridad }]
+  },
+}

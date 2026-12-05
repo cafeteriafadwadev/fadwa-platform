@@ -1,0 +1,57 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
+
+const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
+
+test('una recepción simple no tiene problemas', () => {
+  assert.deepEqual(problemasLinea(linea({})), [])
+})
+
+test('rechazo o cuarentena exigen motivo y no pueden superar lo recibido', () => {
+  assert.ok(problemasLinea(linea({ cuarentena: '2' })).some((p) => p.includes('motivo')))
+  assert.deepEqual(problemasLinea(linea({ cuarentena: '2', motivo: 'abollada' })), [])
+  assert.ok(problemasLinea(linea({ rechazada: '8', cuarentena: '3', motivo: 'x' })).some((p) => p.includes('superar')))
+})
+
+test('números inválidos, cero y sin insumo se avisan', () => {
+  assert.ok(problemasLinea(linea({ recibida: 'diez' })).some((p) => p.includes('mal escrito')))
+  assert.ok(problemasLinea(linea({ recibida: '0' })).some((p) => p.includes('mayor que cero')))
+  assert.ok(problemasLinea(linea({ insumo_id: '' })).some((p) => p.includes('insumo')))
+})
+
+test('el costo vacío no se envía: desconocido, nunca cero', () => {
+  const c = cuerpoLinea(linea({ factor: '10', costo_unitario_clp: '' }))
+  assert.equal('costo_unitario_clp' in c, false)
+  assert.deepEqual(c, { insumo_id: 'leche', recibida: 10, factor: 10 })
+  assert.equal(cuerpoLinea(linea({ costo_unitario_clp: '0' })).costo_unitario_clp, 0)
+  assert.equal(cuerpoLinea(linea({ recibida: '2,5' })).recibida, 2.5)
+})
+
+test('cantidades y vencimientos en palabras', () => {
+  assert.equal(cantidad('7.000000', 'porcion'), '7 porc.')
+  assert.equal(cantidad('abc', 'g'), '—')
+  const hoy = new Date(2026, 11, 3)
+  assert.equal(diasHasta('2026-12-05', hoy), 2)
+  assert.equal(avisoVencimiento('2026-12-02', hoy), 'vencido')
+  assert.equal(avisoVencimiento('2026-12-03', hoy), 'vence hoy')
+  assert.equal(avisoVencimiento('2026-12-04', hoy), 'vence en 1 día')
+  assert.equal(avisoVencimiento('2026-12-20', hoy), '')
+  assert.equal(avisoVencimiento(null, hoy), '')
+})
+
+test('el registro de temperaturas abre en los últimos 7 días, cruzando meses', () => {
+  assert.deepEqual(periodoInicial(new Date(2026, 11, 3)), { desde: '2026-11-27', hasta: '2026-12-03' })
+  assert.deepEqual(periodoInicial(new Date(2027, 0, 2)), { desde: '2026-12-27', hasta: '2027-01-02' })
+})
+
+test('órdenes y facturas: insumo, cantidad positiva y precio válido', () => {
+  const l = { insumo_id: 'pan', cantidad: '10', precio_unitario_clp: '' }
+  assert.equal(lineasCompraValidas([l]), true)
+  assert.equal(lineasCompraValidas([l], { precioObligatorio: true }), false)
+  assert.equal(lineasCompraValidas([{ ...l, precio_unitario_clp: '300' }], { precioObligatorio: true }), true)
+  assert.equal(lineasCompraValidas([{ ...l, cantidad: '0' }]), false)
+  assert.equal(lineasCompraValidas([{ ...l, insumo_id: '' }]), false)
+  assert.equal(lineasCompraValidas([{ ...l, precio_unitario_clp: '-1' }]), false)
+  assert.equal(lineasCompraValidas([]), false)
+})

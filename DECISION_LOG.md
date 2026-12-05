@@ -4,10 +4,10 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 
 ## ADR-0001 · Monolito modular FastAPI + PostgreSQL sobre la base de Herencia
 
-- Estado: PROPUESTO. Resuelve DA-01 del Diseño de Arquitectura y Datos; requiere aceptación de Cristóbal y Mikhail.
+- Estado: ACEPTADO por Gerencia el 2026-12-03 (mensaje en el hilo del proyecto). Condición: Hotel y Cafetería comparten la base de Herencia, pero la cafetería se construye en directorios y archivos independientes. Resuelve DA-01.
 - Contexto: hay dos líneas en platform (ver `IMPLEMENTATION_STATUS.md`). El prompt maestro prioriza el stack de Herencia (Next.js, FastAPI, PostgreSQL, Vercel, Railway). RF-003, RF-004 y RF-021 exigen transacciones ACID, unicidad y bloqueo que una simulación en memoria no demuestra.
 - Decisión: una aplicación FastAPI (`servicio/`) con PostgreSQL 16, migraciones SQL numeradas (`servicio/migracion.py`), idempotencia por empresa y clave (`servicio/idempotencia.py`) y outbox transaccional en la misma base. Sin workers, colas externas ni bases adicionales hasta que una medición lo justifique.
-- Consecuencias: #143 a #146 quedan como fuente de casos y reglas (ADAPT), no como runtime. El núcleo del Incremento 1 vive en `servicio/nucleo/` y sus migraciones siguen la numeración de `servicio/migraciones/`.
+- Consecuencias: #143 a #146 quedan como fuente de casos y reglas (ADAPT), no como runtime. Estructura: `servicio/core/` (empresas, sucursales, membresías, permisos, outbox, auditoría; sin reglas de vertical) y `servicio/cafeteria/` (operación, API `/cafeteria`, pruebas). Migraciones separadas por archivo: `0101_core_estructura.sql` y `0102_cafeteria_operacion.sql`. Lo del hotel no se copia a este repositorio.
 - Costo: una base PostgreSQL y un servicio web en Railway; sin licencias.
 
 ## ADR-0002 · Harness con evidencia estructurada
@@ -19,3 +19,29 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 ## CR-0001 · Separar stock físico, comprometido, disponible y reconocido
 
 - Estado: NO SOLICITADO. El prompt maestro pide distinguirlos; RF-020 excluye reservas obligatorias y D-04 retiró el bloqueo de pedidos por insumos (RF-073). El Incremento 1 solo registra el stock reconocido en kardex y muestra cuentas abiertas como información, sin comprometer stock. Cualquier compromiso exige un CR aprobado por Gerencia.
+
+## ADR-0003 · Concurrencia e idempotencia del núcleo
+
+- Estado: PROPUESTO con el Incremento 1.
+- Cada comando corre en una transacción: bloquea la cuenta con `SELECT ... FOR UPDATE` y luego la unidad con `FOR NO KEY UPDATE` (orden fijo). La versión de la cuenta permite detectar cambios concurrentes (`version_esperada`).
+- La autorización se evalúa antes de consultar la clave de idempotencia, para que una clave conocida no devuelva datos a quien no tiene ámbito.
+- Unicidad en la base, no solo en código: salida por unidad, pago por referencia externa, guía por folio, evento de outbox por agregado.
+- Tablas de evidencia (kardex, salidas, auditoría, versiones de producto) rechazan UPDATE y DELETE por trigger. Una corrección es un movimiento compensatorio.
+
+## ADR-0004 · Lotes, FEFO y excepción sin lote
+
+- Estado: PROPUESTO con el Incremento 2.
+- El saldo de un lote es la suma de sus movimientos de kardex; no hay columna de saldo que pueda desalinearse. Todo movimiento nuevo lleva lote o queda marcado `sin_lote` (restricción `kardex_lote_o_excepcion`, NOT VALID para no reescribir historia previa).
+- El estado del lote (disponible, cuarentena, bloqueado) es el último evento de `lote_eventos`, de solo inserción.
+- Consumo FEFO con bloqueo de los lotes del insumo en orden fijo (`ORDER BY id FOR UPDATE`): dos ventas simultáneas no reparten el mismo saldo.
+- Falta de lote no bloquea la venta (D-04, RF-073 retirado): el faltante se registra `sin_lote` al costo vigente, o NULL si es desconocido (nunca cero).
+- La factura no mueve kardex; solo la recepción conforme o la liberación de cuarentena lo hacen, una vez por lote (índice único por lote y causa).
+- La fecha de negocio se calcula en Python con zona America/Santiago (`tzdata`), no con la zona del servidor de base de datos.
+
+## ADR-0005 · Registro sanitario de temperaturas inmutable con correcciones enlazadas
+
+- Estado: PROPUESTO. Origen: Gerencia, 2026-12-03 («el ministerio de salud así lo exige»).
+- Toda lectura se guarda, también las que están en rango. La tabla rechaza UPDATE y DELETE.
+- Una corrección es otra lectura con `corrige_a` y motivo obligatorio; cada lectura se corrige una vez y la cadena queda visible. La alerta de una lectura fuera de rango se cierra al corregirla o al registrar acción correctiva.
+- La consulta y la planilla usan fecha y hora de Chile y entregan el dato original junto a su corrección y responsable.
+- Pendiente de validar con la autoridad o asesor sanitario: frecuencia mínima de registro por equipo, rangos por tipo de alimento y tiempo de conservación del registro (VT-07).
