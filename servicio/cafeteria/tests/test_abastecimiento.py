@@ -88,6 +88,17 @@ def k():
     return uuid.uuid4().hex
 
 
+def rut_nuevo() -> str:
+    """RUT sintético válido y distinto por prueba: la conciliación mira todo lo del proveedor."""
+    cuerpo = 60_000_000 + uuid.uuid4().int % 9_000_000
+    suma, factor = 0, 2
+    for d in reversed(str(cuerpo)):
+        suma += int(d) * factor
+        factor = 2 if factor == 7 else factor + 1
+    dv = 11 - suma % 11
+    return f"{cuerpo}-{'0' if dv == 11 else 'K' if dv == 10 else dv}"
+
+
 def proveedor(a, c, rut="76543210-3"):
     return a.registrar_proveedor(actor(c, "u-admin"), EMP, rut, "Panadería Sintética")["proveedor_id"]
 
@@ -138,7 +149,7 @@ def test_recepcion_parcial_sube_lo_conforme_y_deja_pendiente_y_reprocesar_conser
 @pytest.mark.rf("RF-032", "D-01", "CP-05.06")
 def test_factura_anticipada_no_mueve_stock_y_queda_diferencia(a, c, sucursal):
     adm = actor(c, "u-admin")
-    prv = proveedor(a, c, "77654321-7")
+    prv = proveedor(a, c, rut_nuevo())
     orden = a.crear_orden(adm, EMP, sucursal, prv, [{"insumo_id": "pan", "cantidad": 10, "precio_unitario_clp": 300}])["orden_id"]
     a.aprobar_orden(adm, EMP, orden)
     f = a.registrar_factura(adm, EMP, prv, 33, f"F-{k()[:6]}", [{"insumo_id": "pan", "cantidad": 10, "precio_unitario_clp": 320}],
@@ -149,11 +160,11 @@ def test_factura_anticipada_no_mueve_stock_y_queda_diferencia(a, c, sucursal):
     # La misma factura dos veces no se duplica.
     folio = c.execute("SELECT folio FROM facturas_compra WHERE id = %s", (f["factura_id"],)).fetchone()[0]
     assert a.registrar_factura(adm, EMP, prv, 33, folio, [{"insumo_id": "pan", "cantidad": 10}])["repetida"] is True
-    # Al recibir, la conciliación siguiente ya no ve faltante.
+    # Al recibir, la factura anticipada queda cubierta; una segunda factura por lo mismo es un cobro duplicado.
     a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "pan", "recibida": 10}], orden_id=orden)
     f2 = a.registrar_factura(adm, EMP, prv, 33, f"F-{k()[:6]}", [{"insumo_id": "pan", "cantidad": 10, "precio_unitario_clp": 300}],
                              orden_id=orden)
-    assert f2["diferencias"] == []
+    assert [(d["tipo"], Decimal(d["observado"])) for d in f2["diferencias"]] == [("faltante", 0)]
     abiertas = {d["diferencia_id"] for d in a.diferencias_abiertas(adm, EMP)}
     dif = f["diferencias"][0]["diferencia_id"]
     assert dif in abiertas
@@ -353,3 +364,53 @@ def test_dos_consumos_simultaneos_no_reparten_el_mismo_saldo_de_lote(a, c, sucur
     filas = c.execute("SELECT lote_id IS NULL, cantidad FROM movimientos_kardex WHERE sucursal_id = %s AND causa = 'merma' "
                       "ORDER BY 1", (sucursal,)).fetchall()
     assert filas == [(False, Decimal(-1)), (True, Decimal(-1))]  # uno del lote, el otro como excepción sin lote
+
+
+def _xml_factura(folio, cantidad, rut):
+    return (
+        "<EnvioDTE><SetDTE><DTE><Documento><Encabezado><IdDoc><TipoDTE>33</TipoDTE>"
+        f"<Folio>{folio}</Folio><FchEmis>2026-12-01</FchEmis></IdDoc><Emisor><RUTEmisor>{rut}</RUTEmisor>"
+        "<RznSoc>Panadería Sintética</RznSoc></Emisor><Totales><MntTotal>3000</MntTotal></Totales></Encabezado>"
+        "<Detalle><CdgItem><TpoCodigo>INT</TpoCodigo><VlrCodigo>PAN-01</VlrCodigo></CdgItem><NmbItem>Pan  Marraqueta</NmbItem>"
+        f"<QtyItem>{cantidad}</QtyItem><PrcItem>300</PrcItem><MontoItem>{300 * cantidad}</MontoItem></Detalle>"
+        "</Documento></DTE></SetDTE></EnvioDTE>").encode("utf-8")
+
+
+@pytest.mark.rf("RF-070", "RF-032", "CP-05.06")
+def test_item_de_xml_sin_insumo_se_asocia_una_vez_y_la_siguiente_factura_lo_reconoce(a, c, sucursal):
+    adm = actor(c, "u-admin")
+    rut = rut_nuevo()
+    prv = proveedor(a, c, rut)
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "pan", "recibida": 10, "costo_unitario_clp": 300}])
+    folio = str(uuid.uuid4().int % 10**9)
+    r = a.registrar_factura_xml(adm, EMP, _xml_factura(folio, 10, rut), {})
+    assert len(r) == 1 and [d["tipo"] for d in r[0]["diferencias"]] == ["sin_insumo"]
+    dif = r[0]["diferencias"][0]["diferencia_id"]
+    abierta = next(d for d in a.diferencias_abiertas(adm, EMP) if d["diferencia_id"] == dif)
+    assert (abierta["item"], abierta["descripcion"], abierta["folio"]) == ("pan-01", "Pan  Marraqueta", folio)
+    with pytest.raises(Denegado):
+        a.asociar_item(actor(c, "u-caja"), EMP, dif, "pan")
+    asociado = a.asociar_item(adm, EMP, dif, "pan")
+    assert asociado["diferencias"] == []  # 10 facturados = 10 recibidos conformes
+    with pytest.raises(TransicionInvalida):
+        a.asociar_item(adm, EMP, dif, "pan")
+    assert {"item": "pan-01", "insumo_id": "pan"} in a.equivalencias(adm, EMP, prv)
+    # La siguiente factura del mismo proveedor ya reconoce el ítem y concilia: se facturan 12, se recibieron 10.
+    r2 = a.registrar_factura_xml(adm, EMP, _xml_factura(str(int(folio) + 1), 12, rut), {})
+    # Lo facturado antes (la línea asociada) ya cubrió los 10 recibidos: los 12 nuevos no tienen recepción.
+    assert [(d["tipo"], d["insumo_id"], Decimal(d["observado"])) for d in r2[0]["diferencias"]] == [("faltante", "pan", 0)]
+    # Repetir el mismo XML no duplica la factura.
+    assert a.registrar_factura_xml(adm, EMP, _xml_factura(folio, 10, rut), {})[0]["repetida"] is True
+    # Ninguna factura movió inventario.
+    assert saldo(c, sucursal, "pan") == 10
+
+
+@pytest.mark.rf("RF-032", "CP-05.06")
+def test_entrega_facturada_en_dos_facturas_no_deja_diferencia_falsa(a, c, sucursal):
+    adm = actor(c, "u-admin")
+    prv = proveedor(a, c, rut_nuevo())
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "leche", "recibida": 8, "costo_unitario_clp": 1000}])
+    f1 = a.registrar_factura(adm, EMP, prv, 33, f"L-{k()[:8]}", [{"insumo_id": "leche", "cantidad": 2, "precio_unitario_clp": 1000}])
+    assert [(d["tipo"], Decimal(d["observado"])) for d in f1["diferencias"]] == [("excedente", 8)]  # quedan 6 sin facturar
+    f2 = a.registrar_factura(adm, EMP, prv, 33, f"L-{k()[:8]}", [{"insumo_id": "leche", "cantidad": 6, "precio_unitario_clp": 1000}])
+    assert f2["diferencias"] == []
