@@ -19,7 +19,8 @@ from . import comun
 router = APIRouter()
 
 ROLES_ESCRITURA = frozenset({"super_admin", "administrador", "admin_plataforma"})
-ROLES_LECTURA = ROLES_ESCRITURA | {"dueno", "caja"}
+# Las lecturas del dueño llegan con el rol elevado a `admin_hotel` (comun.requerir_sesion, heredado del hotel).
+ROLES_LECTURA = ROLES_ESCRITURA | {"dueno", "admin_hotel", "caja"}
 
 
 def _version_json(v: fidelizacion.Version) -> dict:
