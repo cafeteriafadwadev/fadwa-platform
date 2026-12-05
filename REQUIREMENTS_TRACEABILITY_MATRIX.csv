@@ -1,0 +1,49 @@
+rf,prioridad,titulo,sdd,casos,imp,adr,issue,pr,pruebas,evidencia,estado,nota
+RF-001,P0,Perímetro empresarial,SDD-06,,NO_DISPONIBLE,ADR-0001,,#145,tests/test_nucleo_rf001_004.py (PR 145),,SIMULATED,En memoria; sin PostgreSQL
+RF-002,P0,Aislamiento,SDD-06,CP-01.04;CP-06.04,NO_DISPONIBLE,ADR-0001,,#145,tests/test_nucleo_rf001_004.py (PR 145),,SIMULATED,En memoria
+RF-003,P0,Núcleo transaccional,SDD-06,CP-06.01,NO_DISPONIBLE,ADR-0001,,#145,tests/test_nucleo_rf001_004.py (PR 145),,SIMULATED,Cuenta con versión en memoria; sin ACID real
+RF-004,P0,Intercambio confiable (outbox),SDD-06,CP-06.02,NO_DISPONIBLE,ADR-0001,,#145;#146,backend/integrations/outbox.py (PR 146),,SIMULATED,Outbox en memoria
+RF-005,P1,Financiamiento empresarial,,,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-010,P1,Catálogo y venta,SDD-01,CP-01.03,NO_DISPONIBLE,,,#146,tests/test_app.py (PR 146),,SIMULATED,Revisiones de catálogo en memoria
+RF-011,P1,Ciclo de comanda,SDD-01,CP-01.01;CP-01.02,NO_DISPONIBLE,,,,,,BACKLOG,Herencia verticales/cafeteria/incremento1 cubre AT-003 en memoria
+RF-012,P0,Liquidación,SDD-02,CP-02.01;CP-02.02,NO_DISPONIBLE,,,#145,backend/payments/account.py (PR 145),,SIMULATED,Sin salida de inventario por unidad
+RF-013,P0,Cuenta virtual autorizada,SDD-03,CP-03.01..04,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-014,P0,Crédito empresarial,SDD-04,CP-04.01..04,NO_DISPONIBLE,,,,,,BACKLOG,VT-02 bloquea producción; guía simulada
+RF-015,P0,Rechazo y reposición,SDD-05,CP-05.01;CP-05.02,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-020,P0,Disparadores de salida,SDD-05,CP-02.01;CP-03.01;CP-04.02,NO_DISPONIBLE,,,,,,BACKLOG,Tres disparadores excluyentes
+RF-021,P0,Identidad del consumo,SDD-05,CP-03.02;CP-06.01,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-022,P1,Preparación y porciones,SDD-05,CP-05.03,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-023,P1,Recepción y aptitud,SDD-05,CP-05.03,NO_DISPONIBLE,,,,,,BACKLOG,VT-07: plazos sanitarios por protocolo
+RF-024,P1,Conteo y ajustes,SDD-05,CP-05.04,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-025,P1,Valorización de gestión,SDD-05,,NO_DISPONIBLE,,,,,,BACKLOG,Costo desconocido nunca es cero
+RF-030,P1,Lista semanal,,CP-03.04,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-031,P1,Solicitud y orden,SDD-C01,,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-032,P0,Recepción efectiva,SDD-05,CP-05.05;CP-05.06,NO_DISPONIBLE,,,#143;#147,tests/test_procurement_rf070.py (PR 143); servicio/facturas_proveedor.py (PR 147),,SIMULATED,PR 147 trae facturas de Herencia sin pruebas portadas
+RF-033,P1,Reclamo y nota de crédito,,,NO_DISPONIBLE,,,#147,servicio/notas_credito_proveedor.py (PR 147),,NOT_VERIFIED,Código de Herencia sin pruebas en Fadwa
+RF-034,P1,Obligaciones de proveedores,,,NO_DISPONIBLE,,,#147,,,NOT_VERIFIED,
+RF-040,P0,Caja y custodia,SDD-02,CP-02.03,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-041,P0,Conciliación Getnet,SDD-02,,NO_DISPONIBLE,,,#147,servicio/conciliacion_bancaria.py (PR 147),,BLOCKED,VT-03 sin muestras Getnet
+RF-042,P0,Documento de venta,SDD-02,CP-02.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-01
+RF-043,P0,Documentación empresarial,SDD-04,CP-04.03;CP-04.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-02
+RF-044,P1,Contabilidad en Nubox,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
+RF-045,P1,Personal y Previred,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
+RF-050,P1,Pedidos por QR,SDD-01,,NO_DISPONIBLE,,,#146,POST /api/v1/public/orders (PR 146),,SIMULATED,
+RF-051,P1,Fidelización y campañas,SDD-02,CP-02.06,NO_DISPONIBLE,,,#148,servicio/tests/test_fidelizacion.py (PR 148),evidence/INDEX: inc0-pr148,IMPLEMENTED,25 pruebas PASS en PostgreSQL 16 local; VT-05 pendiente
+RF-052,P2,Expansión comercial,,,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-053,P2,Gestión e IA,SDD-C02,,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-060,P0,Autorización,SDD-06,CP-03.03;CP-04.01,NO_DISPONIBLE,,,#145;#147,"servicio/roles.py, seguridad.py, totp.py (PR 147)",,NOT_VERIFIED,MFA TOTP de Herencia sin pruebas en Fadwa
+RF-061,P0,Trazabilidad y protección,SDD-06,,NO_DISPONIBLE,,,#147,servicio/observabilidad.py (PR 147),,NOT_VERIFIED,
+RF-062,P0,Continuidad y recuperación,SDD-06,CP-06.03;CP-06.05,NO_DISPONIBLE,,,,,,BACKLOG,VT-06
+RF-063,P1,Operabilidad,,,NO_DISPONIBLE,,,,,,BACKLOG,
+RF-070,P1,Captura desde factura (D-01),SDD-05,CP-05.06,NO_DISPONIBLE,,,#143,tests/test_procurement_rf070.py (PR 143),,SIMULATED,Aprobado D-01
+RF-071,P1,Ajustes de supervisor (D-02),SDD-05,CP-05.07,NO_DISPONIBLE,,,,,,BACKLOG,Aprobado D-02
+RF-072,P1,"Agotamiento, mínimos y Excel (D-03, D-09)",SDD-C01,CP-C01.01,NO_DISPONIBLE,,,,,,BACKLOG,D-09 abierto
+RF-073,-,Bloqueo de pedidos por insumos (D-04),,CP-01.05,NO_DISPONIBLE,,,,,,RETIRED,Retirado 2026-12-02; número no se reutiliza
+RF-074,P1,Descongelación por porción (D-05),SDD-05,CP-05.08,NO_DISPONIBLE,,,,,,BACKLOG,Propuesta; requiere protocolo
+RF-075,P1,Cotizaciones e historial de precios (D-06),SDD-C01,CP-C01.02,NO_DISPONIBLE,,,#149,specs/referencias/precios-mercado-chillan-2026-12-02.csv,,BACKLOG,Datos de referencia cargados
+RF-076,P1,"Órdenes y perfil de Enrique (D-07, D-08, D-11)",SDD-C01,CP-C01.03,NO_DISPONIBLE,,,,,,BACKLOG,D-11 abierto
+RF-077,P2,Inactivación de discontinuados (D-10),SDD-C01,CP-C01.04,NO_DISPONIBLE,,,,,,BACKLOG,Propuesta
+RF-078,P1,Retiros y aviso WhatsApp (D-12),SDD-02,CP-02.05,NO_DISPONIBLE,,,,,,BACKLOG,Aprobado D-12
+RF-079,P1,Puntos desde el cobro de mesa (D-13),SDD-02,CP-02.06,NO_DISPONIBLE,,,,,,BACKLOG,Propuesta
+RF-080,P2,Estadísticas y ranking (D-14),SDD-C02,CP-C02.01,NO_DISPONIBLE,,,,,,BACKLOG,Sin descuentos ni devoluciones
+RF-085,-,Gobernanza de fuentes e IA (adenda v1.2),SDD-20,,NO_DISPONIBLE,,,#144,tests/test_governance_rf085.py (PR 144),,SIMULATED,Adenda v1.2 no aprobada ni disponible localmente
