@@ -25,7 +25,7 @@ from decimal import Decimal
 
 from .. import idempotencia
 from ..core.permisos import Actor, Denegado, NoEncontrado
-from . import lotes
+from . import asientos_caja, lotes
 
 MEDIOS = ("efectivo", "tarjeta", "transferencia")
 
@@ -436,6 +436,8 @@ class Nucleo:
         )
         liquida = aplicado == saldo
         self._tocar_cuenta(empresa_id, cuenta["id"], pagado_delta=aplicado, estado="liquidada" if liquida else None)
+        # Incremento 3 (RF-040): lo aplicado entra a la caja del turno abierto en la sucursal, o queda sin turno.
+        asientos_caja.asentar_cobro(self.c, empresa_id, cuenta["sucursal_id"], pago_id, medio, aplicado, actor.usuario_id)
         salidas = 0
         if liquida and cuenta["modalidad"] == "ordinaria":
             unidades = self.c.execute(
@@ -493,6 +495,8 @@ class Nucleo:
                 )
                 self._tocar_cuenta(empresa_id, cuenta["id"], pagado_delta=-aplicado,
                                    estado="abierta" if cuenta["estado"] == "liquidada" else None)
+                asientos_caja.asentar_reversa(self.c, empresa_id, cuenta["sucursal_id"], pago_id, reversa_id, aplicado,
+                                              motivo.strip(), actor.usuario_id)
                 self._evento(empresa_id, "PagoRevertido", reversa_id, cuenta["id"],
                              {"pago_id": pago_id, "monto_clp": aplicado, "cuenta_id": cuenta["id"]})
                 self._auditar(actor, empresa_id, cuenta["sucursal_id"], "revertir_pago", "pago", pago_id, motivo.strip(),
