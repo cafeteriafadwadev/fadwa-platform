@@ -79,8 +79,12 @@ def enviar_comanda(cuenta_id: str, idempotency_key: str | None = Header(default=
 def registrar_pago(cuenta_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
                    sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
     clave = comun.clave_idempotencia_o_400(idempotency_key)
+    monto = datos.get("monto_clp", 0)
+    # Un monto que no es un entero en pesos es un dato mal formado: 422, no 500.
+    if isinstance(monto, bool) or not isinstance(monto, int):
+        raise HTTPException(status_code=422, detail="monto_clp debe ser un entero en pesos")
     with _nucleo(sesion, conexion) as (n, actor, empresa):
-        return n.registrar_pago(actor, empresa, cuenta_id, datos.get("medio", ""), int(datos.get("monto_clp", 0)),
+        return n.registrar_pago(actor, empresa, cuenta_id, datos.get("medio", ""), monto,
                                 str(datos.get("referencia_externa", "")), datos.get("estado", "confirmado"), clave=clave)
 
 
