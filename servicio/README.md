@@ -23,6 +23,10 @@ Los niveles ya publicados no se pueden quitar ni renombrar.
 | `GET /fidelizacion/versiones` | administración, dueño, caja | historial |
 | `GET /servicio/fidelizacion/reglas` | club y POS, con `X-Servicio-Token` | reglas publicadas con ETag |
 
+### Pantalla de administración
+
+`/admin/fidelizacion/` (HTML, JS y CSS propios, con la marca de Fadwa, sin frameworks ni scripts en línea; CSP estricta): editor del borrador por secciones, simulador de puntos, historial de versiones y publicación con vista previa de los cambios y nota. Las claves de los niveles ya publicados se muestran bloqueadas. Quien no es administración (dueño, caja) ve las reglas publicadas en solo lectura. Archivos en `servicio/static/fidelizacion/`; la lógica sin DOM está en `modelo.js` y se prueba con `node --test servicio/tests/js/*.mjs`. Las tipografías (Jost y Cormorant Garamond) y el logo vienen del club, con sus licencias en `static/fidelizacion/fuentes/`.
+
 El token de servicio es `FIDELIZACION_TOKEN_SERVICIO` (mínimo 32 caracteres); sin él la ruta responde 503.
 Los valores de `REGLAS_INICIALES` son solo el punto de partida de un borrador, no una decisión de negocio.
 
