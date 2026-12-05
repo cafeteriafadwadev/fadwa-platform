@@ -4,7 +4,7 @@
 -- Diferencias con Herencia: todo va por empresa y sucursal (FK compuestas), no se alteran los pagos
 -- (el vínculo con el turno vive en el movimiento de caja) y los retiros registran custodio emisor y receptor.
 -- Importes en CLP enteros; los movimientos llevan signo (entra +, sale -).
--- Reversión: servicio/migraciones/reversiones/0107_cafeteria_caja.sql (probada en test_caja.py).
+-- Reversión: servicio/migraciones/reversiones/0108_cafeteria_caja.sql (probada en test_caja.py).
 
 CREATE TABLE caja_turnos (
     empresa_id TEXT NOT NULL,
@@ -114,5 +114,5 @@ CREATE TRIGGER caja_movimientos_turno_abierto BEFORE INSERT ON caja_movimientos
 -- Diferencia de cuadratura (CLP, por medio) desde la cual un cierre queda para revisión de Administración.
 -- 0 = toda diferencia se revisa. Se cambia en ajustes_plataforma, no en el código.
 INSERT INTO ajustes_plataforma (clave, valor, actualizado_por)
-VALUES ('caja_tolerancia_revision_clp', 0, 'migracion_0107')
+VALUES ('caja_tolerancia_revision_clp', 0, 'migracion_0108')
 ON CONFLICT (clave) DO NOTHING;

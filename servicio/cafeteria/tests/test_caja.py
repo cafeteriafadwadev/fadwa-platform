@@ -353,8 +353,8 @@ def test_un_pago_entra_una_sola_vez_a_la_caja(n, c, sucursal):
 
 
 @pytest.mark.rf("RF-040")
-def test_migracion_0107_se_revierte_y_se_vuelve_a_aplicar():
-    """La reversión documentada deja la base como antes de 0107 y la migración se puede aplicar de nuevo."""
+def test_migracion_0108_se_revierte_y_se_vuelve_a_aplicar():
+    """La reversión documentada deja la base como antes de 0108 y la migración se puede aplicar de nuevo."""
     from pathlib import Path
 
     from servicio.migracion import DIRECTORIO_MIGRACIONES
@@ -364,14 +364,14 @@ def test_migracion_0107_se_revierte_y_se_vuelve_a_aplicar():
         admin.execute(f'CREATE DATABASE "{nombre}"')
     try:
         aplicar_migraciones(_url(nombre))
-        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0107_cafeteria_caja.sql").read_text(encoding="utf-8")
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0108_cafeteria_caja.sql").read_text(encoding="utf-8")
         with psycopg.connect(_url(nombre)) as c:
             c.execute(reversion)
             c.commit()
             assert c.execute("SELECT to_regclass('caja_turnos'), to_regclass('caja_movimientos')").fetchone() == (None, None)
             assert c.execute("SELECT count(*) FROM ajustes_plataforma WHERE clave = 'caja_tolerancia_revision_clp'").fetchone()[0] == 0
             assert c.execute("SELECT to_regclass('pagos')").fetchone()[0] == "pagos"
-        assert aplicar_migraciones(_url(nombre)) == ["0107_cafeteria_caja"]
+        assert aplicar_migraciones(_url(nombre)) == ["0108_cafeteria_caja"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

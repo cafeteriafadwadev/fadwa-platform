@@ -71,7 +71,7 @@ Pendiente del Incremento 2: conversión de precio por unidad de compra cuando la
 
 ## Incremento 3 · caja y custodia (RF-040)
 
-- Esquema: `servicio/migraciones/0107_cafeteria_caja.sql` (turnos de caja y movimientos de solo inserción; un turno cerrado no cambia ni recibe movimientos). Reversión probada en `servicio/migraciones/reversiones/`.
+- Esquema: `servicio/migraciones/0108_cafeteria_caja.sql` (turnos de caja y movimientos de solo inserción; un turno cerrado no cambia ni recibe movimientos). Reversión probada en `servicio/migraciones/reversiones/`.
 - Dominio: `servicio/cafeteria/caja.py` (apertura con fondo y recepción del turno anterior, ingresos, egresos y retiros con custodio, arqueo por denominación, cierre con cuadratura por medio, resumen del día) y `servicio/cafeteria/asientos_caja.py` (cobros y reversas entran solos a la caja desde el pago confirmado o revertido). Decisiones en ADR-0006.
 - API: `servicio/cafeteria/rutas_caja.py`, prefijo `/cafeteria/caja`, cuerpos con esquemas estrictos (dato malo = 422). El pago del núcleo también responde 422 ante un monto que no es entero.
 - Permisos: `ver_caja`, `abrir_turno`, `registrar_movimiento_caja`, `cerrar_turno` (caja y administración) y `cerrar_turno_ajeno` (administración). Finanzas, gerencia y auditoría leen.

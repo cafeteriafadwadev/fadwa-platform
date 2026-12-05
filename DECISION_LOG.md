@@ -59,5 +59,5 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Una caja por sucursal para los cobros (`principal`). El esquema admite varias cajas por sucursal; repartir cobros entre cajas queda para cuando el local lo pida.
 - Lectura del turno abierto con `FOR SHARE` al asentar un cobro y `FOR UPDATE` al cerrar: un cobro simultáneo con el cierre queda en el cierre o en el turno siguiente, nunca en ambos (prueba concurrente).
 - La tolerancia desde la que un cierre queda para revisión se lee de `ajustes_plataforma` (`caja_tolerancia_revision_clp`, 0 por defecto), no del código. Las denominaciones son las de curso legal en Chile.
-- Reversión: `servicio/migraciones/reversiones/0107_cafeteria_caja.sql`, probada (revertir y volver a aplicar).
+- Reversión: `servicio/migraciones/reversiones/0108_cafeteria_caja.sql`, probada (revertir y volver a aplicar).
 - Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada y rastro, conciliación del subtotal Getnet por turno (VT-03) y depósitos con aplicaciones (SDD-11, RF-074).
