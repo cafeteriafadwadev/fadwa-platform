@@ -1,0 +1,273 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { api, accion, ApiCaida } from '../../lib/api.js'
+import { pesos } from '../../lib/formato.js'
+import { mensajeError } from '../../lib/mensajes.js'
+import {
+  DENOMINACIONES, cuerpoCierre, cuerpoMovimiento, montoEntero, nombreMedio, nombreMovimiento,
+  problemasApertura, problemasCierre, problemasMovimiento, totalConteo,
+} from '../../lib/turno.js'
+
+const BASE = '/cafeteria/caja'
+
+// Pestaña «Turno» de la caja (Incremento 3, RF-040): apertura con fondo, movimientos,
+// arqueo y cierre con cuadratura. Lo esperado y las diferencias los calcula el servicio.
+export function Turno({ sucursal, roles }) {
+  const [estado, setEstado] = useState(null)
+  const [cerrado, setCerrado] = useState(null)
+  const [aviso, setAviso] = useState({ tipo: '', texto: '' })
+  const opera = roles.includes('caja') || roles.includes('administracion')
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    try {
+      const r = await api(`${BASE}/${sucursal}/estado`)
+      if (r.estado === 200) setEstado(r.datos)
+      else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    } catch (e) {
+      if (e instanceof ApiCaida) setAviso({ tipo: 'error', texto: 'Sin conexión: la caja no se puede abrir ni cerrar sin internet.' })
+    }
+  }, [sucursal])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  /** Envía un comando idempotente; recarga y devuelve los datos si el servicio lo aceptó. */
+  async function ejecutar(intencion, ruta, cuerpo, exito) {
+    let r
+    try {
+      r = await accion(intencion, ruta, cuerpo)
+    } catch {
+      setAviso({ tipo: 'error', texto: 'Sin conexión: no se registró. Reintenta; no se duplicará.' })
+      return null
+    }
+    await cargar()
+    if (r.estado === 200) {
+      setAviso({ tipo: 'ok', texto: exito })
+      return r.datos
+    }
+    setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    return null
+  }
+
+  if (!estado) return aviso.texto ? <div className={`aviso ${aviso.tipo}`} role="alert">{aviso.texto}</div> : <p className="chico">Cargando…</p>
+  const turno = estado.turno
+  return (
+    <div className="bloque">
+      {aviso.texto && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
+      {cerrado && <ResultadoCierre turno={cerrado} />}
+      {!turno && opera && (
+        <Apertura estado={estado} onAbrir={async (cuerpo) => {
+          const d = await ejecutar(`turno:abrir:${sucursal}:${JSON.stringify(cuerpo)}`, `${BASE}/${sucursal}/turnos`, cuerpo, 'Caja abierta.')
+          if (d) setCerrado(null)
+        }} />
+      )}
+      {!turno && !opera && <p className="chico">No hay un turno abierto en esta sucursal.</p>}
+      {turno && (
+        <div className="columnas">
+          <Resumen turno={turno} />
+          <section className="bloque">
+            {opera && <Movimiento turno={turno} onRegistrar={(cuerpo) => ejecutar(`turno:mov:${turno.turno_id}:${JSON.stringify(cuerpo)}`,
+              `${BASE}/turnos/${turno.turno_id}/movimientos`, cuerpo, `${nombreMovimiento(cuerpo.tipo)} registrado.`)} />}
+            {opera && <Cierre turno={turno} denominaciones={estado.denominaciones || DENOMINACIONES} onCerrar={async (cuerpo) => {
+              const d = await ejecutar(`turno:cierre:${turno.turno_id}:${JSON.stringify(cuerpo)}`, `${BASE}/turnos/${turno.turno_id}/cierre`,
+                cuerpo, 'Turno cerrado.')
+              if (d) setCerrado(d)
+              return !!d
+            }} />}
+          </section>
+        </div>
+      )}
+      <ResumenDia sucursal={sucursal} turnoId={turno && turno.turno_id} cerrado={cerrado} />
+    </div>
+  )
+}
+
+function Problemas({ lista }) {
+  if (!lista.length) return null
+  return <ul className="chico alerta" style={{ margin: 0 }}>{lista.map((p) => <li key={p}>{p}</li>)}</ul>
+}
+
+function Apertura({ estado, onAbrir }) {
+  const entrega = estado.entrega_pendiente
+  const [fondo, setFondo] = useState(entrega ? String(entrega.monto_clp) : '')
+  const [nota, setNota] = useState('')
+  const [enviado, setEnviado] = useState(false)
+  const problemas = problemasApertura({ fondo, nota }, entrega)
+  return (
+    <form className="panel bloque" onSubmit={(e) => {
+      e.preventDefault()
+      setEnviado(true)
+      if (problemas.length === 0) onAbrir({ fondo_inicial_clp: montoEntero(fondo), ...(nota.trim() ? { nota: nota.trim() } : {}) })
+    }}>
+      <h2>Abrir caja</h2>
+      {entrega && <p>El turno anterior entregó <strong>{pesos(entrega.monto_clp)}</strong>. Cuéntalos y escribe lo que recibes.</p>}
+      {estado.cobros_sin_turno && estado.cobros_sin_turno.cantidad > 0 && (
+        <p className="alerta chico">Hay {estado.cobros_sin_turno.cantidad} cobro(s) por {pesos(estado.cobros_sin_turno.monto_clp)} registrados con la caja cerrada: entran a este turno.</p>
+      )}
+      <div className="campos">
+        <label>Fondo inicial (pesos)
+          <input inputMode="numeric" value={fondo} onChange={(e) => setFondo(e.target.value)} required />
+        </label>
+        <label style={{ gridColumn: 'span 2' }}>Nota (obligatoria si no cuadra con lo entregado)
+          <input value={nota} onChange={(e) => setNota(e.target.value)} maxLength={500} />
+        </label>
+      </div>
+      {enviado && <Problemas lista={problemas} />}
+      <button className="primario">Abrir turno</button>
+    </form>
+  )
+}
+
+function Resumen({ turno }) {
+  const t = turno.totales
+  return (
+    <section className="panel">
+      <h2>Turno abierto</h2>
+      <p className="chico">Abierto por {turno.abierto_por} · {new Date(turno.abierto_en).toLocaleString('es-CL')} · fecha {turno.fecha_negocio}</p>
+      <table className="tabla">
+        <tbody>
+          <tr><td>Fondo inicial</td><td>{pesos(turno.fondo_inicial_clp)}</td></tr>
+          {Object.entries(t.por_medio_clp).map(([m, v]) => <tr key={m}><td>Ventas en {nombreMedio(m).toLowerCase()}</td><td>{pesos(v)}</td></tr>)}
+          <tr><td>Ingresos</td><td>{pesos(t.ingresos_clp)}</td></tr>
+          <tr><td>Egresos</td><td>{pesos(-t.egresos_clp)}</td></tr>
+          <tr><td>Retiros</td><td>{pesos(-t.retiros_clp)}</td></tr>
+          <tr><th>Efectivo que debería haber</th><th className="total">{pesos(t.efectivo_esperado_clp)}</th></tr>
+        </tbody>
+      </table>
+      {t.recibido_sin_turno_clp !== 0 && <p className="chico">Incluye {pesos(t.recibido_sin_turno_clp)} cobrados con la caja cerrada.</p>}
+      <h3 style={{ marginTop: '1rem' }}>Movimientos</h3>
+      {turno.movimientos.length === 0 && <p className="chico">Todavía no hay movimientos.</p>}
+      <ul className="lista">
+        {turno.movimientos.map((m) => (
+          <li key={m.movimiento_id}>
+            <span>{nombreMovimiento(m.tipo)} · {nombreMedio(m.medio)}{m.motivo ? ` · ${m.motivo}` : ''}{m.custodio_receptor ? ` · recibe ${m.custodio_receptor}` : ''}
+              <span className="chico"> {new Date(m.registrado_en).toLocaleTimeString('es-CL')} · {m.actor}</span></span>
+            <span>{pesos(m.monto_clp)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Movimiento({ turno, onRegistrar }) {
+  const vacio = { tipo: 'retiro', monto: '', motivo: '', respaldo: '', receptor: '' }
+  const [f, setF] = useState(vacio)
+  const [enviado, setEnviado] = useState(false)
+  const problemas = problemasMovimiento(f)
+  const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
+  return (
+    <form className="panel bloque" onSubmit={async (e) => {
+      e.preventDefault()
+      setEnviado(true)
+      if (problemas.length) return
+      if (await onRegistrar(cuerpoMovimiento(f))) { setF(vacio); setEnviado(false) }
+    }}>
+      <h2>Movimiento de efectivo</h2>
+      <div className="campos">
+        <label>Tipo
+          <select {...campo('tipo')}>
+            <option value="retiro">Retiro (sale para depósito o custodia)</option>
+            <option value="egreso">Egreso (gasto pagado con la caja)</option>
+            <option value="ingreso">Ingreso (sencillo o aporte)</option>
+          </select>
+        </label>
+        <label>Monto (pesos)<input inputMode="numeric" {...campo('monto')} /></label>
+        <label>Motivo<input maxLength={500} {...campo('motivo')} /></label>
+        <label>Respaldo (boleta, sobre, vale)<input maxLength={120} {...campo('respaldo')} /></label>
+        {f.tipo === 'retiro' && <label>Quién recibe el efectivo<input maxLength={120} {...campo('receptor')} /></label>}
+      </div>
+      <p className="chico">En caja debería haber {pesos(turno.totales.efectivo_esperado_clp)}.</p>
+      {enviado && <Problemas lista={problemas} />}
+      <button className="primario">Registrar</button>
+    </form>
+  )
+}
+
+function Cierre({ turno, denominaciones, onCerrar }) {
+  const vacio = { conteo: {}, tarjeta: '', transferencia: '', justificacion: '', retiro: '', receptor: '', respaldo: '' }
+  const [f, setF] = useState(vacio)
+  const [enviado, setEnviado] = useState(false)
+  const t = turno.totales
+  const esperado = t.efectivo_esperado_clp
+  const problemas = problemasCierre(f, esperado, t.por_medio_clp)
+  const contado = totalConteo(f.conteo)
+  const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
+  return (
+    <form className="panel bloque" onSubmit={async (e) => {
+      e.preventDefault()
+      setEnviado(true)
+      if (problemas.length) return
+      if (await onCerrar(cuerpoCierre(f))) { setF(vacio); setEnviado(false) }
+    }}>
+      <h2>Arqueo y cierre</h2>
+      <p className="chico">Cuenta billetes y monedas. Escribe 0 donde no haya.</p>
+      <div className="campos">
+        {denominaciones.map((d) => (
+          <label key={d}>{pesos(d)}
+            <input inputMode="numeric" value={f.conteo[d] ?? ''} onChange={(e) => setF({ ...f, conteo: { ...f.conteo, [d]: e.target.value } })} />
+          </label>
+        ))}
+      </div>
+      <p>Contado: <strong>{contado === null ? 'revisa las cantidades' : pesos(contado)}</strong> · Debería haber: <strong>{pesos(esperado)}</strong>
+        {contado !== null && contado !== esperado && <span className="alerta"> · Diferencia {pesos(contado - esperado)}</span>}</p>
+      <div className="campos">
+        <label>Tarjeta según Getnet (sistema {pesos(t.por_medio_clp.tarjeta)})<input inputMode="numeric" placeholder="vacío = igual al sistema" {...campo('tarjeta')} /></label>
+        <label>Transferencias verificadas (sistema {pesos(t.por_medio_clp.transferencia)})<input inputMode="numeric" placeholder="vacío = igual al sistema" {...campo('transferencia')} /></label>
+        <label style={{ gridColumn: 'span 2' }}>Justificación de diferencias<input maxLength={1000} {...campo('justificacion')} /></label>
+        <label>Retiro al cierre (pesos)<input inputMode="numeric" {...campo('retiro')} /></label>
+        <label>Quién recibe el retiro<input maxLength={120} {...campo('receptor')} /></label>
+        <label>Respaldo del retiro<input maxLength={120} {...campo('respaldo')} /></label>
+      </div>
+      {enviado && <Problemas lista={problemas} />}
+      <button className="primario">Cerrar turno</button>
+    </form>
+  )
+}
+
+function ResultadoCierre({ turno }) {
+  const q = turno.cuadratura
+  return (
+    <section className="panel">
+      <h2>Turno cerrado</h2>
+      <table className="tabla">
+        <thead><tr><th>Medio</th><th>Sistema</th><th>Contado o declarado</th><th>Diferencia</th></tr></thead>
+        <tbody>
+          {['efectivo', 'tarjeta', 'transferencia'].map((m) => (
+            <tr key={m}><td>{nombreMedio(m)}{q.sin_declarar.includes(m) ? ' (no declarado)' : ''}</td><td>{pesos(q[m].sistema_clp)}</td>
+              <td>{pesos(q[m].declarado_clp)}</td><td className={q[m].diferencia_clp ? 'alerta' : ''}>{pesos(q[m].diferencia_clp)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {turno.requiere_revision && <p className="alerta">Quedó para revisión de Administración.</p>}
+      <p>Pasa al turno siguiente: <strong>{pesos(turno.entrega_siguiente_clp)}</strong></p>
+    </section>
+  )
+}
+
+function ResumenDia({ sucursal, turnoId, cerrado }) {
+  const [dia, setDia] = useState(null)
+  useEffect(() => {
+    if (!sucursal) return
+    api(`${BASE}/${sucursal}/dia`).then((r) => setDia(r.estado === 200 ? r.datos : null)).catch(() => {})
+  }, [sucursal, turnoId, cerrado])
+  if (!dia) return null
+  return (
+    <section className="panel">
+      <h2>Resumen del día {dia.fecha}</h2>
+      <table className="tabla">
+        <thead><tr><th>Turno</th><th>Estado</th><th>Ventas</th><th>Diferencia efectivo</th></tr></thead>
+        <tbody>
+          {dia.turnos.map((t) => (
+            <tr key={t.turno_id}><td>{t.abierto_por} · {new Date(t.abierto_en).toLocaleTimeString('es-CL')}</td>
+              <td>{t.estado}{t.requiere_revision ? ' · en revisión' : ''}</td><td>{pesos(t.totales.total_ventas_clp)}</td>
+              <td className={t.diferencia_clp ? 'alerta' : ''}>{t.diferencia_clp === null ? '—' : pesos(t.diferencia_clp)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="chico">Ventas del día {pesos(dia.total_ventas_clp)} · Cuentas con saldo pendiente: {dia.saldos_pendientes.cuentas} ({pesos(dia.saldos_pendientes.monto_clp)})
+        {dia.cobros_sin_turno.cantidad > 0 && ` · Cobros sin turno: ${pesos(dia.cobros_sin_turno.monto_clp)}`}</p>
+    </section>
+  )
+}
