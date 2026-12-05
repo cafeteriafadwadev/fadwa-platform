@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse  # noqa: E402
 from nucleo.empresa import Empresa  # noqa: E402
 from nucleo.servicio import Nucleo  # noqa: E402
 
-from . import google_oidc, idempotencia, observabilidad, seguridad  # noqa: E402
+from . import core_perimetro, google_oidc, idempotencia, observabilidad, seguridad  # noqa: E402
 from .configuracion import Configuracion, cargar_desde_entorno  # noqa: E402
 from .migracion import aplicar_migraciones, migraciones_pendientes  # noqa: E402
 
@@ -92,9 +92,11 @@ def _preparar_base_de_datos(config: Configuracion, aplicacion: Aplicacion) -> No
 
 from .rutas import acceso  # noqa: E402
 from .rutas import facturas_proveedor as rutas_facturas  # noqa: E402
+from .rutas import estaticos as rutas_estaticos  # noqa: E402
 from .rutas import fidelizacion as rutas_fidelizacion  # noqa: E402
 from .cafeteria import rutas as rutas_cafeteria  # noqa: E402
 from .cafeteria import rutas_abastecimiento  # noqa: E402
+from .rutas import perimetro as rutas_perimetro  # noqa: E402
 from .rutas import productos as rutas_productos  # noqa: E402
 
 
@@ -181,7 +183,7 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
                 (n,) = conexion.execute("SELECT count(*) FROM schema_migrations").fetchone()
         except psycopg.Error:
             raise HTTPException(status_code=503, detail="la base de datos no responde")
-        return {"estado": "listo", "migraciones": n}
+        return {"estado": "listo", "migraciones": n, "perimetro": core_perimetro.estado()["modo"]}
 
     app.include_router(acceso.router)
     app.include_router(rutas_facturas.router)
@@ -189,6 +191,8 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_fidelizacion.router)
     app.include_router(rutas_cafeteria.router)
     app.include_router(rutas_abastecimiento.router)
+    app.include_router(rutas_estaticos.router)
+    app.include_router(rutas_perimetro.router)
 
     @app.exception_handler(RequestValidationError)
     async def manejar_validacion(_request: Request, exc: RequestValidationError) -> JSONResponse:
