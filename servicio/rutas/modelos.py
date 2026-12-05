@@ -134,7 +134,7 @@ class LineaImportacionIn(BaseModel):
     accion: Literal["sumar", "crear", "omitir"]
     producto_id: str | None = Field(default=None, pattern=r"^PRD-[A-Za-z0-9]{1,40}$")
     nombre: str = Field(min_length=2, max_length=120)
-    categoria: Literal["minibar", "cafeteria", "servicio", "extra"] = "minibar"
+    categoria: Literal["minibar", "cafeteria", "servicio", "extra"] = "cafeteria"
     codigo: str | None = Field(default=None, pattern=PATRON_CODIGO_PRODUCTO)
     cantidad: int = Field(default=0, ge=0, le=100_000)
     costo_unitario_clp: int | None = Field(default=None, ge=0, le=100_000_000)
@@ -188,7 +188,7 @@ class LineaConfirmacionDocumentoIn(BaseModel):
     nombre: str = Field(min_length=2, max_length=120)
     nombre_proveedor: str | None = Field(default=None, max_length=120)
     codigo_proveedor: str | None = Field(default=None, max_length=60)
-    categoria: Literal["minibar", "cafeteria", "servicio", "extra"] = "minibar"
+    categoria: Literal["minibar", "cafeteria", "servicio", "extra"] = "cafeteria"
     codigo: str | None = Field(default=None, pattern=PATRON_CODIGO_PRODUCTO)
     cantidad: float = Field(default=0, ge=0, le=100_000)
     unidades_por_paquete: int = Field(default=1, ge=1, le=10_000)
