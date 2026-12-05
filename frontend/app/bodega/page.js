@@ -1,0 +1,375 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, accion, ApiCaida } from '../../lib/api.js'
+import { Barra, useAmbito } from '../../lib/ambito.js'
+import { avisoVencimiento, cantidad, cuerpoLinea, lineaVacia, problemasLinea } from '../../lib/bodega.js'
+import { mensajeError } from '../../lib/mensajes.js'
+import { Temperaturas } from './temperaturas.js'
+import { Compras } from './compras.js'
+
+const BASE = '/cafeteria/abastecimiento'
+
+// Pantalla de bodega (Incremento 2): existencias por lote, recepción de mercadería,
+// conteos, temperaturas y, para administración, lo que espera aprobación.
+// El front no calcula stock ni costos: muestra lo que responde el servicio.
+export default function Bodega() {
+  const { ambito, sucursal, setSucursal, error: errorAmbito, salir } = useAmbito()
+  const [pestana, setPestana] = useState('existencias')
+  const [existencias, setExistencias] = useState(null) // null: todavía cargando
+  const [aviso, setAviso] = useState({ tipo: '', texto: '' })
+  const [sinRed, setSinRed] = useState(false)
+  const administra = !!ambito && ambito.roles.includes('administracion')
+  const compras = !!ambito && ['administracion', 'gerencia', 'finanzas'].some((r) => ambito.roles.includes(r))
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    try {
+      const r = await api(`${BASE}/${sucursal}/existencias`)
+      setSinRed(false)
+      if (r.estado === 200) setExistencias(r.datos)
+      else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    } catch (e) {
+      if (e instanceof ApiCaida) setSinRed(true)
+    }
+  }, [sucursal])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  /** Ejecuta una acción, muestra el resultado y recarga. Devuelve true si el servicio la aceptó. */
+  async function ejecutar(intencion, ruta, cuerpo, exito) {
+    let r
+    try {
+      r = await accion(intencion, ruta, cuerpo)
+    } catch {
+      setSinRed(true)
+      setAviso({ tipo: 'error', texto: 'Sin conexión: no se registró. Reintenta; no se duplicará.' })
+      return false
+    }
+    await cargar()
+    if (r.estado === 200) {
+      const t = typeof exito === 'function' ? exito(r.datos) : exito
+      setAviso(typeof t === 'string' ? { tipo: 'ok', texto: t } : t) // un resultado puede ser una alerta
+      return true
+    }
+    setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
+    return false
+  }
+
+  const pestanas = [
+    ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ...(compras ? [['compras', 'Compras y facturas']] : []),
+    ...(administra ? [['aprobar', 'Por aprobar']] : []),
+  ]
+
+  return (
+    <>
+      <Barra titulo="Bodega" ambito={ambito} sucursal={sucursal} setSucursal={setSucursal} salir={salir} />
+      <main className="pagina">
+        {errorAmbito && <div className="aviso error" role="alert">{errorAmbito}</div>}
+        {sinRed && <div className="aviso error" role="status">Sin conexión con el sistema. Lo que ves puede estar desactualizado.</div>}
+        {aviso.texto && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
+        <div className="pestanas" role="tablist">
+          {pestanas.map(([id, nombre]) => (
+            <button key={id} role="tab" aria-selected={pestana === id} className={pestana === id ? 'primario' : ''}
+              onClick={() => { setPestana(id); setAviso({ tipo: '', texto: '' }) }}>{nombre}</button>
+          ))}
+        </div>
+        {existencias === null && !errorAmbito && <p className="chico">Cargando…</p>}
+        {existencias !== null && pestana === 'existencias' && <Existencias sucursal={sucursal} existencias={existencias} />}
+        {existencias !== null && pestana === 'recibir' && <Recibir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
+          nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
+        {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
+        {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+      </main>
+    </>
+  )
+}
+
+function nombreInsumo(insumos, id) {
+  const i = insumos.find((x) => x.insumo_id === id)
+  return i ? i.nombre : id
+}
+
+function Existencias({ sucursal, existencias }) {
+  const [elegido, setElegido] = useState('')
+  const [lotes, setLotes] = useState([])
+
+  useEffect(() => {
+    if (!elegido || !sucursal) return
+    api(`${BASE}/${sucursal}/insumos/${elegido}/lotes`).then((r) => setLotes(r.estado === 200 ? r.datos : [])).catch(() => {})
+  }, [elegido, sucursal])
+
+  if (!existencias.length) return <p className="chico">No hay insumos registrados.</p>
+  const unidad = (existencias.find((x) => x.insumo_id === elegido) || {}).unidad
+  return (
+    <div className="columnas">
+      <section className="panel">
+        <h2>Existencias</h2>
+        <table className="tabla">
+          <thead><tr><th>Insumo</th><th>Saldo</th><th>Próximo vencimiento</th></tr></thead>
+          <tbody>
+            {existencias.map((x) => {
+              const av = avisoVencimiento(x.proximo_vencimiento)
+              return (
+                <tr key={x.insumo_id} className={x.insumo_id === elegido ? 'elegida' : ''} onClick={() => setElegido(x.insumo_id)} style={{ cursor: 'pointer' }}>
+                  <td>
+                    {x.nombre}
+                    {Number(x.en_cuarentena) > 0 && <div className="chico">En cuarentena: {cantidad(x.en_cuarentena, x.unidad)}</div>}
+                    {Number(x.sin_lote) > 0 && <div className="alerta chico">Usado sin lote registrado: {cantidad(x.sin_lote, x.unidad)}</div>}
+                    {Number(x.vencido_con_saldo) > 0 && <div className="alerta chico">Vencido en bodega: {cantidad(x.vencido_con_saldo, x.unidad)}</div>}
+                  </td>
+                  <td>{cantidad(x.saldo, x.unidad)}</td>
+                  <td>{x.proximo_vencimiento || '—'} {av && <span className="alerta">({av})</span>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </section>
+      <section className="panel">
+        <h2>Lotes {elegido && `de ${nombreInsumo(existencias, elegido)}`}</h2>
+        {!elegido && <p className="chico">Toca un insumo para ver sus lotes (lo primero en vencer es lo primero en salir).</p>}
+        {elegido && lotes.length === 0 && <p className="chico">Sin lotes.</p>}
+        {elegido && lotes.length > 0 && (
+          <table className="tabla">
+            <thead><tr><th>Recibido</th><th>Fecha límite</th><th>Estado</th><th>Saldo</th></tr></thead>
+            <tbody>
+              {lotes.map((l) => (
+                <tr key={l.lote_id}>
+                  <td>{l.fecha_recepcion}{l.lote_proveedor && <div className="chico">Lote {l.lote_proveedor}</div>}</td>
+                  <td>{l.fecha_limite || '—'}</td>
+                  <td className={l.estado === 'disponible' ? '' : 'alerta'}>{l.estado}</td>
+                  <td>{cantidad(l.saldo, unidad)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function Recibir({ sucursal, insumos, ejecutar }) {
+  const [proveedores, setProveedores] = useState([])
+  const [ordenes, setOrdenes] = useState([])
+  const [proveedor, setProveedor] = useState('')
+  const [orden, setOrden] = useState('')
+  const [guia, setGuia] = useState('')
+  const [lineas, setLineas] = useState([lineaVacia()])
+  const [ocupado, setOcupado] = useState(false)
+  const borrador = useRef(crypto.randomUUID()) // una recepción = una intención, aunque se reintente
+
+  useEffect(() => {
+    if (!sucursal) return
+    api(`${BASE}/${sucursal}/proveedores`).then((r) => r.estado === 200 && setProveedores(r.datos)).catch(() => {})
+    api(`${BASE}/${sucursal}/ordenes`).then((r) => r.estado === 200 && setOrdenes(r.datos)).catch(() => {})
+  }, [sucursal])
+
+  function elegirOrden(id) {
+    setOrden(id)
+    const o = ordenes.find((x) => x.orden_id === id)
+    if (!o) return
+    setProveedor(o.proveedor_id)
+    setLineas(o.lineas.filter((l) => Number(l.pendiente) > 0).map((l) => ({ ...lineaVacia(), insumo_id: l.insumo_id, recibida: String(Number(l.pendiente)) })))
+  }
+
+  function cambiar(i, campo, valor) {
+    setLineas((ls) => ls.map((l, j) => (j === i ? { ...l, [campo]: valor } : l)))
+  }
+
+  const problemas = lineas.flatMap((l, i) => problemasLinea(l).map((p) => `Línea ${i + 1}: ${p}`))
+  if (!proveedor) problemas.unshift('Elige el proveedor.')
+  const recibibles = ordenes.filter((o) => o.estado !== 'borrador')
+
+  async function registrar() {
+    setOcupado(true)
+    const ok = await ejecutar(`recepcion:${borrador.current}`, `${BASE}/${sucursal}/recepciones`,
+      { proveedor_id: proveedor, orden_id: orden || null, guia: guia || null, lineas: lineas.map(cuerpoLinea) },
+      'Recepción registrada. Solo lo conforme sumó al inventario.')
+    if (ok) {
+      borrador.current = crypto.randomUUID()
+      setLineas([lineaVacia()]); setOrden(''); setGuia('')
+      api(`${BASE}/${sucursal}/ordenes`).then((r) => r.estado === 200 && setOrdenes(r.datos)).catch(() => {})
+    }
+    setOcupado(false)
+  }
+
+  return (
+    <section className="panel bloque">
+      <h2>Recibir mercadería</h2>
+      <p className="chico">Registra lo que llegó físicamente. Lo rechazado no entra; lo dudoso queda en cuarentena hasta que administración lo revise. La factura se registra aparte y no suma inventario.</p>
+      <div className="campos">
+        <label>Orden de compra (opcional)
+          <select value={orden} onChange={(e) => elegirOrden(e.target.value)}>
+            <option value="">Sin orden</option>
+            {recibibles.map((o) => <option key={o.orden_id} value={o.orden_id}>{o.proveedor} · {o.estado}</option>)}
+          </select>
+        </label>
+        <label>Proveedor
+          <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} disabled={!!orden}>
+            <option value="">Elegir…</option>
+            {proveedores.map((p) => <option key={p.proveedor_id} value={p.proveedor_id}>{p.razon_social}</option>)}
+          </select>
+        </label>
+        <label>Guía de despacho (opcional)<input value={guia} onChange={(e) => setGuia(e.target.value)} /></label>
+      </div>
+      {lineas.map((l, i) => (
+        <fieldset key={i} className="panel campos" style={{ border: '1px dashed var(--line)' }}>
+          <label>Insumo
+            <select value={l.insumo_id} onChange={(e) => cambiar(i, 'insumo_id', e.target.value)}>
+              <option value="">Elegir…</option>
+              {insumos.map((x) => <option key={x.insumo_id} value={x.insumo_id}>{x.nombre}</option>)}
+            </select>
+          </label>
+          <label>Recibido<input inputMode="decimal" value={l.recibida} onChange={(e) => cambiar(i, 'recibida', e.target.value)} /></label>
+          <label>Rechazado<input inputMode="decimal" value={l.rechazada} onChange={(e) => cambiar(i, 'rechazada', e.target.value)} /></label>
+          <label>En cuarentena<input inputMode="decimal" value={l.cuarentena} onChange={(e) => cambiar(i, 'cuarentena', e.target.value)} /></label>
+          <label>Motivo de rechazo o cuarentena<input value={l.motivo} onChange={(e) => cambiar(i, 'motivo', e.target.value)} /></label>
+          <label>Unidades por paquete (factor)<input inputMode="decimal" placeholder="1" value={l.factor} onChange={(e) => cambiar(i, 'factor', e.target.value)} /></label>
+          <label>Vence (proveedor)<input type="date" value={l.vencimiento} onChange={(e) => cambiar(i, 'vencimiento', e.target.value)} /></label>
+          <label>Lote del proveedor<input value={l.lote_proveedor} onChange={(e) => cambiar(i, 'lote_proveedor', e.target.value)} /></label>
+          <label>Costo por paquete $ (vacío si no se sabe)<input inputMode="decimal" value={l.costo_unitario_clp} onChange={(e) => cambiar(i, 'costo_unitario_clp', e.target.value)} /></label>
+          {lineas.length > 1 && <button className="peligro" onClick={() => setLineas((ls) => ls.filter((_, j) => j !== i))}>Quitar línea</button>}
+        </fieldset>
+      ))}
+      <div className="fila">
+        <button onClick={() => setLineas((ls) => [...ls, lineaVacia()])}>Agregar línea</button>
+        <button className="primario" disabled={ocupado || problemas.length > 0} onClick={registrar}>Registrar recepción</button>
+      </div>
+      {problemas.length > 0 && <ul className="chico">{problemas.map((p) => <li key={p}>{p}</li>)}</ul>}
+    </section>
+  )
+}
+
+function Contar({ sucursal, insumos, ejecutar }) {
+  const [insumo, setInsumo] = useState('')
+  const [fisica, setFisica] = useState('')
+  const [causa, setCausa] = useState('conteo de cierre')
+  const intento = useRef(crypto.randomUUID())
+  const valido = insumo && fisica !== '' && Number(fisica.replace(',', '.')) >= 0 && causa.trim()
+
+  async function registrar() {
+    const ok = await ejecutar(`conteo:${intento.current}`, `${BASE}/${sucursal}/conteos`,
+      { insumo_id: insumo, cantidad_fisica: Number(fisica.replace(',', '.')), causa: causa.trim() },
+      (d) => (Number(d.diferencia) === 0 ? 'Conteo registrado: coincide con el sistema.'
+        : `Conteo registrado con diferencia de ${Number(d.diferencia)}. Administración revisará el ajuste.`))
+    if (ok) { intento.current = crypto.randomUUID(); setFisica('') }
+  }
+
+  return (
+    <section className="panel bloque">
+      <h2>Contar inventario</h2>
+      <p className="chico">Anota lo que hay físicamente. Si no coincide, queda la diferencia para que administración la apruebe o rechace; nadie más ajusta el inventario.</p>
+      <div className="campos">
+        <label>Insumo
+          <select value={insumo} onChange={(e) => setInsumo(e.target.value)}>
+            <option value="">Elegir…</option>
+            {insumos.map((x) => <option key={x.insumo_id} value={x.insumo_id}>{x.nombre} ({x.unidad})</option>)}
+          </select>
+        </label>
+        <label>Cantidad contada<input inputMode="decimal" value={fisica} onChange={(e) => setFisica(e.target.value)} /></label>
+        <label>Causa<input value={causa} onChange={(e) => setCausa(e.target.value)} /></label>
+        <button className="primario" disabled={!valido} onClick={registrar}>Registrar conteo</button>
+      </div>
+    </section>
+  )
+}
+
+function Decision({ etiqueta, opciones, onDecidir }) {
+  const [motivo, setMotivo] = useState('')
+  return (
+    <div className="fila">
+      <input aria-label={`Motivo: ${etiqueta}`} placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} style={{ maxWidth: 260 }} />
+      {opciones.map(([valor, nombre, clase]) => (
+        <button key={valor} className={clase || ''} disabled={!motivo.trim()} onClick={() => onDecidir(valor, motivo.trim())}>{nombre}</button>
+      ))}
+    </div>
+  )
+}
+
+function PorAprobar({ sucursal, insumos, ejecutar }) {
+  const [datos, setDatos] = useState({ cuarentena: [], conteos: [], ordenes: [], diferencias: [] })
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    const leer = (ruta) => api(ruta).then((r) => (r.estado === 200 ? r.datos : [])).catch(() => [])
+    const [cuarentena, conteos, ordenes, diferencias] = await Promise.all([
+      leer(`${BASE}/${sucursal}/cuarentena`), leer(`${BASE}/${sucursal}/conteos`), leer(`${BASE}/${sucursal}/ordenes`), leer(`${BASE}/diferencias`),
+    ])
+    setDatos({ cuarentena, conteos, ordenes: ordenes.filter((o) => o.estado === 'borrador'), diferencias })
+  }, [sucursal])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  async function decidir(intencion, ruta, cuerpo, exito) {
+    await ejecutar(intencion, ruta, cuerpo, exito)
+    await cargar()
+  }
+
+  const nada = Object.values(datos).every((x) => x.length === 0)
+  return (
+    <section className="bloque">
+      {nada && <p className="chico">No hay nada esperando aprobación.</p>}
+      {datos.cuarentena.length > 0 && (
+        <div className="panel bloque">
+          <h2>Lotes en cuarentena</h2>
+          <ul className="lista">
+            {datos.cuarentena.map((l) => (
+              <li key={l.lote_id}>
+                <span>{nombreInsumo(insumos, l.insumo_id)} · {Number(l.cantidad)} · recibido {l.fecha_recepcion}<div className="chico">{l.motivo}</div></span>
+                <Decision etiqueta={l.lote_id} opciones={[['disponible', 'Liberar', 'primario'], ['bloqueado', 'Bloquear', 'peligro']]}
+                  onDecidir={(d, m) => decidir(`cuarentena:${l.lote_id}`, `${BASE}/lotes/${l.lote_id}/cuarentena`, { decision: d, motivo: m },
+                    d === 'disponible' ? 'Lote liberado: ya suma al inventario.' : 'Lote bloqueado: no se usará.')} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {datos.conteos.length > 0 && (
+        <div className="panel bloque">
+          <h2>Diferencias de conteo</h2>
+          <ul className="lista">
+            {datos.conteos.map((c) => (
+              <li key={c.conteo_id}>
+                <span>{nombreInsumo(insumos, c.insumo_id)}: contado {Number(c.contado)}, sistema {Number(c.sistema)} (diferencia {Number(c.diferencia)})<div className="chico">{c.causa}</div></span>
+                <Decision etiqueta={c.conteo_id} opciones={[['aprobado', 'Ajustar', 'primario'], ['rechazado', 'No ajustar']]}
+                  onDecidir={(d, m) => decidir(`conteo-resolucion:${c.conteo_id}`, `${BASE}/conteos/${c.conteo_id}/resolucion`, { decision: d, motivo: m },
+                    d === 'aprobado' ? 'Ajuste aprobado y registrado en el informe.' : 'Diferencia rechazada; el inventario no cambia.')} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {datos.ordenes.length > 0 && (
+        <div className="panel bloque">
+          <h2>Órdenes de compra por aprobar</h2>
+          <ul className="lista">
+            {datos.ordenes.map((o) => (
+              <li key={o.orden_id}>
+                <span>{o.proveedor}<div className="chico">{o.lineas.map((l) => `${nombreInsumo(insumos, l.insumo_id)} ${Number(l.pedido)}`).join(', ')}</div></span>
+                <button className="primario" onClick={() => decidir(`orden:${o.orden_id}`, `${BASE}/ordenes/${o.orden_id}/aprobacion`, {}, 'Orden aprobada.')}>Aprobar</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {datos.diferencias.length > 0 && (
+        <div className="panel bloque">
+          <h2>Diferencias con proveedores</h2>
+          <ul className="lista">
+            {datos.diferencias.map((d) => (
+              <li key={d.diferencia_id}>
+                <span>{d.tipo}{d.insumo_id && ` · ${nombreInsumo(insumos, d.insumo_id)}`}{d.esperado !== null && ` · esperado ${Number(d.esperado)}`}{d.observado !== null && `, observado ${Number(d.observado)}`}</span>
+                <button onClick={() => decidir(`diferencia:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/aprobacion`, {}, 'Diferencia aprobada.')}>Aprobar</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  )
+}

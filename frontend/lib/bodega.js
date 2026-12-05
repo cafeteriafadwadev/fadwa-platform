@@ -1,0 +1,92 @@
+// Reglas de presentación de la pantalla de bodega. No calculan stock ni costos:
+// eso lo decide el servicio. Solo validan lo que la persona escribe antes de enviarlo
+// y traducen fechas y cantidades a texto.
+
+const UNIDADES = { g: 'g', ml: 'ml', u: 'u', porcion: 'porc.' }
+
+function numero(v) {
+  if (v === '' || v === null || v === undefined) return 0
+  const n = Number(String(v).replace(',', '.'))
+  return Number.isFinite(n) ? n : NaN
+}
+
+/** Valida una línea de recepción. Devuelve la lista de problemas (vacía si está bien). */
+export function problemasLinea(l) {
+  const p = []
+  if (!l.insumo_id) p.push('Elige el insumo.')
+  const recibida = numero(l.recibida)
+  const rechazada = numero(l.rechazada)
+  const cuarentena = numero(l.cuarentena)
+  const factor = l.factor === '' || l.factor === undefined ? 1 : numero(l.factor)
+  if ([recibida, rechazada, cuarentena, factor].some(Number.isNaN)) p.push('Hay un número mal escrito.')
+  else {
+    if (recibida <= 0) p.push('La cantidad recibida debe ser mayor que cero.')
+    if (rechazada < 0 || cuarentena < 0) p.push('Rechazo y cuarentena no pueden ser negativos.')
+    if (rechazada + cuarentena > recibida) p.push('Rechazo más cuarentena no puede superar lo recibido.')
+    if (factor <= 0) p.push('El factor debe ser mayor que cero.')
+    if ((rechazada > 0 || cuarentena > 0) && !(l.motivo || '').trim()) p.push('Rechazar o apartar exige escribir el motivo.')
+  }
+  if (l.costo_unitario_clp !== '' && l.costo_unitario_clp !== undefined && !(numero(l.costo_unitario_clp) >= 0)) {
+    p.push('El costo debe ser un número mayor o igual a cero.')
+  }
+  return p
+}
+
+/** Arma el cuerpo para el servicio: solo campos con valor; el costo vacío queda fuera (desconocido, nunca cero). */
+export function cuerpoLinea(l) {
+  const c = { insumo_id: l.insumo_id, recibida: numero(l.recibida) }
+  for (const k of ['rechazada', 'cuarentena', 'factor']) if (l[k] !== '' && l[k] !== undefined) c[k] = numero(l[k])
+  for (const k of ['motivo', 'vencimiento', 'lote_proveedor']) if ((l[k] || '').trim()) c[k] = l[k].trim()
+  if (l.costo_unitario_clp !== '' && l.costo_unitario_clp !== undefined) c.costo_unitario_clp = numero(l.costo_unitario_clp)
+  return c
+}
+
+export function lineaVacia() {
+  return { insumo_id: '', recibida: '', rechazada: '', cuarentena: '', factor: '', motivo: '', vencimiento: '', lote_proveedor: '', costo_unitario_clp: '' }
+}
+
+export function cantidad(v, unidad) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return '—'
+  return `${n.toLocaleString('es-CL', { maximumFractionDigits: 2 })} ${UNIDADES[unidad] || unidad || ''}`.trim()
+}
+
+/** Días entre hoy y una fecha ISO (AAAA-MM-DD), en fechas de calendario. */
+export function diasHasta(fechaIso, hoy = new Date()) {
+  if (!fechaIso) return null
+  const [a, m, d] = fechaIso.split('-').map(Number)
+  const objetivo = Date.UTC(a, m - 1, d)
+  const base = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
+  return Math.round((objetivo - base) / 86400000)
+}
+
+export function avisoVencimiento(fechaIso, hoy = new Date()) {
+  const d = diasHasta(fechaIso, hoy)
+  if (d === null) return ''
+  if (d < 0) return 'vencido'
+  if (d === 0) return 'vence hoy'
+  if (d <= 2) return `vence en ${d} día${d === 1 ? '' : 's'}`
+  return ''
+}
+
+function isoLocal(d) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+/** Período por defecto del registro de temperaturas: los últimos 7 días, hoy incluido. */
+export function periodoInicial(hoy = new Date()) {
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 6)
+  return { desde: isoLocal(desde), hasta: isoLocal(hoy) }
+}
+
+/** Líneas de una orden o factura: insumo elegido, cantidad mayor que cero y precio válido (vacío = sin precio pactado). */
+export function lineasCompraValidas(lineas, { precioObligatorio = false } = {}) {
+  if (!lineas.length) return false
+  return lineas.every((l) => {
+    const q = Number(String(l.cantidad).replace(',', '.'))
+    const vacio = l.precio_unitario_clp === '' || l.precio_unitario_clp === undefined
+    const p = Number(String(l.precio_unitario_clp).replace(',', '.'))
+    return l.insumo_id && l.cantidad !== '' && q > 0 && (vacio ? !precioObligatorio : p >= 0)
+  })
+}
