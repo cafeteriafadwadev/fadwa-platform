@@ -1,0 +1,220 @@
+{
+  "commit": "ea6181fa980d8b2aa02632cb939a3043bb755fb3",
+  "arbol_modificado": true,
+  "rama": "HEAD",
+  "ambiente": "local",
+  "fecha_utc": "2026-12-02T21:32:16+00:00",
+  "duracion_s": 15.451,
+  "python": "3.12.10",
+  "postgres": "configurado",
+  "comando": "-m pytest -q --junitxml=C:\\Users\\acer\\AppData\\Local\\Temp\\claude\\3a850191b3403811\\b97a695f-4c61-4e56-8964-4f29cec1fb7e\\scratchpad\\wt\\fidelizacion-parametrizable\\evidence\\runs\\20261202T213216Z_ea6181fa.xml -o junit_family=xunit1 servicio/tests",
+  "codigo_salida": 0,
+  "resumen": {
+    "PASS": 25,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIPPED": 0
+  },
+  "casos": [
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_cambiar_las_reglas_cambia_el_resultado_sin_tocar_codigo",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.034,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_el_dia_se_mide_en_hora_de_chile_no_en_utc",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.006,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_medio_hacia_arriba_y_monto_bajo_el_minimo_da_cero",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.01,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_nivel_por_gasto",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_oro_en_lunes_son_130",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.006,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_plata_5000_en_dia_normal_son_58",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_rechaza_monto_y_nivel_invalidos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_campo_desconocido_o_faltante",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_catalogo",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_cupones_deben_referir_niveles_existentes",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_informa_todos_los_errores_juntos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_la_huella_es_estable_y_cambia_con_el_contenido",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.009,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_los_valores_iniciales_son_validos_y_se_normalizan",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_niveles",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.008,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_numeros_y_zona",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.012,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_01_sin_publicar_no_hay_reglas_y_el_borrador_nace_de_los_valores_iniciales",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 6.448,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_02_el_servicio_no_recibe_nada_hasta_publicar",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.097,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_03_borrador_invalido_es_422_con_todos_los_errores",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.212,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_04_editar_publicar_y_consumir_con_etag",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.685,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_05_el_acceso_de_servicio_exige_el_token_correcto",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.217,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_06_nueva_version_archiva_la_anterior_y_no_pierde_niveles",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.811,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_07_una_version_publicada_es_inmutable_incluso_por_sql",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.095,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_08_simular_con_borrador_o_publicada_sin_registrar",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.196,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_09_la_caja_puede_leer_pero_no_escribir",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.634,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_10_sin_sesion_no_hay_acceso_y_los_cambios_quedan_auditados",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.212,
+      "hallazgo": ""
+    }
+  ]
+}
