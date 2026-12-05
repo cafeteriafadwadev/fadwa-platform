@@ -96,6 +96,7 @@ from .rutas import estaticos as rutas_estaticos  # noqa: E402
 from .rutas import fidelizacion as rutas_fidelizacion  # noqa: E402
 from .cafeteria import rutas as rutas_cafeteria  # noqa: E402
 from .cafeteria import rutas_abastecimiento  # noqa: E402
+from .cafeteria import rutas_caja  # noqa: E402
 from .rutas import perimetro as rutas_perimetro  # noqa: E402
 from .rutas import productos as rutas_productos  # noqa: E402
 
@@ -191,6 +192,7 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_fidelizacion.router)
     app.include_router(rutas_cafeteria.router)
     app.include_router(rutas_abastecimiento.router)
+    app.include_router(rutas_caja.router)
     app.include_router(rutas_estaticos.router)
     app.include_router(rutas_perimetro.router)
 

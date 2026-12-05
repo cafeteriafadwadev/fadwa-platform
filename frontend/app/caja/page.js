@@ -7,8 +7,10 @@ import { agregar, aItems, porEstacion, quitar, totalReferencia } from '../../lib
 import { nombreEstacion, nombreEstado, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
 import { ColaSinConexion, esLocal } from '../../lib/cola.js'
+import { Turno } from './turno.js'
 
-// Caja: mesas, cuenta abierta, carta, envío a cocina y cobro.
+// Caja: pestaña Venta (mesas, cuenta abierta, carta, envío a cocina y cobro) y pestaña Turno
+// (apertura, movimientos, arqueo y cierre, Incremento 3).
 // Todos los montos los calcula el servicio; aquí solo se muestran.
 export default function Caja() {
   const { ambito, sucursal, setSucursal, error: errorAmbito, salir } = useAmbito()
@@ -23,6 +25,7 @@ export default function Caja() {
   const [sinRed, setSinRed] = useState(false)
   const [cola, setCola] = useState(null)
   const [enCola, setEnCola] = useState({ pendientes: [], conflictos: [] })
+  const [pestana, setPestana] = useState('venta')
   const sincronizando = useRef(false)
 
   // Cola local por usuario y sucursal (RF-062). Solo guarda productos y cantidades, nunca claves ni pagos.
@@ -210,7 +213,14 @@ export default function Caja() {
         {aviso && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
         <EstadoConexion sinRed={sinRed} enCola={enCola} onSincronizar={() => sincronizar().catch(() => {})}
           onDescartar={(id) => { cola.descartarConflicto(id); refrescarCola() }} />
-        <div className="columnas">
+        <div className="pestanas" role="tablist">
+          {[['venta', 'Venta'], ['turno', 'Turno de caja']].map(([id, nombre]) => (
+            <button key={id} role="tab" aria-selected={pestana === id} className={pestana === id ? 'primario' : ''}
+              onClick={() => { setPestana(id); setAviso(null) }}>{nombre}</button>
+          ))}
+        </div>
+        {pestana === 'turno' && ambito && <Turno sucursal={sucursal} roles={ambito.roles} />}
+        {pestana === 'venta' && <div className="columnas">
           <section className="panel">
             <h2>Mesas</h2>
             <div className="grilla">
@@ -244,7 +254,7 @@ export default function Caja() {
           ) : (
             <section className="panel"><p className="chico">Elige una mesa o una cuenta para trabajar.</p></section>
           )}
-        </div>
+        </div>}
       </main>
     </>
   )

@@ -45,3 +45,19 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Una corrección es otra lectura con `corrige_a` y motivo obligatorio; cada lectura se corrige una vez y la cadena queda visible. La alerta de una lectura fuera de rango se cierra al corregirla o al registrar acción correctiva.
 - La consulta y la planilla usan fecha y hora de Chile y entregan el dato original junto a su corrección y responsable.
 - Pendiente de validar con la autoridad o asesor sanitario: frecuencia mínima de registro por equipo, rangos por tipo de alimento y tiempo de conservación del registro (VT-07).
+
+## ADR-0006 · Caja por turno adaptada de Herencia, con el vínculo al pago en el movimiento
+
+- Estado: PROPUESTO con el Incremento 3 (RF-040, SDD-02, CP-02.03; custodia de SDD-11).
+- Se reutiliza el modelo de caja del hotel (Herencia `0050_caja_y_contabilidad`, `servicio/contabilidad.py`): turno único por caja, fondo inicial, arqueo por denominación, cuadratura por medio, justificación mínima de 10 caracteres, entrega al turno siguiente y cobros con la caja cerrada absorbidos por el turno que se abre después.
+- Diferencias deliberadas con Herencia:
+  - Todo va por empresa y sucursal con FK compuestas y el ámbito de las membresías; un turno ajeno responde como inexistente.
+  - La tabla `pagos` no se altera: el vínculo pago→turno vive en `caja_movimientos` (índice único por pago y por reversa). Así el núcleo de cobro del Incremento 1 queda intacto y un pago no entra dos veces a la caja.
+  - Los movimientos llevan signo y el efectivo esperado es fondo + suma de movimientos en efectivo; no hay columna de saldo que se desalinee.
+  - El retiro registra custodio emisor (usuario) y receptor (persona que recibe el efectivo) y publica `RetiroEfectivoRegistrado` en la bandeja de salida. El aviso por WhatsApp de D-12 será un consumidor de ese evento (RF-078), no parte de este cambio.
+- Un cobro confirmado sin turno abierto no se bloquea: queda sin turno y es visible en la pestaña Turno y en el resumen del día. Exigir turno abierto para cobrar en efectivo es una política que debe decidir Gerencia (en Herencia es un parámetro).
+- Una caja por sucursal para los cobros (`principal`). El esquema admite varias cajas por sucursal; repartir cobros entre cajas queda para cuando el local lo pida.
+- Lectura del turno abierto con `FOR SHARE` al asentar un cobro y `FOR UPDATE` al cerrar: un cobro simultáneo con el cierre queda en el cierre o en el turno siguiente, nunca en ambos (prueba concurrente).
+- La tolerancia desde la que un cierre queda para revisión se lee de `ajustes_plataforma` (`caja_tolerancia_revision_clp`, 0 por defecto), no del código. Las denominaciones son las de curso legal en Chile.
+- Reversión: `servicio/migraciones/reversiones/0108_cafeteria_caja.sql`, probada (revertir y volver a aplicar).
+- Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada y rastro, conciliación del subtotal Getnet por turno (VT-03) y depósitos con aplicaciones (SDD-11, RF-074).

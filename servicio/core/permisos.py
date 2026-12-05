@@ -15,7 +15,9 @@ from dataclasses import dataclass
 # negocio; auditoría lee su ámbito.
 PERMISOS: dict[str, frozenset[str]] = {
     "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
-                       "registrar_conteo"}),
+                       "registrar_conteo",
+                       # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
+                       "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno"}),
     "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura"}),
     "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura"}),
     "administracion": frozenset({
@@ -25,10 +27,12 @@ PERMISOS: dict[str, frozenset[str]] = {
         # Incremento 2 · abastecimiento
         "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
         "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
+        # Incremento 3 · caja y custodia: además cierra el turno de otra persona (relevo, ausencia).
+        "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno",
     }),
-    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden"}),
-    "auditoria": frozenset({"ver"}),
+    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja"}),
+    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja"}),
+    "auditoria": frozenset({"ver", "ver_caja"}),
 }
 
 
