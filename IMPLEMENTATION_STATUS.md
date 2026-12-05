@@ -66,3 +66,14 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 - Compras y facturas en `/bodega` (administración, gerencia y finanzas): proveedores, órdenes con aprobación, pendiente y cancelación, factura manual y XML del SII. Recorrido el 2026-12-03: orden de pan aprobada, factura con precio distinto sin recepción dejó dos diferencias para aprobar y no movió inventario (`evidence/capturas/20261203_inc2_factura_diferencias.jpg`). Evidencia: `evidence/runs/20261203T214610Z_cc375680.json` (74 PASS).
 
 Pendiente del Incremento 2: equivalencias de ítems del XML con insumos (hoy quedan como diferencia `sin_insumo`); solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).
+
+## Incremento 3 · caja y custodia (RF-040)
+
+- Esquema: `servicio/migraciones/0107_cafeteria_caja.sql` (turnos de caja y movimientos de solo inserción; un turno cerrado no cambia ni recibe movimientos). Reversión probada en `servicio/migraciones/reversiones/`.
+- Dominio: `servicio/cafeteria/caja.py` (apertura con fondo y recepción del turno anterior, ingresos, egresos y retiros con custodio, arqueo por denominación, cierre con cuadratura por medio, resumen del día) y `servicio/cafeteria/asientos_caja.py` (cobros y reversas entran solos a la caja desde el pago confirmado o revertido). Decisiones en ADR-0006.
+- API: `servicio/cafeteria/rutas_caja.py`, prefijo `/cafeteria/caja`, cuerpos con esquemas estrictos (dato malo = 422). El pago del núcleo también responde 422 ante un monto que no es entero.
+- Permisos: `ver_caja`, `abrir_turno`, `registrar_movimiento_caja`, `cerrar_turno` (caja y administración) y `cerrar_turno_ajeno` (administración). Finanzas, gerencia y auditoría leen.
+- Pantalla: pestaña «Turno de caja» dentro de `/caja` (`frontend/app/caja/turno.js`, validación en `frontend/lib/turno.js`), sin nuevo ítem de menú.
+- Pruebas: `servicio/cafeteria/tests/test_caja.py` (12, incluye doble apertura simultánea y cobro simultáneo con el cierre), `servicio/cafeteria/tests/test_api_caja.py` (3) y `frontend/tests/turno.test.mjs` (6).
+
+Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada, subtotal Getnet por turno (VT-03), depósitos y conciliación de custodia (SDD-11, RF-074) y el aviso por WhatsApp del retiro (RF-078, D-12).

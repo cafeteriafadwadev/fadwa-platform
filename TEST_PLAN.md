@@ -10,6 +10,7 @@ Ejecutar con evidencia: `python scripts/harness.py`. Las pruebas de PostgreSQL n
 | Concurrencia | dos terminales sobre la misma cuenta o pago | CP-06.01, RF-003 | Incremento 1 |
 | Aislamiento | empresa o sucursal ajena responde como inexistente | CP-01.04, CP-06.04 | Incremento 1 |
 | Outbox y recuperación | fallo antes y después del commit | CP-06.02 | Incremento 1 |
+| Caja y custodia | apertura única, cobros y reversas en el turno, retiro con custodio, arqueo, cierre con diferencias, relevo, concurrencia cobro/cierre, reversión de 0107 | CP-02.03, `servicio/cafeteria/tests/test_caja.py` | Incremento 3 |
 | Restauración | respaldo y punto de control | CP-06.05 | Incremento 7 |
 | Contratos | API pública sin costo ni stock | `tests/test_contract_shape.py` | activo |
 | E2E, accesibilidad, visual, rendimiento, DAST | frontends y ambientes autorizados | por definir | BACKLOG |
