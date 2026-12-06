@@ -1,0 +1,17 @@
+# Despliegue de la API de platform en Railway (Config as Code).
+# Aplica a los servicios de Railway conectados a este repo; no fija variables.
+# Variables requeridas y verificación: docs/despliegue-railway.md.
+
+[build]
+builder = "RAILPACK"
+
+[deploy]
+# Las migraciones corren antes de mover el tráfico; si fallan, el despliegue
+# no avanza y sigue la versión anterior. El arranque no migra (MIGRAR_AL_ARRANCAR=0).
+preDeployCommand = ["python -m servicio.migrar"]
+startCommand = "python -m servicio"
+# /readiness consulta la base y schema_migrations; responde 503 si no puede.
+healthcheckPath = "/readiness"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
