@@ -592,14 +592,24 @@ class Abastecimiento(Nucleo):
         actor.exigir("registrar_factura", empresa_id, None)
         try:
             raiz = importacion._raiz_xml(contenido)
-            leidos = [importacion.leer_documento_dte(nodo, importacion.TIPOS_DTE)
-                      for nodo in importacion.documentos_xml(raiz)[:50]]
+            tipos = {**importacion.TIPOS_DTE, **importacion.TIPOS_NOTA_CREDITO}
+            leidos = [importacion.leer_documento_dte(nodo, tipos) for nodo in importacion.documentos_xml(raiz)[:50]]
         except (importacion.FacturaInvalida, importacion.ImportacionInvalida) as error:
             raise TransicionInvalida(str(error)) from error
         resultado = []
         for leido in leidos:
             doc = leido["documento"]
             proveedor = self.registrar_proveedor(actor, empresa_id, doc["emisor_rut"], doc.get("emisor_razon_social") or doc["emisor_rut"])
+            if doc["tipo_dte"] in importacion.TIPOS_NOTA_CREDITO:  # nota de crédito: rebaja la factura que refiere (RF-033)
+                refs = doc.get("referencias") or []
+                ref = next((r for r in refs if r.get("tipo") in ("33", "34") and r.get("folio")),
+                           next((r for r in refs if r.get("folio")), {}))
+                resultado.append(self.registrar_nota_credito(
+                    actor, empresa_id, proveedor["proveedor_id"], str(doc["folio"]), doc.get("monto_total_clp"),
+                    folio_factura=ref.get("folio"), motivo=ref.get("razon") or "nota de crédito del proveedor",
+                    fecha_emision=doc.get("fecha_emision"), monto_neto_clp=doc.get("monto_neto_clp"),
+                    iva_clp=doc.get("iva_clp"), origen="xml"))
+                continue
             guardadas = self._equivalencias_vigentes(empresa_id, proveedor["proveedor_id"])
             lineas = []
             for l in leido["lineas"]:
@@ -673,6 +683,185 @@ class Abastecimiento(Nucleo):
             "WHERE d.empresa_id = %s AND d.estado = 'abierta' ORDER BY d.creado_en", (empresa_id,)).fetchall()
         return [dict(zip(("diferencia_id", "tipo", "orden_id", "factura_id", "insumo_id", "esperado", "observado",
                           "responsable", "creado_en", "item", "descripcion", "folio", "proveedor"), f)) for f in filas]
+
+    # ------------------------------------------------------------------ reclamo y nota de crédito (RF-033)
+    def _factura(self, empresa_id: str, factura_id: str) -> dict:
+        fila = self.c.execute("SELECT id, proveedor_id, folio, monto_total_clp FROM facturas_compra "
+                              "WHERE empresa_id = %s AND id = %s FOR UPDATE", (empresa_id, factura_id)).fetchone()
+        if fila is None:
+            raise NoEncontrado("recurso no encontrado")
+        return dict(zip(("id", "proveedor_id", "folio", "monto_total_clp"), fila))
+
+    def _acreditado(self, empresa_id: str, columna: str, valor: str) -> int:
+        return int(self.c.execute(f"SELECT COALESCE(sum(monto_total_clp), 0) FROM notas_credito_compra "
+                                  f"WHERE empresa_id = %s AND {columna} = %s", (empresa_id, valor)).fetchone()[0])
+
+    def abrir_reclamo(self, actor: Actor, empresa_id: str, factura_id: str, monto_clp, motivo: str, *,
+                      diferencia_id: str | None = None, clave: str | None = None) -> dict:
+        """Reclamo al proveedor por una factura: queda abierto hasta que llegue la nota de crédito
+        que lo cubre o Administración desista con motivo."""
+        actor.exigir("reclamar_proveedor", empresa_id, None)
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise TransicionInvalida("el reclamo exige motivo")
+        monto = _dec(monto_clp, "monto", Decimal(1))
+        if monto != monto.to_integral_value():
+            raise TransicionInvalida("monto: debe ser un número entero de pesos")
+        with self.c.transaction():
+            def operacion():
+                factura = self._factura(empresa_id, factura_id)
+                if diferencia_id is not None:
+                    dif = self.c.execute("SELECT factura_id FROM diferencias_abastecimiento WHERE empresa_id = %s AND id = %s",
+                                         (empresa_id, diferencia_id)).fetchone()
+                    if dif is None:
+                        raise NoEncontrado("recurso no encontrado")
+                    if dif[0] is not None and dif[0] != factura_id:
+                        raise TransicionInvalida("la diferencia es de otra factura")
+                    if self.c.execute("SELECT 1 FROM reclamos_compra WHERE empresa_id = %s AND diferencia_id = %s "
+                                      "AND estado <> 'desistido'", (empresa_id, diferencia_id)).fetchone():
+                        raise TransicionInvalida("esa diferencia ya tiene un reclamo")
+                if factura["monto_total_clp"] is not None:
+                    saldo = factura["monto_total_clp"] - self._acreditado(empresa_id, "factura_id", factura_id)
+                    if monto > saldo:
+                        raise TransicionInvalida(f"el reclamo supera el saldo de la factura ({saldo})")
+                reclamo_id = _id("REC")
+                self.c.execute("INSERT INTO reclamos_compra (empresa_id, id, factura_id, diferencia_id, monto_clp, motivo, "
+                               "creado_por) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                               (empresa_id, reclamo_id, factura_id, diferencia_id, int(monto), motivo, actor.usuario_id))
+                self._auditar(actor, empresa_id, None, "abrir_reclamo", "reclamo", reclamo_id, motivo=motivo,
+                              datos={"factura": factura_id, "monto_clp": int(monto), "diferencia": diferencia_id})
+                self._evento(empresa_id, "reclamo_proveedor_abierto", reclamo_id, factura_id,
+                             {"proveedor": factura["proveedor_id"], "folio": factura["folio"], "monto_clp": int(monto)})
+                return {"reclamo_id": reclamo_id, "estado": "abierto", "monto_clp": int(monto)}
+
+            return self._ejecutar(empresa_id, clave, "abrir_reclamo",
+                                  {"factura": factura_id, "monto": str(monto), "motivo": motivo, "diferencia": diferencia_id},
+                                  operacion)
+
+    def desistir_reclamo(self, actor: Actor, empresa_id: str, reclamo_id: str, motivo: str) -> dict:
+        actor.exigir("aprobar_diferencia", empresa_id, None)
+        motivo = (motivo or "").strip()
+        if not motivo:
+            raise TransicionInvalida("desistir de un reclamo exige motivo")
+        with self.c.transaction():
+            fila = self.c.execute("UPDATE reclamos_compra SET estado = 'desistido', cerrado_por = %s, cerrado_en = clock_timestamp(), "
+                                  "motivo_cierre = %s WHERE empresa_id = %s AND id = %s AND estado = 'abierto' RETURNING id",
+                                  (actor.usuario_id, motivo, empresa_id, reclamo_id)).fetchone()
+            if fila is None:
+                raise TransicionInvalida("el reclamo no existe o ya está cerrado")
+            self._auditar(actor, empresa_id, None, "desistir_reclamo", "reclamo", reclamo_id, motivo=motivo)
+        return {"reclamo_id": reclamo_id, "estado": "desistido"}
+
+    def registrar_nota_credito(self, actor: Actor, empresa_id: str, proveedor_id: str, folio: str, monto_total_clp, *,
+                               factura_id: str | None = None, folio_factura: str | None = None,
+                               reclamo_id: str | None = None, motivo: str = "", fecha_emision=None, monto_neto_clp=None,
+                               iva_clp=None, origen: str = "manual", clave: str | None = None) -> dict:
+        """Nota de crédito (DTE 61) del proveedor: rebaja lo que se le debe a la factura que refiere, nunca
+        más que su saldo, y cierra el reclamo que cubre. No mueve inventario (D-01)."""
+        actor.exigir("registrar_factura", empresa_id, None)
+        folio = str(folio or "").strip()
+        if not folio:
+            raise TransicionInvalida("la nota de crédito necesita folio")
+        if monto_total_clp is None:  # un monto desconocido no se toma como cero
+            raise TransicionInvalida("la nota de crédito necesita su monto total")
+        monto = _dec(monto_total_clp, "monto", Decimal(1))
+        if monto != monto.to_integral_value():
+            raise TransicionInvalida("monto: debe ser un número entero de pesos")
+        motivo = (motivo or "").strip() or "nota de crédito del proveedor"
+        with self.c.transaction():
+            def operacion():
+                existe = self.c.execute("SELECT id, factura_id, reclamo_id FROM notas_credito_compra WHERE empresa_id = %s "
+                                        "AND proveedor_id = %s AND folio = %s", (empresa_id, proveedor_id, folio)).fetchone()
+                if existe:
+                    return {"nota_credito_id": existe[0], "factura_id": existe[1], "reclamo_id": existe[2], "repetida": True}
+                fac_id = factura_id
+                if fac_id is None and folio_factura:
+                    ref = str(folio_factura).strip()
+                    ref = str(int(ref)) if ref.isdigit() else ref
+                    fila = self.c.execute("SELECT id FROM facturas_compra WHERE empresa_id = %s AND proveedor_id = %s "
+                                          "AND folio = %s ORDER BY creado_en DESC LIMIT 1", (empresa_id, proveedor_id, ref)).fetchone()
+                    fac_id = fila[0] if fila else None
+                if fac_id is None:
+                    raise TransicionInvalida("la nota de crédito debe referir una factura registrada de ese proveedor")
+                factura = self._factura(empresa_id, fac_id)
+                if factura["proveedor_id"] != proveedor_id:
+                    raise TransicionInvalida("la factura referida es de otro proveedor")
+                acreditado = self._acreditado(empresa_id, "factura_id", fac_id)
+                if factura["monto_total_clp"] is not None and acreditado + monto > factura["monto_total_clp"]:
+                    raise TransicionInvalida(
+                        f"la nota de crédito supera el saldo de la factura ({factura['monto_total_clp'] - acreditado})")
+                rec_id = reclamo_id
+                if rec_id is None:  # si la factura tiene un único reclamo abierto, la nota lo cubre
+                    abiertos = self.c.execute("SELECT id FROM reclamos_compra WHERE empresa_id = %s AND factura_id = %s "
+                                              "AND estado = 'abierto'", (empresa_id, fac_id)).fetchall()
+                    rec_id = abiertos[0][0] if len(abiertos) == 1 else None
+                reclamo = None
+                if rec_id is not None:
+                    fila = self.c.execute("SELECT factura_id, estado, monto_clp FROM reclamos_compra WHERE empresa_id = %s "
+                                          "AND id = %s FOR UPDATE", (empresa_id, rec_id)).fetchone()
+                    if fila is None:
+                        raise NoEncontrado("recurso no encontrado")
+                    if fila[0] != fac_id:
+                        raise TransicionInvalida("el reclamo es de otra factura")
+                    if fila[1] != "abierto":
+                        raise TransicionInvalida(f"el reclamo está {fila[1]}")
+                    reclamo = {"id": rec_id, "monto_clp": int(fila[2])}
+                nc_id = _id("NC")
+                self.c.execute(
+                    "INSERT INTO notas_credito_compra (empresa_id, id, proveedor_id, folio, fecha_emision, factura_id, reclamo_id, "
+                    "monto_neto_clp, iva_clp, monto_total_clp, motivo, origen, actor) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, nc_id, proveedor_id, folio, _fecha(fecha_emision), fac_id, rec_id, monto_neto_clp, iva_clp,
+                     int(monto), motivo, origen, actor.usuario_id))
+                estado_reclamo = None
+                if reclamo is not None:
+                    estado_reclamo = "abierto"
+                    if self._acreditado(empresa_id, "reclamo_id", rec_id) >= reclamo["monto_clp"]:
+                        estado_reclamo = "acreditado"
+                        self.c.execute("UPDATE reclamos_compra SET estado = 'acreditado', cerrado_por = %s, "
+                                       "cerrado_en = clock_timestamp() WHERE empresa_id = %s AND id = %s",
+                                       (actor.usuario_id, empresa_id, rec_id))
+                self._auditar(actor, empresa_id, None, "registrar_nota_credito", "nota_credito", nc_id, motivo=motivo,
+                              datos={"folio": folio, "factura": fac_id, "reclamo": rec_id, "monto_clp": int(monto)})
+                self._evento(empresa_id, "nota_credito_proveedor", nc_id, fac_id,
+                             {"proveedor": proveedor_id, "folio": folio, "monto_clp": int(monto)})
+                return {"nota_credito_id": nc_id, "factura_id": fac_id, "reclamo_id": rec_id, "estado_reclamo": estado_reclamo,
+                        "saldo_factura_clp": None if factura["monto_total_clp"] is None
+                        else factura["monto_total_clp"] - acreditado - int(monto), "repetida": False}
+
+            return self._ejecutar(empresa_id, clave, "registrar_nota_credito",
+                                  {"proveedor": proveedor_id, "folio": folio, "monto": str(monto), "factura": factura_id,
+                                   "folio_factura": folio_factura, "reclamo": reclamo_id}, operacion)
+
+    def reclamos(self, actor: Actor, empresa_id: str, *, solo_abiertos: bool = True) -> list[dict]:
+        actor.exigir("ver_compras", empresa_id, None)
+        filas = self.c.execute(
+            "SELECT r.id, r.factura_id, f.folio, p.razon_social, r.diferencia_id, r.monto_clp, r.motivo, r.estado, r.creado_por, "
+            "r.creado_en, r.motivo_cierre, COALESCE((SELECT sum(n.monto_total_clp) FROM notas_credito_compra n "
+            "WHERE n.empresa_id = r.empresa_id AND n.reclamo_id = r.id), 0) "
+            "FROM reclamos_compra r JOIN facturas_compra f ON f.empresa_id = r.empresa_id AND f.id = r.factura_id "
+            "JOIN proveedores p ON p.empresa_id = f.empresa_id AND p.id = f.proveedor_id "
+            "WHERE r.empresa_id = %s AND (NOT %s OR r.estado = 'abierto') ORDER BY r.creado_en DESC LIMIT 200",
+            (empresa_id, solo_abiertos)).fetchall()
+        return [dict(zip(("reclamo_id", "factura_id", "folio", "proveedor", "diferencia_id", "monto_clp", "motivo", "estado",
+                          "creado_por", "creado_en", "motivo_cierre", "acreditado_clp"), (*f[:11], int(f[11])))) for f in filas]
+
+    def facturas_con_saldo(self, actor: Actor, empresa_id: str, *, proveedor_id: str | None = None) -> list[dict]:
+        """Últimas facturas con lo rebajado por notas de crédito y el saldo con el proveedor. Un total
+        desconocido deja el saldo desconocido (nunca cero)."""
+        actor.exigir("ver_compras", empresa_id, None)
+        filas = self.c.execute(
+            "SELECT f.id, f.proveedor_id, p.razon_social, f.tipo_dte, f.folio, f.fecha_emision, f.monto_total_clp, "
+            "COALESCE((SELECT sum(n.monto_total_clp) FROM notas_credito_compra n WHERE n.empresa_id = f.empresa_id "
+            "AND n.factura_id = f.id), 0), "
+            "(SELECT count(*) FROM reclamos_compra r WHERE r.empresa_id = f.empresa_id AND r.factura_id = f.id AND r.estado = 'abierto') "
+            "FROM facturas_compra f JOIN proveedores p ON p.empresa_id = f.empresa_id AND p.id = f.proveedor_id "
+            "WHERE f.empresa_id = %s AND (%s::text IS NULL OR f.proveedor_id = %s) ORDER BY f.creado_en DESC LIMIT 100",
+            (empresa_id, proveedor_id, proveedor_id)).fetchall()
+        return [{"factura_id": i, "proveedor_id": pid, "proveedor": razon, "tipo_dte": tipo, "folio": folio, "fecha_emision": fecha,
+                 "monto_total_clp": total, "notas_credito_clp": int(nc),
+                 "saldo_clp": None if total is None else total - int(nc), "reclamos_abiertos": int(abiertos)}
+                for i, pid, razon, tipo, folio, fecha, total, nc, abiertos in filas]
 
     # ------------------------------------------------------------------ consultas para la pantalla de bodega
     def proveedores(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:

@@ -55,3 +55,17 @@ test('órdenes y facturas: insumo, cantidad positiva y precio válido', () => {
   assert.equal(lineasCompraValidas([{ ...l, precio_unitario_clp: '-1' }]), false)
   assert.equal(lineasCompraValidas([]), false)
 })
+
+test('montos de reclamo y nota de crédito: enteros positivos, con o sin puntos de miles', async () => {
+  const { montoPesos, excedeSaldo } = await import('../lib/bodega.js')
+  assert.equal(montoPesos('1.500'), 1500)
+  assert.equal(montoPesos('1.234.567'), 1234567)
+  assert.equal(montoPesos(' 600 '), 600)
+  assert.equal(montoPesos('0'), null)
+  assert.equal(montoPesos('12,5'), null)
+  assert.equal(montoPesos('-3'), null)
+  assert.equal(montoPesos(''), null)
+  assert.equal(excedeSaldo(5000, 4000), true)
+  assert.equal(excedeSaldo(4000, 4000), false)
+  assert.equal(excedeSaldo(5000, null), false) // saldo desconocido: no se inventa un tope
+})

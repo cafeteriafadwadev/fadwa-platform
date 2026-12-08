@@ -1,17 +1,17 @@
 # Estado de implementación
 
-Corte: 2026-12-03, Incremento 2 (rama `inc2/equivalencias-xml`, sobre `feat/fidelizacion-parametrizable` con #155 a #159). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-08, rama `inc2/reclamos-notas-credito` sobre `main` (incluye #155 a #163). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 76 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-070 |
+| TESTED (PostgreSQL 16 local, 142 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
-| NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-033, RF-034, MFA de RF-060 |
+| NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
 | RETIRED | RF-073 (D-04) |
 | BACKLOG | el resto |
@@ -67,7 +67,9 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 
 - Ítems de factura XML: una línea sin insumo queda como diferencia con su ítem; al asociarla en «Por aprobar» se guarda la equivalencia por proveedor (migración `0106`, de solo inserción) y la siguiente factura la reconoce. La conciliación descuenta lo ya facturado por el proveedor y la orden: una entrega en dos facturas no deja diferencia y un cobro repetido aparece como «facturado sin recibir». Evidencia: `evidence/runs/20261203T224541Z_e8363b77.json` (76 PASS), `evidence/capturas/20261203_inc2_xml_item_sin_insumo.jpg`.
 
-Pendiente del Incremento 2: conversión de precio por unidad de compra cuando la factura XML trae otra unidad que la recepción; solicitud de compra previa a la orden; reclamo con nota de crédito (RF-033); plazos sanitarios definitivos (VT-07).
+- Reclamo al proveedor y nota de crédito (RF-033, ADR-0007): un reclamo nace de una factura con monto y motivo y se cierra solo con la nota de crédito que lo cubre o con desistimiento de Administración con motivo. La nota de crédito (manual o DTE 61 en el XML del SII) rebaja el saldo de la factura que refiere, nunca más que ese saldo, y no mueve inventario. Evidencia: `evidence/runs/20261208T230639Z_64c0e1b0.json` (142 PASS). Migración `0109` reversible y probada. Sección «Facturas y saldo con proveedores» y «Reclamos abiertos» en Compras y facturas. Recorrido el 2026-12-08: factura de $12.000, reclamo de $2.400, nota de crédito de $13.000 bloqueada por superar el saldo y de $2.400 que cerró el reclamo y dejó saldo $9.600 (`evidence/capturas/20261208_inc2_nota_credito_cierra_reclamo.jpg`).
+
+Pendiente del Incremento 2: conversión de precio por unidad de compra cuando la factura XML trae otra unidad que la recepción; solicitud de compra previa a la orden; plazos sanitarios definitivos (VT-07).
 
 ## Incremento 3 · caja y custodia (RF-040)
 

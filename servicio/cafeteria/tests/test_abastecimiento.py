@@ -414,3 +414,120 @@ def test_entrega_facturada_en_dos_facturas_no_deja_diferencia_falsa(a, c, sucurs
     assert [(d["tipo"], Decimal(d["observado"])) for d in f1["diferencias"]] == [("excedente", 8)]  # quedan 6 sin facturar
     f2 = a.registrar_factura(adm, EMP, prv, 33, f"L-{k()[:8]}", [{"insumo_id": "leche", "cantidad": 6, "precio_unitario_clp": 1000}])
     assert f2["diferencias"] == []
+
+
+def _xml_nota_credito(folio, folio_factura, monto, rut):
+    return (
+        "<EnvioDTE><SetDTE><DTE><Documento><Encabezado><IdDoc><TipoDTE>61</TipoDTE>"
+        f"<Folio>{folio}</Folio><FchEmis>2026-12-05</FchEmis></IdDoc><Emisor><RUTEmisor>{rut}</RUTEmisor>"
+        f"<RznSoc>Panadería Sintética</RznSoc></Emisor><Totales><MntTotal>{monto}</MntTotal></Totales></Encabezado>"
+        "<Detalle><NmbItem>Devolución pan</NmbItem><QtyItem>2</QtyItem><PrcItem>300</PrcItem><MontoItem>600</MontoItem></Detalle>"
+        f"<Referencia><NroLinRef>1</NroLinRef><TpoDocRef>33</TpoDocRef><FolioRef>{folio_factura}</FolioRef>"
+        "<RazonRef>Pan rechazado en la recepción</RazonRef></Referencia>"
+        "</Documento></DTE></SetDTE></EnvioDTE>").encode("utf-8")
+
+
+@pytest.mark.rf("RF-033", "D-01")
+def test_reclamo_se_cierra_con_la_nota_de_credito_del_xml_y_no_mueve_inventario(a, c, sucursal):
+    adm, fin = actor(c, "u-admin"), actor(c, "u-fin")
+    rut = rut_nuevo()
+    prv = proveedor(a, c, rut)
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv,
+                          [{"insumo_id": "pan", "recibida": 10, "rechazada": 2, "motivo": "pan quemado", "costo_unitario_clp": 300}])
+    folio = str(uuid.uuid4().int % 10**9)
+    factura = a.registrar_factura(adm, EMP, prv, 33, folio, [{"insumo_id": "pan", "cantidad": 10, "precio_unitario_clp": 300}],
+                                  monto_total_clp=3000)
+    faltante = next(d for d in factura["diferencias"] if d["tipo"] == "faltante")  # 10 facturados, 8 recibidos conformes
+    stock_antes = saldo(c, sucursal, "pan")
+    # Caja y bodega no reclaman; finanzas sí. Sin motivo o por más que la factura, no.
+    with pytest.raises(Denegado):
+        a.abrir_reclamo(actor(c, "u-bodega"), EMP, factura["factura_id"], 600, "pan quemado")
+    with pytest.raises(TransicionInvalida):
+        a.abrir_reclamo(fin, EMP, factura["factura_id"], 600, "  ")
+    with pytest.raises(TransicionInvalida):
+        a.abrir_reclamo(fin, EMP, factura["factura_id"], 3001, "más que la factura")
+    clave = k()
+    reclamo = a.abrir_reclamo(fin, EMP, factura["factura_id"], 600, "2 panes quemados facturados",
+                              diferencia_id=faltante["diferencia_id"], clave=clave)
+    assert a.abrir_reclamo(fin, EMP, factura["factura_id"], 600, "2 panes quemados facturados",
+                           diferencia_id=faltante["diferencia_id"], clave=clave) == reclamo  # reintento: el mismo
+    with pytest.raises(TransicionInvalida):  # la misma diferencia no se reclama dos veces
+        a.abrir_reclamo(fin, EMP, factura["factura_id"], 600, "otra vez", diferencia_id=faltante["diferencia_id"])
+    assert [r["reclamo_id"] for r in a.reclamos(actor(c, "u-ger"), EMP) if r["factura_id"] == factura["factura_id"]] == [reclamo["reclamo_id"]]
+
+    # El proveedor manda su nota de crédito en el XML del SII: rebaja la factura y cierra el reclamo.
+    nc = a.registrar_factura_xml(adm, EMP, _xml_nota_credito(f"9{folio}", f"000{folio}", 600, rut), {})
+    assert len(nc) == 1 and nc[0]["factura_id"] == factura["factura_id"] and nc[0]["reclamo_id"] == reclamo["reclamo_id"]
+    assert nc[0]["estado_reclamo"] == "acreditado" and nc[0]["saldo_factura_clp"] == 2400
+    assert a.registrar_factura_xml(adm, EMP, _xml_nota_credito(f"9{folio}", folio, 600, rut), {})[0]["repetida"] is True
+    cuenta = next(f for f in a.facturas_con_saldo(fin, EMP, proveedor_id=prv) if f["factura_id"] == factura["factura_id"])
+    assert (cuenta["monto_total_clp"], cuenta["notas_credito_clp"], cuenta["saldo_clp"], cuenta["reclamos_abiertos"]) == (3000, 600, 2400, 0)
+    assert saldo(c, sucursal, "pan") == stock_antes  # la nota de crédito no toca el inventario
+    assert reclamo["reclamo_id"] not in [r["reclamo_id"] for r in a.reclamos(fin, EMP)]
+    # Un reclamo cerrado no se puede desistir ni editar; la nota de crédito no se borra.
+    with pytest.raises(TransicionInvalida):
+        a.desistir_reclamo(adm, EMP, reclamo["reclamo_id"], "ya no")
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("UPDATE reclamos_compra SET monto_clp = 1 WHERE empresa_id = %s AND id = %s", (EMP, reclamo["reclamo_id"]))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("DELETE FROM notas_credito_compra WHERE empresa_id = %s AND id = %s", (EMP, nc[0]["nota_credito_id"]))
+
+
+@pytest.mark.rf("RF-033")
+def test_nota_de_credito_no_supera_la_factura_y_el_reclamo_parcial_sigue_abierto(a, c, sucursal):
+    adm, fin = actor(c, "u-admin"), actor(c, "u-fin")
+    prv = proveedor(a, c, rut_nuevo())
+    otro = proveedor(a, c, rut_nuevo())
+    folio = str(uuid.uuid4().int % 10**9)
+    fac = a.registrar_factura(adm, EMP, prv, 33, folio, [{"insumo_id": "pan", "cantidad": 5, "precio_unitario_clp": 200}],
+                              monto_total_clp=1000)["factura_id"]
+    rec = a.abrir_reclamo(fin, EMP, fac, 800, "precio distinto al acordado")["reclamo_id"]
+    with pytest.raises(TransicionInvalida):  # sin factura registrada del proveedor no hay nota de crédito
+        a.registrar_nota_credito(fin, EMP, prv, "NC-1", 100, folio_factura="999999999999")
+    with pytest.raises(TransicionInvalida):  # la factura es de otro proveedor
+        a.registrar_nota_credito(fin, EMP, otro, "NC-1", 100, factura_id=fac)
+    with pytest.raises(TransicionInvalida):  # monto desconocido no es cero
+        a.registrar_nota_credito(fin, EMP, prv, "NC-1", None, factura_id=fac)
+    parcial = a.registrar_nota_credito(fin, EMP, prv, "NC-1", 500, factura_id=fac, motivo="primera parte", clave=k())
+    assert (parcial["reclamo_id"], parcial["estado_reclamo"], parcial["saldo_factura_clp"]) == (rec, "abierto", 500)
+    with pytest.raises(TransicionInvalida):  # 500 + 600 > 1000
+        a.registrar_nota_credito(fin, EMP, prv, "NC-2", 600, factura_id=fac)
+    resto = a.registrar_nota_credito(fin, EMP, prv, "NC-2", 300, factura_id=fac, reclamo_id=rec)
+    assert resto["estado_reclamo"] == "acreditado" and resto["saldo_factura_clp"] == 200
+    # Otro reclamo sobre lo que queda: Administración puede desistir con motivo; finanzas no.
+    rec2 = a.abrir_reclamo(fin, EMP, fac, 200, "flete cobrado")["reclamo_id"]
+    with pytest.raises(TransicionInvalida):
+        a.abrir_reclamo(fin, EMP, fac, 201, "más que el saldo")
+    with pytest.raises(Denegado):
+        a.desistir_reclamo(fin, EMP, rec2, "acordado con el proveedor")
+    with pytest.raises(TransicionInvalida):
+        a.desistir_reclamo(adm, EMP, rec2, "")
+    assert a.desistir_reclamo(adm, EMP, rec2, "acordado con el proveedor")["estado"] == "desistido"
+    cerrado = next(r for r in a.reclamos(fin, EMP, solo_abiertos=False) if r["reclamo_id"] == rec2)
+    assert (cerrado["estado"], cerrado["motivo_cierre"]) == ("desistido", "acordado con el proveedor")
+    with pytest.raises(Denegado):  # caja no ve cuentas con proveedores
+        a.facturas_con_saldo(actor(c, "u-caja"), EMP)
+
+
+@pytest.mark.rf("RF-033")
+def test_migracion_0109_se_revierte_y_se_vuelve_a_aplicar():
+    """La reversión documentada quita reclamos y notas de crédito sin tocar facturas, y 0109 se aplica de nuevo."""
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0109_cafeteria_reclamos_notas_credito.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('reclamos_compra'), to_regclass('notas_credito_compra')").fetchone() == (None, None)
+            assert c.execute("SELECT to_regclass('facturas_compra')").fetchone()[0] == "facturas_compra"
+        assert aplicar_migraciones(_url(nombre)) == ["0109_cafeteria_reclamos_notas_credito"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

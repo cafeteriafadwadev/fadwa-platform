@@ -201,3 +201,34 @@ def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_expo
     assert "Temperatura °C;Mínimo °C" in texto and "se digitó 50 en vez de 5" in texto and "50,00" in texto
     assert "'=vitrina 2" in texto  # una celda no se interpreta como fórmula
     assert bod.get(f"{BASE}/A/temperaturas.csv", params={"desde": "ayer", "hasta": hoy}).status_code == 400
+
+
+@pytest.mark.rf("RF-033", "RF-004", "D-01")
+def test_reclamo_y_nota_de_credito_por_http(clientes):
+    adm, bod = clientes["administra"], clientes["bodega-a"]
+    prv = _proveedor(clientes)
+    folio = str(uuid.uuid4().int % 10**9)
+    r = adm.post(f"{BASE}/facturas", json={"proveedor_id": prv, "folio": folio, "monto_total_clp": 5000,
+                                           "lineas": [{"insumo_id": "leche", "cantidad": 5, "precio_unitario_clp": 1000}]},
+                 headers=h())
+    assert r.status_code == 200, r.text
+    factura = r.json()["factura_id"]
+    cuerpo = {"monto_clp": 1000, "motivo": "una caja llegó vencida"}
+    assert adm.post(f"{BASE}/facturas/{factura}/reclamos", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    assert bod.post(f"{BASE}/facturas/{factura}/reclamos", json=cuerpo, headers=h()).status_code == 403
+    assert adm.post(f"{BASE}/facturas/{factura}/reclamos", json={**cuerpo, "monto_clp": 9000}, headers=h()).status_code == 409
+    clave = h()
+    r1 = adm.post(f"{BASE}/facturas/{factura}/reclamos", json=cuerpo, headers=clave)
+    r2 = adm.post(f"{BASE}/facturas/{factura}/reclamos", json=cuerpo, headers=clave)
+    assert r1.status_code == 200 and r1.json() == r2.json()
+    reclamo = r1.json()["reclamo_id"]
+    assert reclamo in [x["reclamo_id"] for x in adm.get(f"{BASE}/reclamos").json()]
+    assert bod.get(f"{BASE}/reclamos").status_code == 403
+    nc = adm.post(f"{BASE}/notas-credito", json={"proveedor_id": prv, "folio": f"NC{folio}", "monto_total_clp": 1000,
+                                                  "factura_id": factura, "motivo": "caja vencida"}, headers=h())
+    assert nc.status_code == 200, nc.text
+    assert (nc.json()["reclamo_id"], nc.json()["estado_reclamo"], nc.json()["saldo_factura_clp"]) == (reclamo, "acreditado", 4000)
+    fila = next(x for x in adm.get(f"{BASE}/facturas", params={"proveedor_id": prv}).json() if x["factura_id"] == factura)
+    assert (fila["notas_credito_clp"], fila["saldo_clp"], fila["reclamos_abiertos"]) == (1000, 4000, 0)
+    assert adm.post(f"{BASE}/reclamos/{reclamo}/desistimiento", json={"motivo": "x"}).status_code == 409
+    assert bod.get(f"{BASE}/facturas").status_code == 403
