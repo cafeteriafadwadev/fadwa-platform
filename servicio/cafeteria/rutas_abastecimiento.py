@@ -282,3 +282,46 @@ def equivalencias(proveedor_id: str, sesion=Depends(comun.requerir_sesion), cone
 def aprobar_diferencia(diferencia_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.aprobar_diferencia(actor, empresa, diferencia_id)
+
+
+# ---------------------------------------------------------------- reclamo y nota de crédito (RF-033)
+@router.get("/facturas")
+def facturas(proveedor_id: str | None = Query(default=None), sesion=Depends(comun.requerir_sesion),
+             conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.facturas_con_saldo(actor, empresa, proveedor_id=proveedor_id)
+
+
+@router.get("/reclamos")
+def reclamos(todos: bool = Query(default=False), sesion=Depends(comun.requerir_sesion),
+             conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.reclamos(actor, empresa, solo_abiertos=not todos)
+
+
+@router.post("/facturas/{factura_id}/reclamos")
+def abrir_reclamo(factura_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                  sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.abrir_reclamo(actor, empresa, factura_id, datos.get("monto_clp"), datos.get("motivo", ""),
+                               diferencia_id=datos.get("diferencia_id") or None, clave=clave)
+
+
+@router.post("/reclamos/{reclamo_id}/desistimiento")
+def desistir_reclamo(reclamo_id: str, datos: dict = Body(...), sesion=Depends(comun.requerir_sesion),
+                     conexion=Depends(comun.conexion)) -> dict:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.desistir_reclamo(actor, empresa, reclamo_id, datos.get("motivo", ""))
+
+
+@router.post("/notas-credito")
+def registrar_nota_credito(datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                           sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """Nota de crédito manual; la del XML del SII entra por `/facturas/xml` junto a las facturas."""
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.registrar_nota_credito(actor, empresa, datos.get("proveedor_id", ""), str(datos.get("folio", "")),
+                                        datos.get("monto_total_clp"), factura_id=datos.get("factura_id") or None,
+                                        reclamo_id=datos.get("reclamo_id") or None, motivo=datos.get("motivo", ""),
+                                        fecha_emision=datos.get("fecha_emision") or None, clave=clave)

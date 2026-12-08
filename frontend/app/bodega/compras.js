@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { lineasCompraValidas } from '../../lib/bodega.js'
+import { Reclamos } from './reclamos.js'
 
 const BASE = '/cafeteria/abastecimiento'
 const num = (v) => Number(String(v).replace(',', '.'))
@@ -43,6 +44,7 @@ function Lineas({ lineas, setLineas, insumos, etiquetaPrecio }) {
 export function Compras({ sucursal, insumos, roles, ejecutar }) {
   const [proveedores, setProveedores] = useState([])
   const [ordenes, setOrdenes] = useState([])
+  const [version, setVersion] = useState(0)
   const crea = roles.includes('administracion')
   const factura = roles.includes('administracion') || roles.includes('finanzas')
 
@@ -59,6 +61,7 @@ export function Compras({ sucursal, insumos, roles, ejecutar }) {
   async function hacer(intencion, ruta, cuerpo, exito) {
     const ok = await ejecutar(intencion, ruta, cuerpo, exito)
     await cargar()
+    setVersion((v) => v + 1)
     return ok
   }
 
@@ -69,6 +72,7 @@ export function Compras({ sucursal, insumos, roles, ejecutar }) {
       <OrdenesAbiertas ordenes={ordenes} insumos={insumos} crea={crea} hacer={hacer} />
       {factura && <NuevaFactura proveedores={proveedores} ordenes={ordenes} insumos={insumos} hacer={hacer} />}
       {factura && <FacturaXml hacer={hacer} />}
+      <Reclamos roles={roles} ejecutar={ejecutar} version={version} />
     </div>
   )
 }
@@ -220,12 +224,16 @@ function FacturaXml({ hacer }) {
     let binario = ''
     for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
     await hacer(`factura-xml:${archivo.name}:${archivo.size}`, `${BASE}/facturas/xml`, { contenido_base64: btoa(binario), equivalencias: {} },
-      (d) => `Archivo leído: ${d.length} factura(s). ${d.filter((x) => x.repetida).length} ya estaban registradas. Los ítems sin insumo asociado quedan como diferencia para revisar.`)
+      (d) => {
+        const notas = d.filter((x) => x.nota_credito_id).length
+        return `Archivo leído: ${d.length - notas} factura(s) y ${notas} nota(s) de crédito. ${d.filter((x) => x.repetida).length} ya estaban registradas. Los ítems sin insumo asociado quedan como diferencia para revisar.`
+      })
     setOcupado(false)
   }
   return (
     <section className="panel bloque">
-      <h2>Cargar factura desde XML del SII</h2>
+      <h2>Cargar factura o nota de crédito desde XML del SII</h2>
+      <p className="chico">Una nota de crédito (tipo 61) rebaja la factura que menciona y cierra su reclamo abierto.</p>
       <div className="fila">
         <input type="file" accept=".xml,text/xml,application/xml" onChange={(e) => setArchivo(e.target.files[0] || null)} style={{ maxWidth: 360 }} />
         <button className="primario" disabled={!archivo || ocupado || archivo.size > 1_500_000} onClick={enviar}>Cargar</button>

@@ -90,3 +90,16 @@ export function lineasCompraValidas(lineas, { precioObligatorio = false } = {}) 
     return l.insumo_id && l.cantidad !== '' && q > 0 && (vacio ? !precioObligatorio : p >= 0)
   })
 }
+
+/** Monto en pesos para un reclamo o una nota de crédito: entero mayor que cero (acepta puntos de miles). Si no, null. */
+export function montoPesos(texto) {
+  const limpio = String(texto ?? '').trim().replace(/\.(?=\d{3}(\D|$))/g, '')
+  if (!/^\d+$/.test(limpio)) return null
+  const n = Number(limpio)
+  return n > 0 && Number.isSafeInteger(n) ? n : null
+}
+
+/** El reclamo o la nota de crédito no pueden pasar lo que queda por pagar; un saldo desconocido no limita. */
+export function excedeSaldo(monto, saldo) {
+  return monto !== null && saldo !== null && saldo !== undefined && monto > Number(saldo)
+}
