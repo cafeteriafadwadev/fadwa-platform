@@ -61,3 +61,15 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - La tolerancia desde la que un cierre queda para revisión se lee de `ajustes_plataforma` (`caja_tolerancia_revision_clp`, 0 por defecto), no del código. Las denominaciones son las de curso legal en Chile.
 - Reversión: `servicio/migraciones/reversiones/0108_cafeteria_caja.sql`, probada (revertir y volver a aplicar).
 - Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada y rastro, conciliación del subtotal Getnet por turno (VT-03) y depósitos con aplicaciones (SDD-11, RF-074).
+
+## ADR-0007 · Reclamo al proveedor y nota de crédito sin movimiento de inventario
+
+- Estado: PROPUESTO con el Incremento 2 (RF-033). No reutiliza `servicio/notas_credito_proveedor.py` de Herencia porque opera sobre las tablas del hotel (`documentos_proveedor`, `core_stock_bodega`, `cuentas_por_pagar`); la cafetería no comparte tablas con el hotel (AGENTS.md).
+- Un reclamo nace de una factura de compra, con monto entero en pesos y motivo, y puede citar la diferencia de conciliación que lo motiva (una diferencia se reclama una sola vez). Queda abierto hasta que una o más notas de crédito lo cubren (pasa a `acreditado`) o Administración desiste con motivo (`desistido`). Un reclamo cerrado no cambia (trigger).
+- La nota de crédito (DTE 61) refiere una factura registrada del mismo proveedor y nunca supera su saldo (total menos notas anteriores). Si la factura tiene un único reclamo abierto, la nota lo cubre sin que haya que elegirlo. Es de solo inserción y su folio no se repite por proveedor.
+- No mueve inventario: lo que se devuelve ya salió (o nunca entró) por el rechazo o la cuarentena de la recepción, igual que la factura nunca acredita recepción (RF-032, D-01).
+- Un total de factura desconocido deja el saldo desconocido: no se toma como cero ni limita la nota; un monto de nota desconocido se rechaza.
+- El XML del SII acepta ahora el tipo 61 junto a 33 y 34 y lo enlaza por la referencia (`FolioRef`) a la factura.
+- Permisos: `reclamar_proveedor` (administración y finanzas), `ver_compras` (además gerencia y auditoría), desistir con `aprobar_diferencia` (administración).
+- Pendiente: pagos al proveedor y cuentas por pagar (Incremento 3, finanzas).
+- Reversión: `servicio/migraciones/reversiones/0109_cafeteria_reclamos_notas_credito.sql`, probada.
