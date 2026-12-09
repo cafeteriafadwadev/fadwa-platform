@@ -103,12 +103,11 @@ class Abastecimiento(Nucleo):
 
     def _insertar_orden(self, actor, empresa_id, sucursal_id, proveedor_id, lineas, solicitud_id=None, *,
                         canal: str | None = None, origen: str = "manual") -> str:
-        """Orden en borrador. Canal: «compras» si nace de una solicitud o la crea el encargado de compras;
-        si no, «directo» (el administrador del local pide al proveedor)."""
+        """Orden en borrador. Canal: «compras» si nace de una solicitud; si no, «directo»."""
         if not self.c.execute("SELECT 1 FROM proveedores WHERE empresa_id = %s AND id = %s", (empresa_id, proveedor_id)).fetchone():
             raise NoEncontrado("recurso no encontrado")
         if canal is None:
-            canal = "compras" if solicitud_id or any(m.rol == "compras" for m in actor.membresias) else "directo"
+            canal = "compras" if solicitud_id else "directo"
         orden_id = _id("OC")
         self.c.execute("INSERT INTO ordenes_compra (empresa_id, id, sucursal_id, proveedor_id, creado_por, solicitud_id, canal, origen) "
                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -147,10 +146,14 @@ class Abastecimiento(Nucleo):
             return self._ejecutar(empresa_id, clave, "solicitar_compra",
                                   {"sucursal": sucursal_id, "lineas": lineas, "motivo": motivo}, operacion)
 
-    def _insertar_solicitud(self, actor, empresa_id, sucursal_id, motivo, lineas, origen="manual") -> str:
+    def _insertar_solicitud(self, actor, empresa_id, sucursal_id, motivo, lineas, origen="manual", *,
+                            autorizada: bool = False) -> str:
+        """`autorizada`: pedido al encargado de compras que ya aprobó quien lo crea (nace resuelto)."""
         solicitud_id = _id("SOL")
-        self.c.execute("INSERT INTO solicitudes_compra (empresa_id, id, sucursal_id, motivo, solicitado_por, origen) "
-                       "VALUES (%s, %s, %s, %s, %s, %s)", (empresa_id, solicitud_id, sucursal_id, motivo, actor.usuario_id, origen))
+        self.c.execute("INSERT INTO solicitudes_compra (empresa_id, id, sucursal_id, motivo, solicitado_por, origen, estado, "
+                       "resuelto_por, resuelto_en) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s THEN clock_timestamp() END)",
+                       (empresa_id, solicitud_id, sucursal_id, motivo, actor.usuario_id, origen,
+                        "autorizada" if autorizada else "pendiente", actor.usuario_id if autorizada else None, autorizada))
         for n, l in enumerate(lineas, start=1):
             self.c.execute("INSERT INTO solicitud_lineas (empresa_id, solicitud_id, linea, insumo_id, cantidad, cantidad_sugerida) "
                            "VALUES (%s, %s, %s, %s, %s, %s)",
@@ -221,7 +224,7 @@ class Abastecimiento(Nucleo):
             " WHERE o.empresa_id = %s AND o.sucursal_id = %s AND o.estado IN ('borrador', 'aprobada', 'parcial') "
             " UNION ALL SELECT sl.insumo_id, sl.cantidad FROM solicitudes_compra s JOIN solicitud_lineas sl "
             "   ON sl.empresa_id = s.empresa_id AND sl.solicitud_id = s.id "
-            " WHERE s.empresa_id = %s AND s.sucursal_id = %s AND s.estado = 'pendiente') x GROUP BY x.insumo_id",
+            " WHERE s.empresa_id = %s AND s.sucursal_id = %s AND s.estado IN ('pendiente', 'autorizada')) x GROUP BY x.insumo_id",
             (empresa_id, sucursal_id, empresa_id, sucursal_id)).fetchall())
         sugerencias = []
         for r in self.reposicion(actor, empresa_id, sucursal_id):
@@ -241,8 +244,9 @@ class Abastecimiento(Nucleo):
 
     def autorizar_sugerencia(self, actor: Actor, empresa_id: str, sucursal_id: str, lineas: list[dict], *,
                              clave: str | None = None) -> dict:
-        """El administrador del local valida o cambia lo sugerido (cantidad 0 = no pedir). Lo directo queda en
-        órdenes aprobadas por proveedor, a la vista de contabilidad; lo demás en una solicitud al encargado de compras."""
+        """El administrador del local valida o cambia lo sugerido (cantidad 0 = no pedir) y su autorización es la
+        aprobación. Lo directo queda en órdenes aprobadas por proveedor; lo demás, en un pedido autorizado que el
+        encargado de compras recibe para comprar (no lo aprueba). Contabilidad queda informada de ambos a la vez."""
         actor.exigir("autorizar_reposicion", empresa_id, sucursal_id)
         if not lineas:
             raise TransicionInvalida("no hay nada que autorizar")
@@ -277,12 +281,16 @@ class Abastecimiento(Nucleo):
                                    (actor.usuario_id, empresa_id, orden_id))
                     self._evento(empresa_id, "pedido_directo_autorizado", orden_id, sucursal_id,
                                  {"proveedor": proveedor_id, "sucursal": sucursal_id, "autorizado_por": actor.usuario_id,
-                                  "lineas": [{"insumo": x["insumo_id"], "cantidad": x["cantidad"]} for x in ls]})
+                                  "informar_a": ["contabilidad"], "lineas": [{"insumo": x["insumo_id"], "cantidad": x["cantidad"]} for x in ls]})
                     ordenes.append({"orden_id": orden_id, "proveedor_id": proveedor_id, "estado": "aprobada"})
                 solicitud_id = None
                 if a_compras:
                     solicitud_id = self._insertar_solicitud(actor, empresa_id, sucursal_id, "reposición sugerida", a_compras,
-                                                            origen="sugerida")
+                                                            origen="sugerida", autorizada=True)
+                    self._evento(empresa_id, "pedido_compras_autorizado", solicitud_id, sucursal_id,
+                                 {"sucursal": sucursal_id, "autorizado_por": actor.usuario_id,
+                                  "para": "encargado de compras", "informar_a": ["compras", "contabilidad"],
+                                  "lineas": [{"insumo": x["insumo_id"], "cantidad": x["cantidad"]} for x in a_compras]})
                 self._auditar(actor, empresa_id, sucursal_id, "autorizar_sugerencia", "sucursal", sucursal_id,
                               datos={"ordenes": [o["orden_id"] for o in ordenes], "solicitud": solicitud_id})
                 return {"ordenes": ordenes, "solicitud_id": solicitud_id}
@@ -290,19 +298,52 @@ class Abastecimiento(Nucleo):
             return self._ejecutar(empresa_id, clave, "autorizar_sugerencia", {"sucursal": sucursal_id, "lineas": lineas},
                                   operacion)
 
+    def _detalle(self, empresa_id, tabla, columna, ids) -> dict:
+        """Líneas «Insumo: cantidad» por documento, para mostrar qué se pidió."""
+        if not ids:
+            return {}
+        filas = self.c.execute(
+            f"SELECT x.{columna}, i.nombre, x.cantidad FROM {tabla} x JOIN insumos i ON i.empresa_id = x.empresa_id "
+            f"AND i.id = x.insumo_id WHERE x.empresa_id = %s AND x.{columna} = ANY(%s) ORDER BY x.linea",
+            (empresa_id, list(ids))).fetchall()
+        detalle: dict = {}
+        for doc, nombre, cantidad in filas:
+            detalle.setdefault(doc, []).append({"insumo": nombre, "cantidad": cantidad})
+        return detalle
+
     def pedidos_para_contabilidad(self, actor: Actor, empresa_id: str) -> list[dict]:
-        """Para contabilidad (últimos 100): los pedidos directos de los locales al proveedor y las órdenes que el
-        encargado de compras generó desde una solicitud. Monto estimado desconocido si falta algún precio."""
+        """Para contabilidad (últimos 100): pedidos directos al proveedor, pedidos autorizados al encargado de
+        compras (desde el momento de la autorización) y órdenes nacidas de una solicitud. Monto estimado
+        desconocido (None) si falta algún precio: nunca se toma como cero."""
         actor.exigir("ver_compras", empresa_id, None)
         filas = self.c.execute(
-            "SELECT o.id, o.sucursal_id, p.razon_social, o.estado, o.canal, o.origen, u.nombre, o.creado_en, "
-            " (SELECT sum(ol.cantidad * ol.precio_unitario_clp) FROM orden_lineas ol WHERE ol.empresa_id = o.empresa_id "
-            "  AND ol.orden_id = o.id HAVING bool_and(ol.precio_unitario_clp IS NOT NULL)) "
-            "FROM ordenes_compra o JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
-            "LEFT JOIN usuarios u ON u.id = o.creado_por WHERE o.empresa_id = %s AND (o.canal = 'directo' OR o.solicitud_id IS NOT NULL) "
-            "ORDER BY o.creado_en DESC LIMIT 100", (empresa_id,)).fetchall()
-        return [{"orden_id": i, "sucursal_id": s, "proveedor": p, "estado": e, "canal": cn, "origen": og, "pedido_por": u,
-                 "creado_en": c, "monto_estimado_clp": m} for i, s, p, e, cn, og, u, c, m in filas]
+            "SELECT * FROM ("
+            " SELECT 'orden' AS tipo, o.id, o.sucursal_id, p.razon_social, o.estado, o.canal, o.origen, u.nombre, o.creado_en, "
+            "  (SELECT sum(ol.cantidad * ol.precio_unitario_clp) FROM orden_lineas ol WHERE ol.empresa_id = o.empresa_id "
+            "   AND ol.orden_id = o.id HAVING bool_and(ol.precio_unitario_clp IS NOT NULL)) AS monto "
+            " FROM ordenes_compra o JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
+            " LEFT JOIN usuarios u ON u.id = o.creado_por WHERE o.empresa_id = %s AND (o.canal = 'directo' OR o.solicitud_id IS NOT NULL) "
+            " UNION ALL "
+            " SELECT 'pedido_compras', s.id, s.sucursal_id, NULL, s.estado, 'compras', s.origen, u.nombre, s.creado_en, NULL "
+            " FROM solicitudes_compra s LEFT JOIN usuarios u ON u.id = s.solicitado_por "
+            " WHERE s.empresa_id = %s AND s.estado = 'autorizada') x ORDER BY creado_en DESC LIMIT 100",
+            (empresa_id, empresa_id)).fetchall()
+        ordenes = self._detalle(empresa_id, "orden_lineas", "orden_id", [f[1] for f in filas if f[0] == "orden"])
+        pedidos = self._detalle(empresa_id, "solicitud_lineas", "solicitud_id", [f[1] for f in filas if f[0] != "orden"])
+        return [{"tipo": tp, "id": i, "sucursal_id": s, "proveedor": p, "estado": e, "canal": cn, "origen": og, "pedido_por": u,
+                 "creado_en": c, "monto_estimado_clp": m, "detalle": (ordenes if tp == "orden" else pedidos).get(i, [])}
+                for tp, i, s, p, e, cn, og, u, c, m in filas]
+
+    def pedidos_a_compras(self, actor: Actor, empresa_id: str) -> list[dict]:
+        """Bandeja del encargado de compras: pedidos autorizados por los locales (últimos 100). Solo lectura."""
+        actor.exigir("ver_pedidos_compras", empresa_id, None)
+        filas = self.c.execute(
+            "SELECT s.id, s.sucursal_id, u.nombre, s.creado_en, s.origen FROM solicitudes_compra s "
+            "LEFT JOIN usuarios u ON u.id = s.resuelto_por WHERE s.empresa_id = %s AND s.estado = 'autorizada' "
+            "ORDER BY s.creado_en DESC LIMIT 100", (empresa_id,)).fetchall()
+        detalle = self._detalle(empresa_id, "solicitud_lineas", "solicitud_id", [f[0] for f in filas])
+        return [{"pedido_id": i, "sucursal_id": s, "autorizado_por": u, "creado_en": c, "origen": og, "detalle": detalle.get(i, [])}
+                for i, s, u, c, og in filas]
 
     def _solicitud(self, actor, empresa_id, solicitud_id, accion) -> dict:
         fila = self.c.execute("SELECT sucursal_id, estado FROM solicitudes_compra WHERE empresa_id = %s AND id = %s FOR UPDATE",
@@ -333,7 +374,7 @@ class Abastecimiento(Nucleo):
                                (orden_id, actor.usuario_id, empresa_id, solicitud_id))
                 self._auditar(actor, empresa_id, sol["sucursal_id"], "convertir_solicitud", "solicitud", solicitud_id,
                               datos={"orden": orden_id})
-                # Contabilidad se entera de cada orden que el encargado de compras genera (pedido de Gerencia, 2026-12-09).
+                # Contabilidad queda informada de la orden que nace de una solicitud.
                 self._evento(empresa_id, "orden_compra_informada", orden_id, solicitud_id,
                              {"proveedor": proveedor_id, "sucursal": sol["sucursal_id"], "canal": "compras",
                               "convertida_por": actor.usuario_id,

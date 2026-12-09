@@ -269,5 +269,6 @@ def test_sugerencia_de_compra_por_http(clientes):
     assert bod.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h()).status_code == 403
     r = adm.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h())
     assert r.status_code == 200 and r.json()["ordenes"][0]["estado"] == "aprobada"
-    assert r.json()["ordenes"][0]["orden_id"] in [p["orden_id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
+    assert r.json()["ordenes"][0]["orden_id"] in [p["id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
+    assert adm.get(f"{BASE}/pedidos-compras").status_code == 200 and bod.get(f"{BASE}/pedidos-compras").status_code == 403
     assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403

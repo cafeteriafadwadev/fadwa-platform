@@ -679,14 +679,27 @@ def test_sugerencia_de_compra_por_reposicion_y_autorizacion_por_dos_caminos(a, c
                      (EMP, r["solicitud_id"])).fetchall() == [(Decimal(10), Decimal(9))]
     # Lo pedido ya no se vuelve a sugerir: leche 3 L + 10 en camino supera el ideal; torta 2 enteras en camino.
     assert {s["insumo_id"] for s in a.sugerencia_compra(adm, EMP, sucursal)} == {"pan"}
-    # Enrique convierte la solicitud; contabilidad ve el pedido directo y la orden de Enrique, y queda el aviso.
-    convertida = a.convertir_solicitud(compras, EMP, r["solicitud_id"], pasteleria)
-    vistos = {p["orden_id"]: p for p in a.pedidos_para_contabilidad(fin, EMP)}
+    # El pedido de leche le llega a Enrique ya aprobado: solo lo recibe (no aprueba ni convierte).
+    assert c.execute("SELECT estado, resuelto_por FROM solicitudes_compra WHERE empresa_id = %s AND id = %s",
+                     (EMP, r["solicitud_id"])).fetchone() == ("autorizada", "u-admin")
+    bandeja = a.pedidos_a_compras(compras, EMP)
+    assert [(p["pedido_id"], [(d["insumo"], d["cantidad"]) for d in p["detalle"]]) for p in bandeja] ==         [(r["solicitud_id"], [("Leche", Decimal(10))])]
+    for accion in (lambda: a.convertir_solicitud(compras, EMP, r["solicitud_id"], pasteleria),
+                   lambda: a.aprobar_orden(compras, EMP, orden),
+                   lambda: a.solicitar_compra(compras, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 1}])):
+        with pytest.raises((Denegado, TransicionInvalida)):
+            accion()
+    with pytest.raises(Denegado):  # bodega no ve la bandeja del encargado
+        a.pedidos_a_compras(actor(c, "u-bodega"), EMP)
+    # Contabilidad ve los dos desde la autorización, con el detalle, y queda el aviso de ambos.
+    vistos = {p["id"]: p for p in a.pedidos_para_contabilidad(fin, EMP)}
     assert vistos[orden]["canal"] == "directo" and vistos[orden]["monto_estimado_clp"] == 36000
-    assert vistos[convertida["orden_id"]]["canal"] == "compras" and vistos[convertida["orden_id"]]["monto_estimado_clp"] is None
+    assert vistos[r["solicitud_id"]]["tipo"] == "pedido_compras" and vistos[r["solicitud_id"]]["estado"] == "autorizada"
+    assert vistos[r["solicitud_id"]]["monto_estimado_clp"] is None
+    assert [d["insumo"] for d in vistos[orden]["detalle"]] == ["Torta"]
     avisos = {t for (t,) in c.execute("SELECT tipo FROM outbox_eventos WHERE empresa_id = %s AND agregado_id IN (%s, %s)",
-                                      (EMP, orden, convertida["orden_id"])).fetchall()}
-    assert avisos == {"pedido_directo_autorizado", "orden_compra_informada"}
+                                      (EMP, orden, r["solicitud_id"])).fetchall()}
+    assert avisos == {"pedido_directo_autorizado", "pedido_compras_autorizado"}
     with pytest.raises(Denegado):  # bodega no ve la contabilidad de compras
         a.pedidos_para_contabilidad(actor(c, "u-bodega"), EMP)
 

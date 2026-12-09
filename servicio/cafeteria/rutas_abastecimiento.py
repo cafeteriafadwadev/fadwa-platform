@@ -394,3 +394,9 @@ def autorizar_sugerencia(sucursal_id: str, datos: dict = Body(...), idempotency_
 def pedidos_para_contabilidad(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.pedidos_para_contabilidad(actor, empresa)
+
+
+@router.get("/pedidos-compras")
+def pedidos_a_compras(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.pedidos_a_compras(actor, empresa)

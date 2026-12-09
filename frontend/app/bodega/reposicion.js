@@ -35,7 +35,7 @@ export function Sugerencia({ sucursal, autoriza, ejecutar, version }) {
 
   async function autorizar() {
     const ok = await ejecutar(`sugerencia:${intento.current}`, `${BASE}/${sucursal}/sugerencia/autorizacion`, { lineas },
-      (d) => `Autorizado: ${d.ordenes.length} pedido(s) directo(s) al proveedor${d.solicitud_id ? ' y una solicitud al encargado de compras' : ''}. Contabilidad ya lo ve.`)
+      (d) => `Autorizado: ${d.ordenes.length} pedido(s) directo(s) al proveedor${d.solicitud_id ? ' y un pedido al encargado de compras' : ''}. Contabilidad ya lo ve.`)
     if (ok) intento.current = crypto.randomUUID()
     await cargar()
   }
@@ -158,7 +158,10 @@ export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
   )
 }
 
-// Contabilidad: pedidos directos de los locales y órdenes que generó el encargado de compras.
+const detalleTexto = (d) => d.map((x) => `${x.insumo}: ${cifra(x.cantidad)}`).join(' · ')
+const ESTADO = { autorizada: 'autorizado', aprobada: 'aprobada', borrador: 'borrador', parcial: 'recibida en parte', completa: 'recibida' }
+
+// Contabilidad: pedidos directos al proveedor y pedidos autorizados al encargado de compras, desde la autorización.
 export function PedidosContabilidad({ version }) {
   const [filas, setFilas] = useState([])
   useEffect(() => { leer(`${BASE}/pedidos-contabilidad`).then(setFilas) }, [version])
@@ -168,15 +171,45 @@ export function PedidosContabilidad({ version }) {
       {filas.length === 0 && <p className="chico">Todavía no hay pedidos.</p>}
       {filas.length > 0 && (
         <table className="tabla">
-          <thead><tr><th>Fecha</th><th>Proveedor</th><th>Camino</th><th>Estado</th><th>Monto estimado</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>A quién</th><th>Qué</th><th>Estado</th><th>Monto estimado</th></tr></thead>
           <tbody>
             {filas.map((p) => (
-              <tr key={p.orden_id}>
+              <tr key={p.id}>
                 <td>{fechaChile(p.creado_en)}<div className="chico">{p.sucursal_id} · {p.pedido_por}</div></td>
-                <td>{p.proveedor}</td>
-                <td>{CAMINO[p.canal]}{p.origen === 'sugerida' && <div className="chico">desde la sugerencia</div>}</td>
-                <td>{p.estado}</td>
+                <td>{p.tipo === 'pedido_compras' ? 'Encargado de compras' : p.proveedor}
+                  <div className="chico">{CAMINO[p.canal]}{p.origen === 'sugerida' ? ' · desde la sugerencia' : ''}</div></td>
+                <td>{detalleTexto(p.detalle)}</td>
+                <td>{ESTADO[p.estado] || p.estado}</td>
                 <td>{p.monto_estimado_clp === null || p.monto_estimado_clp === undefined ? 'sin precio' : pesos(Number(p.monto_estimado_clp))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+// Encargado de compras: recibe los pedidos ya autorizados por los locales para comprarlos. Solo lectura.
+export function PedidosRecibidos() {
+  const [filas, setFilas] = useState(null)
+  useEffect(() => { leer(`${BASE}/pedidos-compras`).then(setFilas) }, [])
+  return (
+    <section className="panel bloque">
+      <h2>Pedidos recibidos</h2>
+      <p className="chico">Pedidos ya autorizados por el administrador de cada local. Contabilidad los recibe al mismo tiempo.</p>
+      {filas === null && <p className="chico">Cargando…</p>}
+      {filas && filas.length === 0 && <p className="chico">No hay pedidos.</p>}
+      {filas && filas.length > 0 && (
+        <table className="tabla">
+          <thead><tr><th>Fecha</th><th>Local</th><th>Qué comprar</th><th>Autorizó</th></tr></thead>
+          <tbody>
+            {filas.map((p) => (
+              <tr key={p.pedido_id}>
+                <td>{fechaChile(p.creado_en)}</td>
+                <td>{p.sucursal_id}</td>
+                <td>{detalleTexto(p.detalle)}</td>
+                <td>{p.autorizado_por}</td>
               </tr>
             ))}
           </tbody>

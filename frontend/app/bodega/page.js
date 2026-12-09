@@ -8,7 +8,7 @@ import { mensajeError } from '../../lib/mensajes.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
-import { ConfigReposicion, Sugerencia } from './reposicion.js'
+import { ConfigReposicion, PedidosRecibidos, Sugerencia } from './reposicion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -24,9 +24,11 @@ export default function Bodega() {
   const [sinRed, setSinRed] = useState(false)
   const administra = !!ambito && ambito.roles.includes('administracion')
   const compras = !!ambito && ['administracion', 'gerencia', 'finanzas'].some((r) => ambito.roles.includes(r))
-  const pide = !!ambito && ['bodega', 'produccion', 'administracion', 'compras'].some((r) => ambito.roles.includes(r))
+  const pide = !!ambito && ['bodega', 'produccion', 'administracion'].some((r) => ambito.roles.includes(r))
   const configura = !!ambito && ['administracion', 'gerencia'].some((r) => ambito.roles.includes(r))
   const encargaCompras = !!ambito && ambito.roles.includes('compras')
+  // El encargado de compras entra directo a sus pedidos.
+  useEffect(() => { if (encargaCompras && !administra) setPestana('recibidos') }, [encargaCompras, administra])
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -66,7 +68,8 @@ export default function Bodega() {
     ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas']] : []),
-    ...(administra || encargaCompras ? [['aprobar', 'Por aprobar']] : []),
+    ...(administra ? [['aprobar', 'Por aprobar']] : []),
+    ...(encargaCompras ? [['recibidos', 'Pedidos recibidos']] : []),
   ]
 
   return (
@@ -96,7 +99,8 @@ export default function Bodega() {
           </div>
         )}
         {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
-        {existencias !== null && pestana === 'aprobar' && (administra || encargaCompras) && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} soloCompras={!administra} />}
+        {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {pestana === 'recibidos' && encargaCompras && <PedidosRecibidos />}
       </main>
     </>
   )
@@ -330,8 +334,7 @@ function Decision({ etiqueta, opciones, onDecidir }) {
   )
 }
 
-// soloCompras: el encargado de compras ve solo órdenes y solicitudes (cuarentena, conteos y diferencias son de Administración).
-function PorAprobar({ sucursal, insumos, ejecutar, soloCompras = false }) {
+function PorAprobar({ sucursal, insumos, ejecutar }) {
   const [datos, setDatos] = useState({ cuarentena: [], conteos: [], ordenes: [], diferencias: [] })
 
   const cargar = useCallback(async () => {
@@ -340,10 +343,8 @@ function PorAprobar({ sucursal, insumos, ejecutar, soloCompras = false }) {
     const [cuarentena, conteos, ordenes, diferencias] = await Promise.all([
       leer(`${BASE}/${sucursal}/cuarentena`), leer(`${BASE}/${sucursal}/conteos`), leer(`${BASE}/${sucursal}/ordenes`), leer(`${BASE}/diferencias`),
     ])
-    const borradores = ordenes.filter((o) => o.estado === 'borrador')
-    setDatos(soloCompras ? { cuarentena: [], conteos: [], ordenes: borradores, diferencias: [] }
-      : { cuarentena, conteos, ordenes: borradores, diferencias })
-  }, [sucursal, soloCompras])
+    setDatos({ cuarentena, conteos, ordenes: ordenes.filter((o) => o.estado === 'borrador'), diferencias })
+  }, [sucursal])
 
   useEffect(() => { cargar() }, [cargar])
 

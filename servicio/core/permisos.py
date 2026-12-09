@@ -29,6 +29,7 @@ PERMISOS: dict[str, frozenset[str]] = {
         "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
         "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
         "reclamar_proveedor", "ver_compras", "solicitar_compra", "configurar_reposicion", "autorizar_reposicion",
+        "ver_pedidos_compras",
         # Incremento 3 · caja y custodia: además cierra el turno de otra persona (relevo, ausencia).
         "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno",
     }),
@@ -37,8 +38,8 @@ PERMISOS: dict[str, frozenset[str]] = {
     "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras"}),
-    # Encargado de compras (Enrique): recibe las solicitudes de los locales y las convierte en órdenes.
-    "compras": frozenset({"ver", "ver_compras", "gestionar_proveedores", "crear_orden", "aprobar_orden", "solicitar_compra"}),
+    # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
+    "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras"}),
 }
 
 
