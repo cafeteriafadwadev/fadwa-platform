@@ -1,0 +1,187 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../../lib/api.js'
+import { factorValido } from '../../lib/bodega.js'
+import { fechaChile, pesos } from '../../lib/formato.js'
+
+const BASE = '/cafeteria/abastecimiento'
+const CAMINO = { directo: 'Directo al proveedor', compras: 'Por el encargado de compras' }
+const cifra = (v) => Number(v).toLocaleString('es-CL', { maximumFractionDigits: 2 })
+
+function leer(ruta) {
+  return api(ruta).then((r) => (r.estado === 200 ? r.datos : [])).catch(() => [])
+}
+
+// Compra sugerida: lo que bajó de su mínimo, hasta su nivel ideal, descontando lo ya pedido. El administrador
+// del local la valida, cambia o quita (0 = no pedir) y la autoriza: lo directo sale como orden aprobada al
+// proveedor (contabilidad la ve) y lo demás como solicitud al encargado de compras.
+export function Sugerencia({ sucursal, autoriza, ejecutar, version }) {
+  const [filas, setFilas] = useState(null)
+  const [cantidades, setCantidades] = useState({})
+  const intento = useRef(crypto.randomUUID())
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    const s = await leer(`${BASE}/${sucursal}/sugerencia`)
+    setFilas(s)
+    setCantidades(Object.fromEntries(s.map((x) => [x.insumo_id, String(Number(x.sugerido))])))
+  }, [sucursal])
+
+  useEffect(() => { cargar() }, [cargar, version])
+
+  const lineas = (filas || []).map((x) => ({ insumo_id: x.insumo_id, cantidad: Number(String(cantidades[x.insumo_id] ?? '').replace(',', '.')) }))
+  const validas = lineas.length > 0 && lineas.every((l) => Number.isFinite(l.cantidad) && l.cantidad >= 0) && lineas.some((l) => l.cantidad > 0)
+
+  async function autorizar() {
+    const ok = await ejecutar(`sugerencia:${intento.current}`, `${BASE}/${sucursal}/sugerencia/autorizacion`, { lineas },
+      (d) => `Autorizado: ${d.ordenes.length} pedido(s) directo(s) al proveedor${d.solicitud_id ? ' y una solicitud al encargado de compras' : ''}. Contabilidad ya lo ve.`)
+    if (ok) intento.current = crypto.randomUUID()
+    await cargar()
+  }
+
+  return (
+    <section className="panel bloque">
+      <h2>Compra sugerida</h2>
+      <p className="chico">Lo que quedó en su mínimo o más abajo, hasta su nivel ideal, descontando lo que ya está pedido. Es una sugerencia: revisa las cantidades antes de autorizar.</p>
+      {filas === null && <p className="chico">Calculando…</p>}
+      {filas && filas.length === 0 && <p className="chico">Nada bajo su mínimo. Si falta configurar insumos, hazlo en «Mínimos y nivel ideal».</p>}
+      {filas && filas.length > 0 && (
+        <table className="tabla">
+          <thead><tr><th>Insumo</th><th>Queda / mínimo / ideal</th><th>Ya pedido</th><th>Camino</th><th>Pedir (unidades de compra)</th></tr></thead>
+          <tbody>
+            {filas.map((x) => (
+              <tr key={x.insumo_id}>
+                <td>{x.nombre}</td>
+                <td>{cifra(x.disponible)} / {cifra(x.minimo)} / {cifra(x.objetivo)} {x.unidad}</td>
+                <td>{Number(x.en_camino) ? cifra(x.en_camino) : '—'}</td>
+                <td>{CAMINO[x.canal]}{x.proveedor && <div className="chico">{x.proveedor}</div>}</td>
+                <td>
+                  {autoriza
+                    ? <input aria-label={`Cantidad de ${x.nombre}`} inputMode="decimal" value={cantidades[x.insumo_id] ?? ''} style={{ maxWidth: 90 }}
+                        onChange={(e) => setCantidades((c) => ({ ...c, [x.insumo_id]: e.target.value }))} />
+                    : cifra(x.sugerido)}
+                  {autoriza && String(Number(x.sugerido)) !== String(cantidades[x.insumo_id]) && <div className="chico">sugerido {cifra(x.sugerido)}</div>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {autoriza && filas && filas.length > 0 && (
+        <div><button className="primario" disabled={!validas} onClick={autorizar}>Autorizar pedido</button></div>
+      )}
+    </section>
+  )
+}
+
+export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
+  const [config, setConfig] = useState([])
+  const [proveedores, setProveedores] = useState([])
+  const [f, setF] = useState({ insumo_id: '', minimo: '', objetivo: '', factor_compra: '1', canal: 'compras', proveedor_id: '' })
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    const [c, p] = await Promise.all([leer(`${BASE}/${sucursal}/reposicion`), leer(`${BASE}/${sucursal}/proveedores`)])
+    setConfig(c)
+    setProveedores(p)
+  }, [sucursal])
+
+  useEffect(() => { cargar() }, [cargar])
+
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const n = (v) => Number(String(v).replace(',', '.'))
+  const unidad = (insumos.find((x) => x.insumo_id === f.insumo_id) || {}).unidad || ''
+  const valida = f.insumo_id && f.minimo !== '' && n(f.minimo) >= 0 && n(f.objetivo) > 0 && n(f.objetivo) >= n(f.minimo) &&
+    factorValido(f.factor_compra) !== null && (f.canal === 'compras' || f.proveedor_id)
+
+  function editar(x) {
+    setF({ insumo_id: x.insumo_id, minimo: String(Number(x.minimo)), objetivo: String(Number(x.objetivo)),
+      factor_compra: String(Number(x.factor_compra)), canal: x.canal, proveedor_id: x.proveedor_id || '' })
+  }
+
+  async function guardar() {
+    const cuerpo = { minimo: n(f.minimo), objetivo: n(f.objetivo), factor_compra: factorValido(f.factor_compra), canal: f.canal,
+      proveedor_id: f.canal === 'directo' ? f.proveedor_id : null }
+    const ok = await ejecutar(`reposicion:${f.insumo_id}`, `${BASE}/${sucursal}/reposicion/${f.insumo_id}`, cuerpo, 'Guardado.')
+    if (ok) { setF((x) => ({ ...x, insumo_id: '', minimo: '', objetivo: '' })); await cargar(); if (alGuardar) alGuardar() }
+  }
+
+  return (
+    <section className="panel bloque">
+      <h2>Mínimos y nivel ideal</h2>
+      <p className="chico">Cantidades en la unidad del insumo. «Cada unidad de compra trae» convierte el pedido: por ejemplo, una caja de leche trae 12000 ml.</p>
+      <div className="campos">
+        <label>Insumo
+          <select value={f.insumo_id} onChange={set('insumo_id')}>
+            <option value="">Elegir…</option>
+            {insumos.map((x) => <option key={x.insumo_id} value={x.insumo_id}>{x.nombre}</option>)}
+          </select>
+        </label>
+        <label>Mínimo {unidad}<input inputMode="decimal" value={f.minimo} onChange={set('minimo')} /></label>
+        <label>Nivel ideal {unidad}<input inputMode="decimal" value={f.objetivo} onChange={set('objetivo')} /></label>
+        <label>Cada unidad de compra trae<input inputMode="decimal" value={f.factor_compra} onChange={set('factor_compra')} /></label>
+        <label>Camino
+          <select value={f.canal} onChange={set('canal')}>
+            <option value="compras">Por el encargado de compras</option>
+            <option value="directo">Directo al proveedor</option>
+          </select>
+        </label>
+        {f.canal === 'directo' && (
+          <label>Proveedor habitual
+            <select value={f.proveedor_id} onChange={set('proveedor_id')}>
+              <option value="">Elegir…</option>
+              {proveedores.map((p) => <option key={p.proveedor_id} value={p.proveedor_id}>{p.razon_social}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {f.minimo !== '' && f.objetivo !== '' && n(f.objetivo) < n(f.minimo) && <p className="alerta chico">El nivel ideal no puede ser menor que el mínimo.</p>}
+      <div><button className="primario" disabled={!valida} onClick={guardar}>Guardar</button></div>
+      {config.length > 0 && (
+        <table className="tabla">
+          <thead><tr><th>Insumo</th><th>Mínimo / ideal</th><th>Trae</th><th>Camino</th><th /></tr></thead>
+          <tbody>
+            {config.map((x) => (
+              <tr key={x.insumo_id}>
+                <td>{x.nombre}</td>
+                <td>{cifra(x.minimo)} / {cifra(x.objetivo)} {x.unidad}</td>
+                <td>{cifra(x.factor_compra)} {x.unidad}</td>
+                <td>{CAMINO[x.canal]}{x.proveedor && <div className="chico">{x.proveedor}</div>}</td>
+                <td><button onClick={() => editar(x)}>Cambiar</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+// Contabilidad: pedidos directos de los locales y órdenes que generó el encargado de compras.
+export function PedidosContabilidad({ version }) {
+  const [filas, setFilas] = useState([])
+  useEffect(() => { leer(`${BASE}/pedidos-contabilidad`).then(setFilas) }, [version])
+  return (
+    <section className="panel bloque">
+      <h2>Pedidos informados a contabilidad</h2>
+      {filas.length === 0 && <p className="chico">Todavía no hay pedidos.</p>}
+      {filas.length > 0 && (
+        <table className="tabla">
+          <thead><tr><th>Fecha</th><th>Proveedor</th><th>Camino</th><th>Estado</th><th>Monto estimado</th></tr></thead>
+          <tbody>
+            {filas.map((p) => (
+              <tr key={p.orden_id}>
+                <td>{fechaChile(p.creado_en)}<div className="chico">{p.sucursal_id} · {p.pedido_por}</div></td>
+                <td>{p.proveedor}</td>
+                <td>{CAMINO[p.canal]}{p.origen === 'sugerida' && <div className="chico">desde la sugerencia</div>}</td>
+                <td>{p.estado}</td>
+                <td>{p.monto_estimado_clp === null || p.monto_estimado_clp === undefined ? 'sin precio' : pesos(Number(p.monto_estimado_clp))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}

@@ -12,7 +12,7 @@ de la idempotencia, evidencia de solo inserción y eventos en la bandeja de sali
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 from .. import documento, importacion_productos as importacion
 from ..core.permisos import Actor, NoEncontrado
@@ -101,22 +101,29 @@ class Abastecimiento(Nucleo):
             return self._ejecutar(empresa_id, clave, "crear_orden",
                                   {"sucursal": sucursal_id, "proveedor": proveedor_id, "lineas": lineas}, operacion)
 
-    def _insertar_orden(self, actor, empresa_id, sucursal_id, proveedor_id, lineas, solicitud_id=None) -> str:
+    def _insertar_orden(self, actor, empresa_id, sucursal_id, proveedor_id, lineas, solicitud_id=None, *,
+                        canal: str | None = None, origen: str = "manual") -> str:
+        """Orden en borrador. Canal: «compras» si nace de una solicitud o la crea el encargado de compras;
+        si no, «directo» (el administrador del local pide al proveedor)."""
         if not self.c.execute("SELECT 1 FROM proveedores WHERE empresa_id = %s AND id = %s", (empresa_id, proveedor_id)).fetchone():
             raise NoEncontrado("recurso no encontrado")
+        if canal is None:
+            canal = "compras" if solicitud_id or any(m.rol == "compras" for m in actor.membresias) else "directo"
         orden_id = _id("OC")
-        self.c.execute("INSERT INTO ordenes_compra (empresa_id, id, sucursal_id, proveedor_id, creado_por, solicitud_id) "
-                       "VALUES (%s, %s, %s, %s, %s, %s)",
-                       (empresa_id, orden_id, sucursal_id, proveedor_id, actor.usuario_id, solicitud_id))
+        self.c.execute("INSERT INTO ordenes_compra (empresa_id, id, sucursal_id, proveedor_id, creado_por, solicitud_id, canal, origen) "
+                       "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                       (empresa_id, orden_id, sucursal_id, proveedor_id, actor.usuario_id, solicitud_id, canal, origen))
         for n, l in enumerate(lineas, start=1):
             precio = l.get("precio_unitario_clp")
+            sugerida = l.get("cantidad_sugerida")
             self.c.execute(
-                "INSERT INTO orden_lineas (empresa_id, orden_id, linea, insumo_id, cantidad, precio_unitario_clp) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
+                "INSERT INTO orden_lineas (empresa_id, orden_id, linea, insumo_id, cantidad, precio_unitario_clp, cantidad_sugerida) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 (empresa_id, orden_id, n, l["insumo_id"], _dec(l["cantidad"], "cantidad", Decimal("0.000001")),
-                 None if precio in (None, "") else _dec(precio, "precio")),
+                 None if precio in (None, "") else _dec(precio, "precio"), None if sugerida is None else _dec(sugerida, "sugerida")),
             )
-        self._auditar(actor, empresa_id, sucursal_id, "crear_orden", "orden", orden_id, datos={"solicitud": solicitud_id})
+        self._auditar(actor, empresa_id, sucursal_id, "crear_orden", "orden", orden_id,
+                      datos={"solicitud": solicitud_id, "canal": canal, "origen": origen})
         return orden_id
 
     # ------------------------------------------------------------------ solicitud de compra (RF-031)
@@ -133,17 +140,169 @@ class Abastecimiento(Nucleo):
         motivo = (motivo or "").strip()
         with self.c.transaction():
             def operacion():
-                solicitud_id = _id("SOL")
-                self.c.execute("INSERT INTO solicitudes_compra (empresa_id, id, sucursal_id, motivo, solicitado_por) "
-                               "VALUES (%s, %s, %s, %s, %s)", (empresa_id, solicitud_id, sucursal_id, motivo, actor.usuario_id))
-                for n, (insumo, cantidad) in enumerate(zip(insumos, cantidades), start=1):
-                    self.c.execute("INSERT INTO solicitud_lineas (empresa_id, solicitud_id, linea, insumo_id, cantidad) "
-                                   "VALUES (%s, %s, %s, %s, %s)", (empresa_id, solicitud_id, n, insumo, cantidad))
-                self._auditar(actor, empresa_id, sucursal_id, "solicitar_compra", "solicitud", solicitud_id, motivo=motivo)
+                solicitud_id = self._insertar_solicitud(actor, empresa_id, sucursal_id, motivo,
+                                                        [{"insumo_id": i, "cantidad": q} for i, q in zip(insumos, cantidades)])
                 return {"solicitud_id": solicitud_id, "estado": "pendiente"}
 
             return self._ejecutar(empresa_id, clave, "solicitar_compra",
                                   {"sucursal": sucursal_id, "lineas": lineas, "motivo": motivo}, operacion)
+
+    def _insertar_solicitud(self, actor, empresa_id, sucursal_id, motivo, lineas, origen="manual") -> str:
+        solicitud_id = _id("SOL")
+        self.c.execute("INSERT INTO solicitudes_compra (empresa_id, id, sucursal_id, motivo, solicitado_por, origen) "
+                       "VALUES (%s, %s, %s, %s, %s, %s)", (empresa_id, solicitud_id, sucursal_id, motivo, actor.usuario_id, origen))
+        for n, l in enumerate(lineas, start=1):
+            self.c.execute("INSERT INTO solicitud_lineas (empresa_id, solicitud_id, linea, insumo_id, cantidad, cantidad_sugerida) "
+                           "VALUES (%s, %s, %s, %s, %s, %s)",
+                           (empresa_id, solicitud_id, n, l["insumo_id"], l["cantidad"], l.get("cantidad_sugerida")))
+        self._auditar(actor, empresa_id, sucursal_id, "solicitar_compra", "solicitud", solicitud_id, motivo=motivo,
+                      datos={"origen": origen})
+        return solicitud_id
+
+    # ------------------------------------------------------------------ reposición sugerida
+    def configurar_reposicion(self, actor: Actor, empresa_id: str, sucursal_id: str, insumo_id: str, *, minimo, objetivo,
+                              canal: str, proveedor_id: str | None = None, factor_compra=1) -> dict:
+        """Mínimo y nivel ideal en la unidad del insumo; `factor_compra` = unidades del insumo que trae una
+        unidad de compra (p. ej. 1 caja de leche = 12000 ml). Canal directo exige proveedor habitual."""
+        actor.exigir("configurar_reposicion", empresa_id, sucursal_id)
+        if canal not in ("directo", "compras"):
+            raise TransicionInvalida("canal: directo o compras")
+        mn, ob = _dec(minimo, "mínimo"), _dec(objetivo, "nivel ideal", Decimal("0.000001"))
+        factor = _dec(factor_compra, "factor", Decimal("0.000001"))
+        if ob < mn:
+            raise TransicionInvalida("el nivel ideal no puede ser menor que el mínimo")
+        proveedor_id = proveedor_id or None
+        if canal == "directo" and not proveedor_id:
+            raise TransicionInvalida("un insumo que se pide directo necesita su proveedor habitual")
+        with self.c.transaction():
+            for tabla, valor in (("insumos", insumo_id), ("proveedores", proveedor_id)):
+                if valor and not self.c.execute(f"SELECT 1 FROM {tabla} WHERE empresa_id = %s AND id = %s",
+                                                (empresa_id, valor)).fetchone():
+                    raise NoEncontrado("recurso no encontrado")
+            antes = self.c.execute("SELECT minimo, objetivo, factor_compra, canal, proveedor_id FROM cafeteria_reposicion "
+                                   "WHERE empresa_id = %s AND sucursal_id = %s AND insumo_id = %s FOR UPDATE",
+                                   (empresa_id, sucursal_id, insumo_id)).fetchone()
+            self.c.execute(
+                "INSERT INTO cafeteria_reposicion (empresa_id, sucursal_id, insumo_id, minimo, objetivo, factor_compra, canal, "
+                "proveedor_id, actualizado_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (empresa_id, sucursal_id, insumo_id) DO UPDATE SET minimo = EXCLUDED.minimo, objetivo = EXCLUDED.objetivo, "
+                "factor_compra = EXCLUDED.factor_compra, canal = EXCLUDED.canal, proveedor_id = EXCLUDED.proveedor_id, "
+                "actualizado_por = EXCLUDED.actualizado_por, actualizado_en = clock_timestamp()",
+                (empresa_id, sucursal_id, insumo_id, mn, ob, factor, canal, proveedor_id, actor.usuario_id))
+            self._auditar(actor, empresa_id, sucursal_id, "configurar_reposicion", "insumo", insumo_id,
+                          datos={"antes": antes, "minimo": mn, "objetivo": ob, "factor": factor, "canal": canal,
+                                 "proveedor": proveedor_id})
+        return {"insumo_id": insumo_id, "minimo": mn, "objetivo": ob, "factor_compra": factor, "canal": canal,
+                "proveedor_id": proveedor_id}
+
+    def reposicion(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT r.insumo_id, i.nombre, i.unidad, r.minimo, r.objetivo, r.factor_compra, r.canal, r.proveedor_id, p.razon_social "
+            "FROM cafeteria_reposicion r JOIN insumos i ON i.empresa_id = r.empresa_id AND i.id = r.insumo_id "
+            "LEFT JOIN proveedores p ON p.empresa_id = r.empresa_id AND p.id = r.proveedor_id "
+            "WHERE r.empresa_id = %s AND r.sucursal_id = %s ORDER BY i.nombre", (empresa_id, sucursal_id)).fetchall()
+        return [dict(zip(("insumo_id", "nombre", "unidad", "minimo", "objetivo", "factor_compra", "canal", "proveedor_id",
+                          "proveedor"), f)) for f in filas]
+
+    def sugerencia_compra(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Lo que conviene pedir: por cada insumo configurado que quedó en su mínimo o bajo él, lo que falta
+        para llegar al nivel ideal descontando lo ya pedido y no recibido, en unidades de compra
+        (redondeado hacia arriba). El saldo es lo que llegó menos lo que se usó (kardex), sin lo vencido.
+        Solo sugiere: nunca bloquea ventas ni pedidos (RF-073 retirado)."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        saldos = {e["insumo_id"]: e for e in self.existencias(actor, empresa_id, sucursal_id)}
+        en_camino = dict(self.c.execute(
+            "SELECT x.insumo_id, sum(x.q) FROM ("
+            " SELECT ol.insumo_id, GREATEST(ol.cantidad - COALESCE((SELECT sum(rl.cantidad_conforme + rl.cantidad_cuarentena) "
+            "   FROM recepciones r JOIN recepcion_lineas rl ON rl.empresa_id = r.empresa_id AND rl.recepcion_id = r.id "
+            "   WHERE r.empresa_id = o.empresa_id AND r.orden_id = o.id AND rl.orden_linea = ol.linea), 0), 0) AS q "
+            " FROM ordenes_compra o JOIN orden_lineas ol ON ol.empresa_id = o.empresa_id AND ol.orden_id = o.id "
+            " WHERE o.empresa_id = %s AND o.sucursal_id = %s AND o.estado IN ('borrador', 'aprobada', 'parcial') "
+            " UNION ALL SELECT sl.insumo_id, sl.cantidad FROM solicitudes_compra s JOIN solicitud_lineas sl "
+            "   ON sl.empresa_id = s.empresa_id AND sl.solicitud_id = s.id "
+            " WHERE s.empresa_id = %s AND s.sucursal_id = %s AND s.estado = 'pendiente') x GROUP BY x.insumo_id",
+            (empresa_id, sucursal_id, empresa_id, sucursal_id)).fetchall())
+        sugerencias = []
+        for r in self.reposicion(actor, empresa_id, sucursal_id):
+            e = saldos.get(r["insumo_id"])
+            if e is None:
+                continue
+            disponible = Decimal(e["saldo"]) - Decimal(e["vencido_con_saldo"])
+            if disponible > r["minimo"]:
+                continue
+            pedido = Decimal(en_camino.get(r["insumo_id"]) or 0)  # unidades de compra
+            falta = r["objetivo"] - disponible - pedido * r["factor_compra"]
+            if falta <= 0:
+                continue
+            sugerido = (falta / r["factor_compra"]).to_integral_value(rounding=ROUND_CEILING)
+            sugerencias.append({**r, "disponible": disponible, "en_camino": pedido, "sugerido": sugerido})
+        return sugerencias
+
+    def autorizar_sugerencia(self, actor: Actor, empresa_id: str, sucursal_id: str, lineas: list[dict], *,
+                             clave: str | None = None) -> dict:
+        """El administrador del local valida o cambia lo sugerido (cantidad 0 = no pedir). Lo directo queda en
+        órdenes aprobadas por proveedor, a la vista de contabilidad; lo demás en una solicitud al encargado de compras."""
+        actor.exigir("autorizar_reposicion", empresa_id, sucursal_id)
+        if not lineas:
+            raise TransicionInvalida("no hay nada que autorizar")
+        with self.c.transaction():
+            def operacion():
+                config = {r["insumo_id"]: r for r in self.reposicion(actor, empresa_id, sucursal_id)}
+                sugerido = {s["insumo_id"]: s["sugerido"] for s in self.sugerencia_compra(actor, empresa_id, sucursal_id)}
+                directas, a_compras, vistos = {}, [], set()
+                for l in lineas:
+                    insumo = l.get("insumo_id")
+                    if insumo in vistos:
+                        raise TransicionInvalida("un insumo va una sola vez")
+                    vistos.add(insumo)
+                    if insumo not in config:
+                        raise TransicionInvalida(f"el insumo {insumo} no tiene reposición configurada en este local")
+                    cantidad = _dec(l.get("cantidad"), "cantidad")
+                    if cantidad == 0:
+                        continue
+                    linea = {"insumo_id": insumo, "cantidad": cantidad, "cantidad_sugerida": sugerido.get(insumo),
+                             "precio_unitario_clp": l.get("precio_unitario_clp")}
+                    if config[insumo]["canal"] == "directo":
+                        directas.setdefault(config[insumo]["proveedor_id"], []).append(linea)
+                    else:
+                        a_compras.append(linea)
+                if not directas and not a_compras:
+                    raise TransicionInvalida("todas las cantidades quedaron en cero")
+                ordenes = []
+                for proveedor_id, ls in directas.items():
+                    orden_id = self._insertar_orden(actor, empresa_id, sucursal_id, proveedor_id, ls, canal="directo",
+                                                    origen="sugerida")
+                    self.c.execute("UPDATE ordenes_compra SET estado = 'aprobada', aprobado_por = %s WHERE empresa_id = %s AND id = %s",
+                                   (actor.usuario_id, empresa_id, orden_id))
+                    self._evento(empresa_id, "pedido_directo_autorizado", orden_id, sucursal_id,
+                                 {"proveedor": proveedor_id, "sucursal": sucursal_id, "autorizado_por": actor.usuario_id,
+                                  "lineas": [{"insumo": x["insumo_id"], "cantidad": x["cantidad"]} for x in ls]})
+                    ordenes.append({"orden_id": orden_id, "proveedor_id": proveedor_id, "estado": "aprobada"})
+                solicitud_id = None
+                if a_compras:
+                    solicitud_id = self._insertar_solicitud(actor, empresa_id, sucursal_id, "reposición sugerida", a_compras,
+                                                            origen="sugerida")
+                self._auditar(actor, empresa_id, sucursal_id, "autorizar_sugerencia", "sucursal", sucursal_id,
+                              datos={"ordenes": [o["orden_id"] for o in ordenes], "solicitud": solicitud_id})
+                return {"ordenes": ordenes, "solicitud_id": solicitud_id}
+
+            return self._ejecutar(empresa_id, clave, "autorizar_sugerencia", {"sucursal": sucursal_id, "lineas": lineas},
+                                  operacion)
+
+    def pedidos_para_contabilidad(self, actor: Actor, empresa_id: str) -> list[dict]:
+        """Para contabilidad (últimos 100): los pedidos directos de los locales al proveedor y las órdenes que el
+        encargado de compras generó desde una solicitud. Monto estimado desconocido si falta algún precio."""
+        actor.exigir("ver_compras", empresa_id, None)
+        filas = self.c.execute(
+            "SELECT o.id, o.sucursal_id, p.razon_social, o.estado, o.canal, o.origen, u.nombre, o.creado_en, "
+            " (SELECT sum(ol.cantidad * ol.precio_unitario_clp) FROM orden_lineas ol WHERE ol.empresa_id = o.empresa_id "
+            "  AND ol.orden_id = o.id HAVING bool_and(ol.precio_unitario_clp IS NOT NULL)) "
+            "FROM ordenes_compra o JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
+            "LEFT JOIN usuarios u ON u.id = o.creado_por WHERE o.empresa_id = %s AND (o.canal = 'directo' OR o.solicitud_id IS NOT NULL) "
+            "ORDER BY o.creado_en DESC LIMIT 100", (empresa_id,)).fetchall()
+        return [{"orden_id": i, "sucursal_id": s, "proveedor": p, "estado": e, "canal": cn, "origen": og, "pedido_por": u,
+                 "creado_en": c, "monto_estimado_clp": m} for i, s, p, e, cn, og, u, c, m in filas]
 
     def _solicitud(self, actor, empresa_id, solicitud_id, accion) -> dict:
         fila = self.c.execute("SELECT sucursal_id, estado FROM solicitudes_compra WHERE empresa_id = %s AND id = %s FOR UPDATE",
@@ -174,6 +333,11 @@ class Abastecimiento(Nucleo):
                                (orden_id, actor.usuario_id, empresa_id, solicitud_id))
                 self._auditar(actor, empresa_id, sol["sucursal_id"], "convertir_solicitud", "solicitud", solicitud_id,
                               datos={"orden": orden_id})
+                # Contabilidad se entera de cada orden que el encargado de compras genera (pedido de Gerencia, 2026-12-09).
+                self._evento(empresa_id, "orden_compra_informada", orden_id, solicitud_id,
+                             {"proveedor": proveedor_id, "sucursal": sol["sucursal_id"], "canal": "compras",
+                              "convertida_por": actor.usuario_id,
+                              "lineas": [{"insumo": x["insumo_id"], "cantidad": x["cantidad"]} for x in definitivas]})
                 return {"solicitud_id": solicitud_id, "estado": "convertida", "orden_id": orden_id}
 
             return self._ejecutar(empresa_id, clave, "convertir_solicitud",
@@ -195,17 +359,18 @@ class Abastecimiento(Nucleo):
         """Solicitudes de la sucursal (las últimas 100) con sus líneas y, si se convirtieron, la orden."""
         actor.exigir("ver", empresa_id, sucursal_id)
         filas = self.c.execute(
-            "SELECT s.id, s.estado, s.motivo, s.solicitado_por, u.nombre, s.creado_en, s.orden_id, s.motivo_rechazo "
+            "SELECT s.id, s.estado, s.motivo, s.solicitado_por, u.nombre, s.creado_en, s.orden_id, s.motivo_rechazo, s.origen "
             "FROM solicitudes_compra s LEFT JOIN usuarios u ON u.id = s.solicitado_por "
             "WHERE s.empresa_id = %s AND s.sucursal_id = %s AND (NOT %s OR s.estado = 'pendiente') "
             "ORDER BY s.creado_en DESC LIMIT 100", (empresa_id, sucursal_id, solo_pendientes)).fetchall()
         resultado = []
-        for sid, estado, motivo, por, nombre, creado, orden, rechazo in filas:
-            lineas = [{"insumo_id": i, "cantidad": c} for i, c in self.c.execute(
-                "SELECT insumo_id, cantidad FROM solicitud_lineas WHERE empresa_id = %s AND solicitud_id = %s ORDER BY linea",
-                (empresa_id, sid)).fetchall()]
+        for sid, estado, motivo, por, nombre, creado, orden, rechazo, origen in filas:
+            lineas = [{"insumo_id": i, "cantidad": c, "cantidad_sugerida": s} for i, c, s in self.c.execute(
+                "SELECT insumo_id, cantidad, cantidad_sugerida FROM solicitud_lineas WHERE empresa_id = %s AND solicitud_id = %s "
+                "ORDER BY linea", (empresa_id, sid)).fetchall()]
             resultado.append({"solicitud_id": sid, "estado": estado, "motivo": motivo, "solicitado_por": nombre or por,
-                              "creado_en": creado, "orden_id": orden, "motivo_rechazo": rechazo, "lineas": lineas})
+                              "creado_en": creado, "orden_id": orden, "motivo_rechazo": rechazo, "origen": origen,
+                              "lineas": lineas})
         return resultado
 
     def _orden(self, actor, empresa_id, orden_id, accion, bloquear=True) -> dict:

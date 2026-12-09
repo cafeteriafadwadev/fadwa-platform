@@ -252,3 +252,22 @@ def test_solicitud_de_compra_por_http_de_bodega_a_orden(clientes):
     assert o.status_code == 200, o.text
     assert o.json()["orden_id"] in [x["orden_id"] for x in adm.get(f"{BASE}/A/ordenes").json()]
     assert adm.post(f"{BASE}/solicitudes/{sol}/rechazo", json={"motivo": "tarde"}).status_code == 409
+
+
+@pytest.mark.rf("RF-031", "RF-004")
+def test_sugerencia_de_compra_por_http(clientes):
+    bod, adm = clientes["bodega-b"], clientes["administra"]
+    prv = _proveedor(clientes)
+    config = {"minimo": 2, "objetivo": 8, "canal": "directo", "proveedor_id": prv}
+    assert bod.post(f"{BASE}/B/reposicion/torta", json=config).status_code == 403
+    assert adm.post(f"{BASE}/B/reposicion/torta", json={**config, "proveedor_id": None}).status_code == 409
+    assert adm.post(f"{BASE}/B/reposicion/torta", json=config).status_code == 200
+    sugerida = bod.get(f"{BASE}/B/sugerencia").json()
+    assert [(s["insumo_id"], float(s["sugerido"])) for s in sugerida] == [("torta", 8)]
+    cuerpo = {"lineas": [{"insumo_id": "torta", "cantidad": 6}]}
+    assert adm.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    assert bod.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h()).status_code == 403
+    r = adm.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h())
+    assert r.status_code == 200 and r.json()["ordenes"][0]["estado"] == "aprobada"
+    assert r.json()["ordenes"][0]["orden_id"] in [p["orden_id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
+    assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403

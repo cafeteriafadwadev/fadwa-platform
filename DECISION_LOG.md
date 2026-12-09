@@ -81,3 +81,12 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Conversión de unidades: el proveedor factura en su unidad (caja, saco) y la bodega recibe en la unidad de compra de la orden. Al asociar un ítem del XML a un insumo se indica cuántas unidades de compra trae una unidad facturada (factor, 1 por defecto, nunca cero). La conciliación y el último precio comparable (RF-025) usan la cantidad y el precio convertidos; la línea de factura conserva cantidad, unidad y precio del documento para auditoría.
 - Cambiar el factor de un ítem es una equivalencia nueva (la tabla es de solo inserción): rige para las facturas siguientes y el historial muestra quién lo cambió.
 - Reversión: `servicio/migraciones/reversiones/0110_cafeteria_solicitud_compra_unidades.sql`, probada.
+
+## ADR-0009 · Compra sugerida por reposición y dos caminos de pedido
+
+- Estado: PROPUESTO con el Incremento 2 (RF-031, RF-020), a pedido de Gerencia del 2026-12-09.
+- Por sucursal e insumo, Administración o Gerencia configuran mínimo, nivel ideal (unidad del insumo), cuánto trae una unidad de compra, el camino y el proveedor habitual.
+- La sugerencia se calcula, no se guarda: saldo del kardex (lo que llegó menos lo que se usó) sin lo vencido; si queda en el mínimo o bajo él, sugiere lo que falta para el nivel ideal, descontando órdenes abiertas no recibidas y solicitudes pendientes, en unidades de compra redondeadas hacia arriba. Solo sugiere: no bloquea ventas ni pedidos (RF-073 retirado).
+- El administrador del local valida, cambia o pone en cero cada cantidad y autoriza. Camino «directo» (pastelería: Suk, Bidfood y otros): una orden aprobada por proveedor, con aviso `pedido_directo_autorizado` a contabilidad. Camino «compras» (verduras, congelados y otros): una solicitud al encargado de compras. Se guarda lo sugerido junto a lo autorizado.
+- Rol nuevo `compras` (encargado de compras, Enrique): ve, gestiona proveedores, convierte solicitudes en órdenes y las aprueba; usa segundo factor. Cada orden que convierte deja el aviso `orden_compra_informada` a contabilidad. Finanzas, Administración, Gerencia y Auditoría ven ambos en «Pedidos informados a contabilidad». El envío real del aviso (correo o WhatsApp) queda para el adaptador de notificaciones; hoy queda en la bandeja de salida.
+- Reversión: `servicio/migraciones/reversiones/0111_cafeteria_reposicion_sugerida.sql`, probada (exige quitar antes las membresías `compras`).

@@ -357,3 +357,40 @@ def rechazar_solicitud(solicitud_id: str, datos: dict = Body(...), sesion=Depend
                        conexion=Depends(comun.conexion)) -> dict:
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.rechazar_solicitud(actor, empresa, solicitud_id, datos.get("motivo", ""))
+
+
+# ---------------------------------------------------------------- reposición sugerida
+@router.get("/{sucursal_id}/reposicion")
+def reposicion(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.reposicion(actor, empresa, sucursal_id)
+
+
+@router.post("/{sucursal_id}/reposicion/{insumo_id}")
+def configurar_reposicion(sucursal_id: str, insumo_id: str, datos: dict = Body(...), sesion=Depends(comun.requerir_sesion),
+                          conexion=Depends(comun.conexion)) -> dict:
+    """Configuración (repetirla deja el mismo resultado)."""
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.configurar_reposicion(actor, empresa, sucursal_id, insumo_id, minimo=datos.get("minimo"),
+                                       objetivo=datos.get("objetivo"), canal=datos.get("canal", ""),
+                                       proveedor_id=datos.get("proveedor_id"), factor_compra=datos.get("factor_compra", 1))
+
+
+@router.get("/{sucursal_id}/sugerencia")
+def sugerencia_compra(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.sugerencia_compra(actor, empresa, sucursal_id)
+
+
+@router.post("/{sucursal_id}/sugerencia/autorizacion")
+def autorizar_sugerencia(sucursal_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                         sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.autorizar_sugerencia(actor, empresa, sucursal_id, datos.get("lineas", []), clave=clave)
+
+
+@router.get("/pedidos-contabilidad")
+def pedidos_para_contabilidad(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.pedidos_para_contabilidad(actor, empresa)

@@ -4,13 +4,13 @@
 const PANTALLAS = [
   { ruta: '/caja', nombre: 'Caja', roles: ['caja', 'administracion', 'gerencia'] },
   { ruta: '/cocina', nombre: 'Cocina', roles: ['produccion', 'administracion', 'gerencia'] },
-  { ruta: '/bodega', nombre: 'Bodega', roles: ['bodega', 'caja', 'produccion', 'administracion', 'gerencia', 'finanzas'] },
+  { ruta: '/bodega', nombre: 'Bodega', roles: ['bodega', 'caja', 'produccion', 'administracion', 'gerencia', 'finanzas', 'compras'] },
 ]
 
 export function pantallaInicial(roles = []) {
   if (roles.includes('caja')) return '/caja'
   if (roles.includes('produccion')) return '/cocina'
-  if (roles.includes('bodega') || roles.includes('finanzas')) return '/bodega'
+  if (roles.includes('bodega') || roles.includes('finanzas') || roles.includes('compras')) return '/bodega'
   return '/caja'
 }
 

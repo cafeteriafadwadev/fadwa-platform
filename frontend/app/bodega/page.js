@@ -8,6 +8,7 @@ import { mensajeError } from '../../lib/mensajes.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
+import { ConfigReposicion, Sugerencia } from './reposicion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -17,12 +18,15 @@ const BASE = '/cafeteria/abastecimiento'
 export default function Bodega() {
   const { ambito, sucursal, setSucursal, error: errorAmbito, salir } = useAmbito()
   const [pestana, setPestana] = useState('existencias')
+  const [versionReposicion, setVersionReposicion] = useState(0)
   const [existencias, setExistencias] = useState(null) // null: todavía cargando
   const [aviso, setAviso] = useState({ tipo: '', texto: '' })
   const [sinRed, setSinRed] = useState(false)
   const administra = !!ambito && ambito.roles.includes('administracion')
   const compras = !!ambito && ['administracion', 'gerencia', 'finanzas'].some((r) => ambito.roles.includes(r))
-  const pide = !!ambito && ['bodega', 'produccion', 'administracion'].some((r) => ambito.roles.includes(r))
+  const pide = !!ambito && ['bodega', 'produccion', 'administracion', 'compras'].some((r) => ambito.roles.includes(r))
+  const configura = !!ambito && ['administracion', 'gerencia'].some((r) => ambito.roles.includes(r))
+  const encargaCompras = !!ambito && ambito.roles.includes('compras')
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -60,9 +64,9 @@ export default function Bodega() {
 
   const pestanas = [
     ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
-    ...(pide ? [['pedir', 'Pedir compra']] : []),
+    ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas']] : []),
-    ...(administra ? [['aprobar', 'Por aprobar']] : []),
+    ...(administra || encargaCompras ? [['aprobar', 'Por aprobar']] : []),
   ]
 
   return (
@@ -84,9 +88,15 @@ export default function Bodega() {
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
-        {existencias !== null && pestana === 'pedir' && pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {existencias !== null && pestana === 'pedir' && (pide || configura) && (
+          <div className="bloque">
+            <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion} />
+            {configura && <ConfigReposicion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} alGuardar={() => setVersionReposicion((v) => v + 1)} />}
+            {pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+          </div>
+        )}
         {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
-        {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {existencias !== null && pestana === 'aprobar' && (administra || encargaCompras) && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} soloCompras={!administra} />}
       </main>
     </>
   )
@@ -320,7 +330,8 @@ function Decision({ etiqueta, opciones, onDecidir }) {
   )
 }
 
-function PorAprobar({ sucursal, insumos, ejecutar }) {
+// soloCompras: el encargado de compras ve solo órdenes y solicitudes (cuarentena, conteos y diferencias son de Administración).
+function PorAprobar({ sucursal, insumos, ejecutar, soloCompras = false }) {
   const [datos, setDatos] = useState({ cuarentena: [], conteos: [], ordenes: [], diferencias: [] })
 
   const cargar = useCallback(async () => {
@@ -329,8 +340,10 @@ function PorAprobar({ sucursal, insumos, ejecutar }) {
     const [cuarentena, conteos, ordenes, diferencias] = await Promise.all([
       leer(`${BASE}/${sucursal}/cuarentena`), leer(`${BASE}/${sucursal}/conteos`), leer(`${BASE}/${sucursal}/ordenes`), leer(`${BASE}/diferencias`),
     ])
-    setDatos({ cuarentena, conteos, ordenes: ordenes.filter((o) => o.estado === 'borrador'), diferencias })
-  }, [sucursal])
+    const borradores = ordenes.filter((o) => o.estado === 'borrador')
+    setDatos(soloCompras ? { cuarentena: [], conteos: [], ordenes: borradores, diferencias: [] }
+      : { cuarentena, conteos, ordenes: borradores, diferencias })
+  }, [sucursal, soloCompras])
 
   useEffect(() => { cargar() }, [cargar])
 
