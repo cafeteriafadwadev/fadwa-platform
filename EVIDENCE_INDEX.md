@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-09 00:21 | fa32d16 (rama inc2/solicitud-compra-unidades) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con solicitud de compra y conversión de unidades (RF-031, RF-070) | 146 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261209T002151Z_fa32d167.json` |
+| 2026-12-09 00:16 | fa32d16 (misma rama) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend (corrida anterior, descartada) | 145 PASS, 1 FAIL: `test_importacion_productos::test_dos_lineas_nuevas_con_el_mismo_nombre_se_juntan` se negó a truncar por otra conexión activa a la base de prueba (protección v1-issue-11); el archivo solo pasa al repetirlo y la corrida completa siguiente queda en 146 PASS | sin archivo |
 | 2026-12-08 23:06 | 64c0e1b (rama inc2/reclamos-notas-credito) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con reclamo y nota de crédito (RF-033) | 142 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261208T230639Z_64c0e1b0.json` |
 | 2026-12-05 18:58 | 6adc78f (rama feat/inc3-caja) | local, PostgreSQL 16.15, Python 3.12 | suite completa backend con caja y custodia (Incremento 3) | 136 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261205T185853Z_6adc78f5.json` |
 | 2026-12-05 18:58 | 6adc78f | local, Node 24 | front 32 PASS (6 de turno de caja); next build OK; sin recorrido en navegador | conforme | sin captura |

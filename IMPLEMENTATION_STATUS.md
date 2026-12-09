@@ -1,13 +1,13 @@
 # Estado de implementación
 
-Corte: 2026-12-08, rama `inc2/reclamos-notas-credito` sobre `main` (incluye #155 a #163). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-08, rama `inc2/solicitud-compra-unidades` sobre `main` (incluye #155 a #164). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 142 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
+| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
@@ -69,7 +69,10 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 
 - Reclamo al proveedor y nota de crédito (RF-033, ADR-0007): un reclamo nace de una factura con monto y motivo y se cierra solo con la nota de crédito que lo cubre o con desistimiento de Administración con motivo. La nota de crédito (manual o DTE 61 en el XML del SII) rebaja el saldo de la factura que refiere, nunca más que ese saldo, y no mueve inventario. Evidencia: `evidence/runs/20261208T230639Z_64c0e1b0.json` (142 PASS). Migración `0109` reversible y probada. Sección «Facturas y saldo con proveedores» y «Reclamos abiertos» en Compras y facturas. Recorrido el 2026-12-08: factura de $12.000, reclamo de $2.400, nota de crédito de $13.000 bloqueada por superar el saldo y de $2.400 que cerró el reclamo y dejó saldo $9.600 (`evidence/capturas/20261208_inc2_nota_credito_cierra_reclamo.jpg`).
 
-Pendiente del Incremento 2: conversión de precio por unidad de compra cuando la factura XML trae otra unidad que la recepción; solicitud de compra previa a la orden; plazos sanitarios definitivos (VT-07).
+- Solicitud de compra previa a la orden (RF-031, ADR-0008): pestaña «Pedir compra» para bodega, producción y administración; Administración la convierte en orden en borrador o la rechaza con motivo en «Por aprobar». Recorrido el 2026-12-08: bodega pidió 24 de leche y Administración la convirtió en orden (`evidence/capturas/20261208_inc2_solicitud_convertida_en_orden.jpg`).
+- Conversión de unidades de la factura (RF-070, ADR-0008): al asociar un ítem del XML se indica cuántas unidades de compra trae una unidad facturada; la conciliación y el precio comparable quedan en la unidad recibida y la línea conserva cantidad, unidad y precio del documento. Migración `0110` reversible y probada. Evidencia: `evidence/runs/20261209T002151Z_fa32d167.json` (146 PASS).
+
+Pendiente del Incremento 2: plazos sanitarios definitivos (VT-07, decisión de Gerencia).
 
 ## Incremento 3 · caja y custodia (RF-040)
 

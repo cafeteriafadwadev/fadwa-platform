@@ -73,3 +73,11 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Permisos: `reclamar_proveedor` (administración y finanzas), `ver_compras` (además gerencia y auditoría), desistir con `aprobar_diferencia` (administración).
 - Pendiente: pagos al proveedor y cuentas por pagar (Incremento 3, finanzas).
 - Reversión: `servicio/migraciones/reversiones/0109_cafeteria_reclamos_notas_credito.sql`, probada.
+
+## ADR-0008 · Solicitud de compra que ordena sin bloquear, y factor de unidad por ítem del proveedor
+
+- Estado: PROPUESTO con el Incremento 2 (RF-031, RF-070).
+- Solicitud de compra: bodega, producción o administración piden insumos por sucursal. Administración la convierte en una orden en borrador (elige proveedor, puede ajustar cantidades y precios) o la rechaza con motivo. La solicitud resuelta no cambia (trigger) y la orden guarda de qué solicitud nació. Crear una orden sin solicitud sigue permitido: la solicitud ordena el pedido, no lo bloquea (coherente con el retiro de RF-073).
+- Conversión de unidades: el proveedor factura en su unidad (caja, saco) y la bodega recibe en la unidad de compra de la orden. Al asociar un ítem del XML a un insumo se indica cuántas unidades de compra trae una unidad facturada (factor, 1 por defecto, nunca cero). La conciliación y el último precio comparable (RF-025) usan la cantidad y el precio convertidos; la línea de factura conserva cantidad, unidad y precio del documento para auditoría.
+- Cambiar el factor de un ítem es una equivalencia nueva (la tabla es de solo inserción): rige para las facturas siguientes y el historial muestra quién lo cambió.
+- Reversión: `servicio/migraciones/reversiones/0110_cafeteria_solicitud_compra_unidades.sql`, probada.
