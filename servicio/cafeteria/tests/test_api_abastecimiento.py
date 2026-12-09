@@ -159,7 +159,7 @@ def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_expo
     """Exigencia sanitaria: toda lectura queda (dentro o fuera de rango) con fecha, hora, equipo y
     responsable; no se edita ni se borra; una corrección es otra lectura enlazada con motivo;
     el período se consulta y se exporta a planilla para una fiscalización."""
-    from datetime import date
+    from servicio.cafeteria import lotes
 
     bod, adm = clientes["bodega-a"], clientes["administra"]
     base = {"equipo": "=vitrina 2", "minimo_c": 0, "maximo_c": 5, "temporada": "verano"}
@@ -175,7 +175,7 @@ def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_expo
                                                            headers=clave).json()
     assert bod.post(ruta, json={"temperatura_c": 4, "motivo": "otra"}, headers=h()).status_code == 409
     assert clientes["bodega-b"].post(ruta, json={"temperatura_c": 4, "motivo": "x"}, headers=h()).status_code in (403, 404)
-    hoy = date.today().isoformat()
+    hoy = lotes.hoy().isoformat()  # fecha de Chile, como la registra el servicio (en CI el reloj está en UTC)
     historial = adm.get(f"{BASE}/A/temperaturas", params={"desde": "2020-01-01", "hasta": "2020-12-31"})
     assert historial.status_code == 200 and historial.json() == []
     filas = bod.get(f"{BASE}/A/temperaturas", params={"desde": "2026-01-01", "hasta": "2099-01-01"})
