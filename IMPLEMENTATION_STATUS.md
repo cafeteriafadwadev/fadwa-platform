@@ -84,4 +84,6 @@ Pendiente del Incremento 2: plazos sanitarios definitivos (VT-07, decisión de G
 - Pantalla: pestaña «Turno de caja» dentro de `/caja` (`frontend/app/caja/turno.js`, validación en `frontend/lib/turno.js`), sin nuevo ítem de menú.
 - Pruebas: `servicio/cafeteria/tests/test_caja.py` (12, incluye doble apertura simultánea y cobro simultáneo con el cierre), `servicio/cafeteria/tests/test_api_caja.py` (3) y `frontend/tests/turno.test.mjs` (6).
 
-Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada, subtotal Getnet por turno (VT-03), depósitos y conciliación de custodia (SDD-11, RF-074) y el aviso por WhatsApp del retiro (RF-078, D-12).
+- Cierre diario con reapertura autorizada (ADR-0010): Administración cierra el día cuando no quedan turnos abiertos y se guarda la foto de los totales; con pendientes exige observación. Con el día cerrado no se abre otro turno. Gerencia reabre con motivo y el historial guarda cada cierre y reapertura. Migración `0112` reversible y probada. Recorrido en el navegador: `evidence/capturas/20261209_inc3_dia_*.jpg`.
+
+Pendiente del Incremento 3: subtotal Getnet por turno (VT-03), depósitos y conciliación de custodia (SDD-11), el aviso por WhatsApp del retiro (RF-078, D-12) y pagos a proveedores.

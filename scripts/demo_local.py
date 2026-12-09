@@ -8,7 +8,7 @@ carga una sucursal con mesas y carta de ejemplo y deja el servicio en
 http://127.0.0.1:8000. El front se levanta aparte con
 `BACKEND_URL=http://127.0.0.1:8000 npm run dev` en `frontend/`.
 
-Usuarios de demo (clave DEMO_CLAVE): cajera, cocina, bodega, administra y compras. `administra` usa
+Usuarios de demo (clave DEMO_CLAVE): cajera, cocina, bodega, administra, compras y gerente. `administra` usa
 verificación en dos pasos con el secreto sintético DEMO_TOTP: el código del momento se obtiene con
 `python -c "from servicio import totp; print(totp.codigo('<DEMO_TOTP>'))"`.
 """
@@ -112,7 +112,14 @@ def main() -> None:
                           (compras, EMP))
                 c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, compras))
             print("Usuario de compras cargado.")
-    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras")
+        if not c.execute("SELECT 1 FROM usuarios WHERE empresa_id = %s AND nombre = 'gerente'", (EMP,)).fetchone():
+            with c.transaction():  # gerencia ficticia (reabre días cerrados), con dos pasos
+                gerente = seguridad.crear_usuario(c, EMP, "gerente", "caja", DEMO_CLAVE)
+                c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, NULL, 'gerencia')",
+                          (gerente, EMP))
+                c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, gerente))
+            print("Usuario de gerencia cargado.")
+    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

@@ -209,6 +209,8 @@ class Caja(Nucleo):
                            (f"{empresa_id}|{sucursal_id}|{caja}",))
             if self._abierto(empresa_id, sucursal_id, caja) is not None:
                 raise TransicionInvalida("ya hay un turno abierto en esta caja: ciérralo antes de abrir otro")
+            if self._ultimo_dia(empresa_id, sucursal_id, lotes.hoy())["estado"] == "cerrado":
+                raise TransicionInvalida("el día de hoy ya se cerró en esta sucursal: Gerencia debe reabrirlo para abrir otro turno")
             pendiente = self._entrega_pendiente(empresa_id, sucursal_id, caja)
             diferencia = None
             if pendiente is not None:
@@ -383,6 +385,7 @@ class Caja(Nucleo):
             ).fetchone()
             return {
                 "sucursal_id": sucursal_id, "caja": caja, "fecha_negocio": lotes.hoy().isoformat(), "turno": turno,
+                "dia_cerrado": self._ultimo_dia(empresa_id, sucursal_id, lotes.hoy())["estado"] == "cerrado",
                 "entrega_pendiente": None if turno else self._entrega_pendiente(empresa_id, sucursal_id, caja),
                 # Cobros con la caja cerrada que absorberá el próximo turno.
                 "cobros_sin_turno": None if turno else {"monto_clp": int(sin_turno[0]), "cantidad": sin_turno[1]},
@@ -406,10 +409,35 @@ class Caja(Nucleo):
             return salida
 
     def resumen_dia(self, actor: Actor, empresa_id: str, sucursal_id: str, fecha: date) -> dict:
-        """Resumen diario de la sucursal: turnos del día con sus totales y diferencias, y saldos pendientes.
+        """Resumen diario de la sucursal: turnos del día con sus totales y diferencias, saldos pendientes y si
+        el día está cerrado, con el historial de cierres y reaperturas."""
+        resumen = self._calcular_dia(actor, empresa_id, sucursal_id, fecha)
+        with self.c.transaction():
+            return {**resumen, "cierre": self._ultimo_dia(empresa_id, sucursal_id, fecha),
+                    "historial_cierre": self._historial_dia(empresa_id, sucursal_id, fecha)}
 
-        Es una consulta: el cierre diario definitivo y su reapertura autorizada son el siguiente paso del Incremento 3.
-        """
+    # ------------------------------------------------------------------ cierre diario
+    def _ultimo_dia(self, empresa_id: str, sucursal_id: str, fecha: date) -> dict:
+        fila = self.c.execute(
+            "SELECT version, tipo, actor, motivo, creado_en FROM caja_dias WHERE empresa_id = %s AND sucursal_id = %s "
+            "AND fecha = %s ORDER BY version DESC LIMIT 1", (empresa_id, sucursal_id, fecha)).fetchone()
+        if fila is None:
+            return {"estado": "abierto", "version": 0}
+        version, tipo, quien, motivo, cuando = fila
+        return {"estado": "cerrado" if tipo == "cierre" else "reabierto", "version": version, "por": quien,
+                "motivo": motivo, "en": _iso(cuando)}
+
+    def _historial_dia(self, empresa_id: str, sucursal_id: str, fecha: date) -> list[dict]:
+        filas = self.c.execute(
+            "SELECT d.version, d.tipo, d.actor, u.nombre, d.motivo, d.creado_en, d.resumen->'total_ventas_clp', "
+            "d.resumen->'diferencia_efectivo_clp' FROM caja_dias d LEFT JOIN usuarios u ON u.id = d.actor "
+            "WHERE d.empresa_id = %s AND d.sucursal_id = %s AND d.fecha = %s ORDER BY d.version",
+            (empresa_id, sucursal_id, fecha)).fetchall()
+        return [{"version": v, "tipo": t, "por": n or a, "motivo": m, "en": _iso(c), "total_ventas_clp": tv,
+                 "diferencia_efectivo_clp": de} for v, t, a, n, m, c, tv, de in filas]
+
+    def _calcular_dia(self, actor: Actor, empresa_id: str, sucursal_id: str, fecha: date) -> dict:
+        """Totales del día (lo que muestra el resumen y lo que congela el cierre)."""
         turnos = self.turnos(actor, empresa_id, sucursal_id, fecha, fecha)
         por_medio = {m: sum(t["totales"]["por_medio_clp"][m] for t in turnos) for m in MEDIOS}
         inicio = datetime.combine(fecha, time.min, lotes.ZONA)
@@ -434,3 +462,88 @@ class Caja(Nucleo):
             "cobros_sin_turno": {"monto_clp": int(sin_turno[0]), "cantidad": sin_turno[1]},
             "saldos_pendientes": {"cuentas": pendientes[0], "monto_clp": int(pendientes[1])},
         }
+
+    def cerrar_dia(self, actor: Actor, empresa_id: str, sucursal_id: str, fecha: date, *, observacion: str | None = None,
+                   clave: str | None = None) -> dict:
+        """Cierre diario definitivo (Administración): exige todos los turnos del día cerrados y congela los totales.
+
+        Si quedan turnos en revisión, cobros sin turno o cuentas con saldo, o el día no tuvo turnos, el cierre
+        exige una observación. Con el día cerrado no se abre otro turno ese día hasta que Gerencia lo reabra.
+        """
+        actor.exigir("cerrar_dia", empresa_id, sucursal_id)
+        if fecha > lotes.hoy():
+            raise DatoInvalido("no se puede cerrar un día que todavía no llega")
+        observacion = _texto(observacion, "la observación", 1000)
+
+        def operacion():
+            self.c.execute("SELECT pg_advisory_xact_lock(hashtext('caja_dia'), hashtext(%s))",
+                           (f"{empresa_id}|{sucursal_id}|{fecha.isoformat()}",))
+            ultimo = self._ultimo_dia(empresa_id, sucursal_id, fecha)
+            if ultimo["estado"] == "cerrado":
+                raise TransicionInvalida("el día ya está cerrado")
+            # Cualquier turno abierto de la sucursal impide cerrar (también uno de un día anterior olvidado).
+            abiertos = self.c.execute(
+                "SELECT count(*) FROM caja_turnos WHERE empresa_id = %s AND sucursal_id = %s AND estado = 'abierto' "
+                "AND fecha_negocio <= %s", (empresa_id, sucursal_id, fecha)).fetchone()[0]
+            if abiertos:
+                raise TransicionInvalida("hay turnos de caja abiertos: ciérralos antes de cerrar el día")
+            resumen = self._calcular_dia(actor, empresa_id, sucursal_id, fecha)
+            pendientes = []
+            if not resumen["turnos"]:
+                pendientes.append("el día no tuvo turnos de caja")
+            if resumen["turnos_en_revision"]:
+                pendientes.append(f"{resumen['turnos_en_revision']} turno(s) en revisión")
+            if resumen["cobros_sin_turno"]["cantidad"]:
+                pendientes.append(f"cobros sin turno por {_pesos(resumen['cobros_sin_turno']['monto_clp'])}")
+            if resumen["saldos_pendientes"]["cuentas"]:
+                pendientes.append(f"{resumen['saldos_pendientes']['cuentas']} cuenta(s) con saldo pendiente")
+            if pendientes and (not observacion or len(observacion) < MIN_JUSTIFICACION):
+                raise DatoInvalido("para cerrar con pendientes (" + "; ".join(pendientes) +
+                                   f") escribe una observación (mínimo {MIN_JUSTIFICACION} caracteres)")
+            version = ultimo["version"] + 1
+            foto = {**resumen, "pendientes": pendientes}
+            self.c.execute(
+                "INSERT INTO caja_dias (empresa_id, sucursal_id, fecha, version, tipo, actor, motivo, resumen) "
+                "VALUES (%s, %s, %s, %s, 'cierre', %s, %s, %s)",
+                (empresa_id, sucursal_id, fecha, version, actor.usuario_id, observacion, Json(foto)))
+            self._auditar(actor, empresa_id, sucursal_id, "cerrar_dia", "caja_dia", f"{sucursal_id}:{fecha.isoformat()}",
+                          observacion or "", datos={"version": version, "total_ventas_clp": resumen["total_ventas_clp"],
+                                                    "pendientes": pendientes})
+            self._evento(empresa_id, "DiaCajaCerrado", f"{sucursal_id}:{fecha.isoformat()}:v{version}", f"{sucursal_id}:{fecha.isoformat()}",
+                         {"sucursal_id": sucursal_id, "fecha": fecha.isoformat(), "version": version,
+                          "total_ventas_clp": resumen["total_ventas_clp"], "ventas_por_medio_clp": resumen["ventas_por_medio_clp"],
+                          "diferencia_efectivo_clp": resumen["diferencia_efectivo_clp"], "pendientes": pendientes})
+            return {"sucursal_id": sucursal_id, "fecha": fecha.isoformat(), "estado": "cerrado", "version": version,
+                    "pendientes": pendientes, "total_ventas_clp": resumen["total_ventas_clp"]}
+
+        with self.c.transaction():
+            return self._ejecutar(empresa_id, clave, "cerrar_dia",
+                                  {"sucursal": sucursal_id, "fecha": fecha.isoformat(), "observacion": observacion}, operacion)
+
+    def reabrir_dia(self, actor: Actor, empresa_id: str, sucursal_id: str, fecha: date, motivo: str, *,
+                    clave: str | None = None) -> dict:
+        """Reapertura autorizada (Gerencia) con motivo. El cierre anterior y su foto quedan en el historial."""
+        actor.exigir("reabrir_dia", empresa_id, sucursal_id)
+        motivo = _texto(motivo, "el motivo", 1000, requerido=True, minimo=MIN_JUSTIFICACION)
+
+        def operacion():
+            self.c.execute("SELECT pg_advisory_xact_lock(hashtext('caja_dia'), hashtext(%s))",
+                           (f"{empresa_id}|{sucursal_id}|{fecha.isoformat()}",))
+            ultimo = self._ultimo_dia(empresa_id, sucursal_id, fecha)
+            if ultimo["estado"] != "cerrado":
+                raise TransicionInvalida("el día no está cerrado")
+            version = ultimo["version"] + 1
+            self.c.execute(
+                "INSERT INTO caja_dias (empresa_id, sucursal_id, fecha, version, tipo, actor, motivo) "
+                "VALUES (%s, %s, %s, %s, 'reapertura', %s, %s)",
+                (empresa_id, sucursal_id, fecha, version, actor.usuario_id, motivo))
+            self._auditar(actor, empresa_id, sucursal_id, "reabrir_dia", "caja_dia", f"{sucursal_id}:{fecha.isoformat()}",
+                          motivo, datos={"version": version, "cierre_anterior": ultimo["version"]})
+            self._evento(empresa_id, "DiaCajaReabierto", f"{sucursal_id}:{fecha.isoformat()}:v{version}", f"{sucursal_id}:{fecha.isoformat()}",
+                         {"sucursal_id": sucursal_id, "fecha": fecha.isoformat(), "version": version, "motivo": motivo,
+                          "autorizado_por": actor.usuario_id})
+            return {"sucursal_id": sucursal_id, "fecha": fecha.isoformat(), "estado": "reabierto", "version": version}
+
+        with self.c.transaction():
+            return self._ejecutar(empresa_id, clave, "reabrir_dia",
+                                  {"sucursal": sucursal_id, "fecha": fecha.isoformat(), "motivo": motivo}, operacion)

@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import threading
 import uuid
+from datetime import timedelta
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
@@ -424,3 +425,96 @@ def test_cobro_simultaneo_con_el_cierre_queda_en_un_solo_lugar(url, n, c, sucurs
             siguiente = n.abrir_turno(actor(c, "u-caja"), EMP, sucursal, recibir(), clave=k())
             assert siguiente["totales"]["recibido_sin_turno_clp"] == 4000
             n.cerrar_turno(actor(c, "u-caja"), EMP, siguiente["turno_id"], {"1000": 4}, clave=k())
+
+
+# ------------------------------------------------------------------ cierre diario y reapertura autorizada
+@pytest.mark.rf("RF-040", "RF-060", "CP-02.03")
+def test_cierre_diario_congela_el_dia_y_solo_gerencia_lo_reabre_con_motivo(n, c, sucursal):
+    caja, adm, ger = actor(c, "u-caja"), actor(c, "u-admin"), actor(c, "u-ger")
+    hoy = lotes.hoy()
+    turno = n.abrir_turno(caja, EMP, sucursal, 10000, clave=k())
+    cuenta = cuenta_con(n, c, sucursal, [{"producto_id": "cafe", "cantidad": 1}])
+    cobrar(n, c, cuenta, "efectivo", 4000)
+    with pytest.raises(TransicionInvalida):  # con un turno abierto no se cierra el día
+        n.cerrar_dia(adm, EMP, sucursal, hoy, clave=k())
+    n.cerrar_turno(caja, EMP, turno["turno_id"], {"10000": 1, "2000": 2}, clave=k())
+    with pytest.raises(Denegado):  # la caja no cierra el día
+        n.cerrar_dia(caja, EMP, sucursal, hoy, clave=k())
+    with pytest.raises(DatoInvalido):  # un día futuro no se cierra
+        n.cerrar_dia(adm, EMP, sucursal, hoy + timedelta(days=1))
+    clave = k()
+    cierre = n.cerrar_dia(adm, EMP, sucursal, hoy, clave=clave)
+    assert n.cerrar_dia(adm, EMP, sucursal, hoy, clave=clave) == cierre  # reintento: no duplica
+    assert cierre["estado"] == "cerrado" and cierre["version"] == 1 and cierre["total_ventas_clp"] == 4000
+    assert cierre["pendientes"] == []
+    with pytest.raises(TransicionInvalida):
+        n.cerrar_dia(adm, EMP, sucursal, hoy, clave=k())
+    # Con el día cerrado no se abre otro turno (servicio y base).
+    assert n.estado(caja, EMP, sucursal)["dia_cerrado"] is True
+    with pytest.raises(TransicionInvalida):
+        n.abrir_turno(caja, EMP, sucursal, 0, clave=k())
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("INSERT INTO caja_turnos (empresa_id, id, sucursal_id, fecha_negocio, abierto_por, fondo_inicial_clp) "
+                  "VALUES (%s, 'TUR-X', %s, %s, 'u-caja', 0)", (EMP, sucursal, hoy))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):  # el historial no se reescribe
+        c.execute("UPDATE caja_dias SET motivo = 'x' WHERE empresa_id = %s AND sucursal_id = %s", (EMP, sucursal))
+    # Reapertura: Administración no puede; Gerencia sí, con motivo.
+    with pytest.raises(Denegado):
+        n.reabrir_dia(adm, EMP, sucursal, hoy, "Faltó registrar un cobro de la tarde", clave=k())
+    with pytest.raises(DatoInvalido):
+        n.reabrir_dia(ger, EMP, sucursal, hoy, "corto", clave=k())
+    reabierto = n.reabrir_dia(ger, EMP, sucursal, hoy, "Faltó registrar un cobro de la tarde", clave=k())
+    assert reabierto == {"sucursal_id": sucursal, "fecha": hoy.isoformat(), "estado": "reabierto", "version": 2}
+    with pytest.raises(TransicionInvalida):
+        n.reabrir_dia(ger, EMP, sucursal, hoy, "Otra vez, por las dudas", clave=k())
+    # Se opera de nuevo y se vuelve a cerrar: el historial guarda las dos fotos.
+    otro = n.abrir_turno(caja, EMP, sucursal, 14000, clave=k())
+    cobrar(n, c, cuenta_con(n, c, sucursal, [{"producto_id": "sandwich", "cantidad": 1}], mesa="M2"), "tarjeta", 6000)
+    n.cerrar_turno(caja, EMP, otro["turno_id"], {"10000": 1, "2000": 2}, clave=k())
+    segundo = n.cerrar_dia(adm, EMP, sucursal, hoy, clave=k())
+    assert segundo["version"] == 3 and segundo["total_ventas_clp"] == 10000
+    resumen = n.resumen_dia(actor(c, "u-audit"), EMP, sucursal, hoy)
+    assert resumen["cierre"]["estado"] == "cerrado" and resumen["cierre"]["version"] == 3
+    assert [(h["tipo"], h["total_ventas_clp"]) for h in resumen["historial_cierre"]] == \
+        [("cierre", 4000), ("reapertura", None), ("cierre", 10000)]
+    assert resumen["historial_cierre"][1]["motivo"] == "Faltó registrar un cobro de la tarde"
+    avisos = c.execute("SELECT tipo, agregado_id FROM outbox_eventos WHERE empresa_id = %s AND correlacion = %s ORDER BY id",
+                       (EMP, f"{sucursal}:{hoy.isoformat()}")).fetchall()
+    assert avisos == [("DiaCajaCerrado", f"{sucursal}:{hoy.isoformat()}:v1"), ("DiaCajaReabierto", f"{sucursal}:{hoy.isoformat()}:v2"),
+                      ("DiaCajaCerrado", f"{sucursal}:{hoy.isoformat()}:v3")]
+
+
+@pytest.mark.rf("RF-040", "CP-02.03")
+def test_cierre_diario_con_pendientes_exige_observacion(n, c, sucursal):
+    adm = actor(c, "u-admin")
+    hoy = lotes.hoy()
+    # Un cobro sin turno y una cuenta con saldo: el cierre pide explicarlo.
+    cobrar(n, c, cuenta_con(n, c, sucursal, [{"producto_id": "cafe", "cantidad": 2}]), "efectivo", 4000)
+    with pytest.raises(DatoInvalido) as error:
+        n.cerrar_dia(adm, EMP, sucursal, hoy, clave=k())
+    assert "cobros sin turno" in str(error.value) and "saldo pendiente" in str(error.value)
+    cierre = n.cerrar_dia(adm, EMP, sucursal, hoy, observacion="Mesa 1 paga mañana; la caja no se abrió", clave=k())
+    assert len(cierre["pendientes"]) == 3  # sin turnos, cobro sin turno y cuenta con saldo
+
+
+@pytest.mark.rf("RF-040")
+def test_migracion_0112_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0112_cafeteria_cierre_diario.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('caja_dias')").fetchone()[0] is None
+            assert c.execute("SELECT count(*) FROM pg_trigger WHERE tgname = 'caja_turnos_dia_abierto'").fetchone()[0] == 0
+        assert aplicar_migraciones(_url(nombre)) == ["0112_cafeteria_cierre_diario"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
