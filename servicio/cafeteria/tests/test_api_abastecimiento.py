@@ -232,3 +232,23 @@ def test_reclamo_y_nota_de_credito_por_http(clientes):
     assert (fila["notas_credito_clp"], fila["saldo_clp"], fila["reclamos_abiertos"]) == (1000, 4000, 0)
     assert adm.post(f"{BASE}/reclamos/{reclamo}/desistimiento", json={"motivo": "x"}).status_code == 409
     assert bod.get(f"{BASE}/facturas").status_code == 403
+
+
+@pytest.mark.rf("RF-031", "RF-002", "RF-004")
+def test_solicitud_de_compra_por_http_de_bodega_a_orden(clientes):
+    bod, bod_b, caja, adm = clientes["bodega-a"], clientes["bodega-b"], clientes["cajera-a"], clientes["administra"]
+    prv = _proveedor(clientes)
+    cuerpo = {"lineas": [{"insumo_id": "leche", "cantidad": 12}], "motivo": "pedido semanal"}
+    assert bod.post(f"{BASE}/A/solicitudes", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    assert caja.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h()).status_code == 403
+    assert bod_b.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h()).status_code in (403, 404)
+    r = bod.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h())
+    assert r.status_code == 200, r.text
+    sol = r.json()["solicitud_id"]
+    assert sol in [s["solicitud_id"] for s in adm.get(f"{BASE}/A/solicitudes").json()]
+    assert bod_b.get(f"{BASE}/A/solicitudes").status_code in (403, 404)
+    assert bod.post(f"{BASE}/solicitudes/{sol}/orden", json={"proveedor_id": prv}, headers=h()).status_code == 403
+    o = adm.post(f"{BASE}/solicitudes/{sol}/orden", json={"proveedor_id": prv}, headers=h())
+    assert o.status_code == 200, o.text
+    assert o.json()["orden_id"] in [x["orden_id"] for x in adm.get(f"{BASE}/A/ordenes").json()]
+    assert adm.post(f"{BASE}/solicitudes/{sol}/rechazo", json={"motivo": "tarde"}).status_code == 409

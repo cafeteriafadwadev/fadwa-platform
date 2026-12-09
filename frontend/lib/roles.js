@@ -4,7 +4,7 @@
 const PANTALLAS = [
   { ruta: '/caja', nombre: 'Caja', roles: ['caja', 'administracion', 'gerencia'] },
   { ruta: '/cocina', nombre: 'Cocina', roles: ['produccion', 'administracion', 'gerencia'] },
-  { ruta: '/bodega', nombre: 'Bodega', roles: ['bodega', 'caja', 'administracion', 'gerencia', 'finanzas'] },
+  { ruta: '/bodega', nombre: 'Bodega', roles: ['bodega', 'caja', 'produccion', 'administracion', 'gerencia', 'finanzas'] },
 ]
 
 export function pantallaInicial(roles = []) {

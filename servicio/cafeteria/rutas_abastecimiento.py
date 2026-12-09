@@ -269,7 +269,7 @@ def resolver_conteo(conteo_id: str, datos: dict = Body(...), sesion=Depends(comu
 def asociar_item(diferencia_id: str, datos: dict = Body(...), sesion=Depends(comun.requerir_sesion),
                  conexion=Depends(comun.conexion)) -> dict:
     with _abast(sesion, conexion) as (a, actor, empresa):
-        return a.asociar_item(actor, empresa, diferencia_id, datos.get("insumo_id", ""))
+        return a.asociar_item(actor, empresa, diferencia_id, datos.get("insumo_id", ""), datos.get("factor", 1))
 
 
 @router.get("/proveedores/{proveedor_id}/equivalencias")
@@ -325,3 +325,35 @@ def registrar_nota_credito(datos: dict = Body(...), idempotency_key: str | None 
                                         datos.get("monto_total_clp"), factura_id=datos.get("factura_id") or None,
                                         reclamo_id=datos.get("reclamo_id") or None, motivo=datos.get("motivo", ""),
                                         fecha_emision=datos.get("fecha_emision") or None, clave=clave)
+
+
+# ---------------------------------------------------------------- solicitud de compra (RF-031)
+@router.get("/{sucursal_id}/solicitudes")
+def solicitudes(sucursal_id: str, todas: bool = Query(default=False), sesion=Depends(comun.requerir_sesion),
+                conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.solicitudes(actor, empresa, sucursal_id, solo_pendientes=not todas)
+
+
+@router.post("/{sucursal_id}/solicitudes")
+def solicitar_compra(sucursal_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                     sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.solicitar_compra(actor, empresa, sucursal_id, datos.get("lineas", []), datos.get("motivo", ""), clave=clave)
+
+
+@router.post("/solicitudes/{solicitud_id}/orden")
+def convertir_solicitud(solicitud_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                        sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = _clave(idempotency_key)
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.convertir_solicitud(actor, empresa, solicitud_id, datos.get("proveedor_id", ""), datos.get("lineas") or None,
+                                     clave=clave)
+
+
+@router.post("/solicitudes/{solicitud_id}/rechazo")
+def rechazar_solicitud(solicitud_id: str, datos: dict = Body(...), sesion=Depends(comun.requerir_sesion),
+                       conexion=Depends(comun.conexion)) -> dict:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.rechazar_solicitud(actor, empresa, solicitud_id, datos.get("motivo", ""))

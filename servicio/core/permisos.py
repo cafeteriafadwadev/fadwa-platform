@@ -18,8 +18,9 @@ PERMISOS: dict[str, frozenset[str]] = {
                        "registrar_conteo",
                        # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
                        "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno"}),
-    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura"}),
-    "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura"}),
+    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura", "solicitar_compra"}),
+    "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura",
+                         "solicitar_compra"}),
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
@@ -27,7 +28,7 @@ PERMISOS: dict[str, frozenset[str]] = {
         # Incremento 2 · abastecimiento
         "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
         "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
-        "reclamar_proveedor", "ver_compras",
+        "reclamar_proveedor", "ver_compras", "solicitar_compra",
         # Incremento 3 · caja y custodia: además cierra el turno de otra persona (relevo, ausencia).
         "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno",
     }),

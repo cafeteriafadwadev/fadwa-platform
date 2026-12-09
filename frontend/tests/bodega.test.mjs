@@ -69,3 +69,21 @@ test('montos de reclamo y nota de crédito: enteros positivos, con o sin puntos 
   assert.equal(excedeSaldo(4000, 4000), false)
   assert.equal(excedeSaldo(5000, null), false) // saldo desconocido: no se inventa un tope
 })
+
+test('factor de unidad: positivo, admite coma decimal; cero o texto no', async () => {
+  const { factorValido } = await import('../lib/bodega.js')
+  assert.equal(factorValido('12'), 12)
+  assert.equal(factorValido('0,5'), 0.5)
+  assert.equal(factorValido('0'), null)
+  assert.equal(factorValido('doce'), null)
+  assert.equal(factorValido(''), null)
+})
+
+test('solicitud de compra: insumo, cantidad positiva y sin repetir insumo', async () => {
+  const { lineasSolicitudValidas } = await import('../lib/bodega.js')
+  assert.equal(lineasSolicitudValidas([{ insumo_id: 'pan', cantidad: '30' }]), true)
+  assert.equal(lineasSolicitudValidas([{ insumo_id: 'pan', cantidad: '0' }]), false)
+  assert.equal(lineasSolicitudValidas([{ insumo_id: '', cantidad: '3' }]), false)
+  assert.equal(lineasSolicitudValidas([{ insumo_id: 'pan', cantidad: '1' }, { insumo_id: 'pan', cantidad: '2' }]), false)
+  assert.equal(lineasSolicitudValidas([]), false)
+})

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { excedeSaldo, montoPesos } from '../../lib/bodega.js'
-import { pesos } from '../../lib/formato.js'
+import { fechaChile, pesos } from '../../lib/formato.js'
 
 const BASE = '/cafeteria/abastecimiento'
 const dinero = (v) => (v === null || v === undefined ? 'sin total' : pesos(Number(v)))
@@ -76,7 +76,7 @@ export function Reclamos({ roles, ejecutar, version }) {
             <tbody>
               {reclamos.map((r) => (
                 <tr key={r.reclamo_id}>
-                  <td>{r.proveedor}<div className="chico">Folio {r.folio} · {String(r.creado_en).slice(0, 10)}</div></td>
+                  <td>{r.proveedor}<div className="chico">Folio {r.folio} · {fechaChile(r.creado_en)}</div></td>
                   <td>{r.motivo}</td>
                   <td>{pesos(Number(r.monto_clp))}</td>
                   <td>{r.acreditado_clp ? pesos(Number(r.acreditado_clp)) : '—'}</td>

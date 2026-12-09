@@ -394,7 +394,7 @@ def test_item_de_xml_sin_insumo_se_asocia_una_vez_y_la_siguiente_factura_lo_reco
     assert asociado["diferencias"] == []  # 10 facturados = 10 recibidos conformes
     with pytest.raises(TransicionInvalida):
         a.asociar_item(adm, EMP, dif, "pan")
-    assert {"item": "pan-01", "insumo_id": "pan"} in a.equivalencias(adm, EMP, prv)
+    assert {"item": "pan-01", "insumo_id": "pan", "factor": Decimal(1)} in a.equivalencias(adm, EMP, prv)
     # La siguiente factura del mismo proveedor ya reconoce el ítem y concilia: se facturan 12, se recibieron 10.
     r2 = a.registrar_factura_xml(adm, EMP, _xml_factura(str(int(folio) + 1), 12, rut), {})
     # Lo facturado antes (la línea asociada) ya cubrió los 10 recibidos: los 12 nuevos no tienen recepción.
@@ -528,6 +528,107 @@ def test_migracion_0109_se_revierte_y_se_vuelve_a_aplicar():
             assert c.execute("SELECT to_regclass('reclamos_compra'), to_regclass('notas_credito_compra')").fetchone() == (None, None)
             assert c.execute("SELECT to_regclass('facturas_compra')").fetchone()[0] == "facturas_compra"
         assert aplicar_migraciones(_url(nombre)) == ["0109_cafeteria_reclamos_notas_credito"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+@pytest.mark.rf("RF-031")
+def test_solicitud_de_bodega_se_convierte_en_orden_o_se_rechaza_con_motivo(a, c, sucursal):
+    adm, bod = actor(c, "u-admin"), actor(c, "u-bodega")
+    prv = proveedor(a, c, rut_nuevo())
+    with pytest.raises(Denegado):  # caja no pide compras
+        a.solicitar_compra(actor(c, "u-caja"), EMP, sucursal, [{"insumo_id": "pan", "cantidad": 5}])
+    with pytest.raises(TransicionInvalida):
+        a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 5}, {"insumo_id": "pan", "cantidad": 1}])
+    with pytest.raises(TransicionInvalida):
+        a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 0}])
+    clave = k()
+    sol = a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 30}, {"insumo_id": "leche", "cantidad": 6}],
+                             "se acaba el fin de semana", clave=clave)
+    assert a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 30}, {"insumo_id": "leche", "cantidad": 6}],
+                              "se acaba el fin de semana", clave=clave) == sol
+    pendientes = a.solicitudes(bod, EMP, sucursal)
+    assert [s["solicitud_id"] for s in pendientes] == [sol["solicitud_id"]] and len(pendientes[0]["lineas"]) == 2
+    with pytest.raises(Denegado):  # bodega pide, no convierte
+        a.convertir_solicitud(bod, EMP, sol["solicitud_id"], prv)
+    # Administración ajusta cantidades y fija precios al convertirla: queda una orden en borrador ligada a la solicitud.
+    r = a.convertir_solicitud(adm, EMP, sol["solicitud_id"], prv,
+                              [{"insumo_id": "pan", "cantidad": 24, "precio_unitario_clp": 300}, {"insumo_id": "leche", "cantidad": 6}])
+    orden = c.execute("SELECT estado, solicitud_id FROM ordenes_compra WHERE empresa_id = %s AND id = %s", (EMP, r["orden_id"])).fetchone()
+    assert orden == ("borrador", sol["solicitud_id"])
+    assert [(l["insumo_id"], l["pedido"]) for l in a.pendientes_orden(adm, EMP, r["orden_id"])] == [("pan", 24), ("leche", 6)]
+    assert a.solicitudes(bod, EMP, sucursal) == []
+    with pytest.raises(TransicionInvalida):  # ya convertida
+        a.convertir_solicitud(adm, EMP, sol["solicitud_id"], prv)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("UPDATE solicitudes_compra SET motivo = 'otro' WHERE empresa_id = %s AND id = %s", (EMP, sol["solicitud_id"]))
+    # Otra solicitud se rechaza con motivo y queda en el historial.
+    otra = a.solicitar_compra(actor(c, "u-prod"), EMP, sucursal, [{"insumo_id": "torta", "cantidad": 2}])["solicitud_id"]
+    with pytest.raises(TransicionInvalida):
+        a.rechazar_solicitud(adm, EMP, otra, " ")
+    assert a.rechazar_solicitud(adm, EMP, otra, "hay stock en la vitrina")["estado"] == "rechazada"
+    historial = {s["solicitud_id"]: s for s in a.solicitudes(adm, EMP, sucursal, solo_pendientes=False)}
+    assert historial[otra]["motivo_rechazo"] == "hay stock en la vitrina"
+    assert historial[sol["solicitud_id"]]["orden_id"] == r["orden_id"]
+
+
+def _xml_leche(folio, cajas, rut):
+    return (
+        "<EnvioDTE><SetDTE><DTE><Documento><Encabezado><IdDoc><TipoDTE>33</TipoDTE>"
+        f"<Folio>{folio}</Folio><FchEmis>2026-12-08</FchEmis></IdDoc><Emisor><RUTEmisor>{rut}</RUTEmisor>"
+        "<RznSoc>Lácteos Sintéticos</RznSoc></Emisor><Totales><MntTotal>24000</MntTotal></Totales></Encabezado>"
+        "<Detalle><CdgItem><TpoCodigo>INT</TpoCodigo><VlrCodigo>LCH-12</VlrCodigo></CdgItem><NmbItem>Leche entera caja 12 x 1 L</NmbItem>"
+        f"<QtyItem>{cajas}</QtyItem><UnmdItem>CJ</UnmdItem><PrcItem>12000</PrcItem><MontoItem>{12000 * cajas}</MontoItem></Detalle>"
+        "</Documento></DTE></SetDTE></EnvioDTE>").encode("utf-8")
+
+
+@pytest.mark.rf("RF-070", "RF-032", "RF-025")
+def test_factura_en_cajas_se_convierte_a_la_unidad_recibida_con_el_factor_del_item(a, c, sucursal):
+    adm = actor(c, "u-admin")
+    rut = rut_nuevo()
+    prv = proveedor(a, c, rut)
+    # Bodega recibe 24 litros (unidad de compra = 1 litro); el proveedor factura 2 cajas de 12.
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "leche", "recibida": 24, "factor": 1000}])
+    folio = str(uuid.uuid4().int % 10**9)
+    r = a.registrar_factura_xml(adm, EMP, _xml_leche(folio, 2, rut), {})
+    dif = r[0]["diferencias"][0]["diferencia_id"]
+    with pytest.raises(TransicionInvalida):
+        a.asociar_item(adm, EMP, dif, "leche", factor=0)
+    asociado = a.asociar_item(adm, EMP, dif, "leche", factor=12)
+    assert asociado["diferencias"] == [] and asociado["factor"] == 12  # 2 cajas x 12 = 24 recibidos
+    assert {"item": "lch-12", "insumo_id": "leche", "factor": Decimal(12)} in a.equivalencias(adm, EMP, prv)
+    # La siguiente factura convierte sola: 3 cajas = 36 litros facturados, precio por litro = 12000 / 12.
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "leche", "recibida": 36, "factor": 1000}])
+    r2 = a.registrar_factura_xml(adm, EMP, _xml_leche(str(int(folio) + 1), 3, rut), {})
+    assert r2[0]["diferencias"] == []
+    linea = c.execute("SELECT cantidad, precio_unitario_clp, cantidad_documento, unidad_documento, precio_documento_clp, factor "
+                      "FROM factura_lineas WHERE empresa_id = %s AND factura_id = %s", (EMP, r2[0]["factura_id"])).fetchone()
+    assert linea == (Decimal(36), Decimal(1000), Decimal(3), "CJ", Decimal(12000), Decimal(12))
+    ultimo = c.execute("SELECT costo_unitario_clp FROM precios_compra WHERE empresa_id = %s AND referencia = %s",
+                       (EMP, r2[0]["factura_id"])).fetchone()[0]
+    assert ultimo == 1000  # el precio comparable queda por unidad de compra, no por caja
+
+
+@pytest.mark.rf("RF-031", "RF-070")
+def test_migracion_0110_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0110_cafeteria_solicitud_compra_unidades.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('solicitudes_compra')").fetchone()[0] is None
+            assert c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'factura_lineas' "
+                             "AND column_name = 'factor'").fetchone()[0] == 0
+        assert aplicar_migraciones(_url(nombre)) == ["0110_cafeteria_solicitud_compra_unidades"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
