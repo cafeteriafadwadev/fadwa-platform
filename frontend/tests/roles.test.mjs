@@ -7,6 +7,7 @@ test('producción entra a cocina; caja y otros a caja; bodega a bodega', () => {
   assert.equal(pantallaInicial(['caja', 'produccion']), '/caja')
   assert.equal(pantallaInicial(['gerencia']), '/caja')
   assert.equal(pantallaInicial(['bodega']), '/bodega')
+  assert.equal(pantallaInicial(['compras']), '/bodega') // encargado de compras
   assert.equal(pantallaInicial(), '/caja')
 })
 
@@ -14,5 +15,6 @@ test('el menú muestra solo las pantallas del rol', () => {
   assert.deepEqual(pantallasPara(['bodega']).map((p) => p.ruta), ['/bodega'])
   assert.deepEqual(pantallasPara(['caja']).map((p) => p.ruta), ['/caja', '/bodega'])
   assert.deepEqual(pantallasPara(['administracion']).map((p) => p.ruta), ['/caja', '/cocina', '/bodega'])
+  assert.deepEqual(pantallasPara(['produccion']).map((p) => p.ruta), ['/cocina', '/bodega']) // cocina pide compras
   assert.deepEqual(pantallasPara([]), [])
 })

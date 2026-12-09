@@ -103,3 +103,19 @@ export function montoPesos(texto) {
 export function excedeSaldo(monto, saldo) {
   return monto !== null && saldo !== null && saldo !== undefined && monto > Number(saldo)
 }
+
+/** Factor de unidad de un ítem facturado (unidades de compra que trae una unidad facturada): número mayor que cero o null. */
+export function factorValido(texto) {
+  const limpio = String(texto ?? '').trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(limpio)) return null
+  const n = Number(limpio)
+  return n > 0 ? n : null
+}
+
+/** Líneas de una solicitud de compra: al menos una, insumo elegido, cantidad mayor que cero y sin insumos repetidos. */
+export function lineasSolicitudValidas(lineas) {
+  if (!lineas.length) return false
+  const ids = lineas.map((l) => l.insumo_id)
+  if (new Set(ids).size !== ids.length) return false
+  return lineas.every((l) => l.insumo_id && Number(String(l.cantidad).replace(',', '.')) > 0)
+}

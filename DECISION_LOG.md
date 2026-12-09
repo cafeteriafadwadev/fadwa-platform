@@ -73,3 +73,20 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Permisos: `reclamar_proveedor` (administración y finanzas), `ver_compras` (además gerencia y auditoría), desistir con `aprobar_diferencia` (administración).
 - Pendiente: pagos al proveedor y cuentas por pagar (Incremento 3, finanzas).
 - Reversión: `servicio/migraciones/reversiones/0109_cafeteria_reclamos_notas_credito.sql`, probada.
+
+## ADR-0008 · Solicitud de compra que ordena sin bloquear, y factor de unidad por ítem del proveedor
+
+- Estado: PROPUESTO con el Incremento 2 (RF-031, RF-070).
+- Solicitud de compra: bodega, producción o administración piden insumos por sucursal. Administración la convierte en una orden en borrador (elige proveedor, puede ajustar cantidades y precios) o la rechaza con motivo. La solicitud resuelta no cambia (trigger) y la orden guarda de qué solicitud nació. Crear una orden sin solicitud sigue permitido: la solicitud ordena el pedido, no lo bloquea (coherente con el retiro de RF-073).
+- Conversión de unidades: el proveedor factura en su unidad (caja, saco) y la bodega recibe en la unidad de compra de la orden. Al asociar un ítem del XML a un insumo se indica cuántas unidades de compra trae una unidad facturada (factor, 1 por defecto, nunca cero). La conciliación y el último precio comparable (RF-025) usan la cantidad y el precio convertidos; la línea de factura conserva cantidad, unidad y precio del documento para auditoría.
+- Cambiar el factor de un ítem es una equivalencia nueva (la tabla es de solo inserción): rige para las facturas siguientes y el historial muestra quién lo cambió.
+- Reversión: `servicio/migraciones/reversiones/0110_cafeteria_solicitud_compra_unidades.sql`, probada.
+
+## ADR-0009 · Compra sugerida por reposición y dos caminos de pedido
+
+- Estado: PROPUESTO con el Incremento 2 (RF-031, RF-020), a pedido de Gerencia del 2026-12-09.
+- Por sucursal e insumo, Administración o Gerencia configuran mínimo, nivel ideal (unidad del insumo), cuánto trae una unidad de compra, el camino y el proveedor habitual.
+- La sugerencia se calcula, no se guarda: saldo del kardex (lo que llegó menos lo que se usó) sin lo vencido; si queda en el mínimo o bajo él, sugiere lo que falta para el nivel ideal, descontando órdenes abiertas no recibidas y solicitudes pendientes, en unidades de compra redondeadas hacia arriba. Solo sugiere: no bloquea ventas ni pedidos (RF-073 retirado).
+- El administrador del local valida, cambia o pone en cero cada cantidad y autoriza: esa autorización es la aprobación. Camino «directo» (pastelería: Suk, Bidfood y otros): una orden aprobada por proveedor, con aviso `pedido_directo_autorizado` a contabilidad. Camino «compras» (verduras, congelados y otros): un pedido que nace `autorizada` y llega al encargado de compras y a contabilidad a la vez (aviso `pedido_compras_autorizado`). Se guarda lo sugerido junto a lo autorizado.
+- Rol nuevo `compras` (encargado de compras, Enrique): solo recibe los pedidos autorizados en «Pedidos recibidos» para comprarlos; no aprueba ni convierte (corrección de Gerencia del 2026-12-09). Usa segundo factor. Finanzas, Administración, Gerencia y Auditoría ven los pedidos directos y los pedidos a compras, con su detalle, en «Pedidos informados a contabilidad». El envío real del aviso (correo o WhatsApp) queda para el adaptador de notificaciones; hoy queda en la bandeja de salida.
+- Reversión: `servicio/migraciones/reversiones/0111_cafeteria_reposicion_sugerida.sql`, probada (exige quitar antes las membresías `compras`).

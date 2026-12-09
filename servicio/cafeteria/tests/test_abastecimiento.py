@@ -42,7 +42,7 @@ def url():
             c.execute("INSERT INTO empresas (id, rut, razon_social) VALUES (%s, '76000001-1', 'Herencia SpA')", (EMP,))
             c.execute("INSERT INTO unidades_negocio VALUES (%s, 'CAFETERIA', 'Cafetería Fadwa')", (EMP,))
             usuarios = {"u-caja": "caja", "u-bodega": "bodega", "u-prod": "produccion", "u-admin": "administracion",
-                        "u-fin": "finanzas", "u-ger": "gerencia"}
+                        "u-fin": "finanzas", "u-ger": "gerencia", "u-compras": "compras"}
             for uid in usuarios:
                 c.execute("INSERT INTO usuarios (id, empresa_id, nombre, rol, clave_hash) VALUES (%s, %s, %s, 'caja', 'x')",
                           (uid, EMP, uid))
@@ -71,7 +71,7 @@ def sucursal(c, url):
         # Los roles de empresa (sin sucursal) se crean una sola vez; los de sucursal, en cada sucursal nueva.
         c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, %s, %s) "
                   "ON CONFLICT DO NOTHING",
-                  (uid, EMP, None if rol in ("administracion", "finanzas", "gerencia") else suc, rol))
+                  (uid, EMP, None if rol in ("administracion", "finanzas", "gerencia", "compras") else suc, rol))
     return suc
 
 
@@ -394,7 +394,7 @@ def test_item_de_xml_sin_insumo_se_asocia_una_vez_y_la_siguiente_factura_lo_reco
     assert asociado["diferencias"] == []  # 10 facturados = 10 recibidos conformes
     with pytest.raises(TransicionInvalida):
         a.asociar_item(adm, EMP, dif, "pan")
-    assert {"item": "pan-01", "insumo_id": "pan"} in a.equivalencias(adm, EMP, prv)
+    assert {"item": "pan-01", "insumo_id": "pan", "factor": Decimal(1)} in a.equivalencias(adm, EMP, prv)
     # La siguiente factura del mismo proveedor ya reconoce el ítem y concilia: se facturan 12, se recibieron 10.
     r2 = a.registrar_factura_xml(adm, EMP, _xml_factura(str(int(folio) + 1), 12, rut), {})
     # Lo facturado antes (la línea asociada) ya cubrió los 10 recibidos: los 12 nuevos no tienen recepción.
@@ -528,6 +528,199 @@ def test_migracion_0109_se_revierte_y_se_vuelve_a_aplicar():
             assert c.execute("SELECT to_regclass('reclamos_compra'), to_regclass('notas_credito_compra')").fetchone() == (None, None)
             assert c.execute("SELECT to_regclass('facturas_compra')").fetchone()[0] == "facturas_compra"
         assert aplicar_migraciones(_url(nombre)) == ["0109_cafeteria_reclamos_notas_credito"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+@pytest.mark.rf("RF-031")
+def test_solicitud_de_bodega_se_convierte_en_orden_o_se_rechaza_con_motivo(a, c, sucursal):
+    adm, bod = actor(c, "u-admin"), actor(c, "u-bodega")
+    prv = proveedor(a, c, rut_nuevo())
+    with pytest.raises(Denegado):  # caja no pide compras
+        a.solicitar_compra(actor(c, "u-caja"), EMP, sucursal, [{"insumo_id": "pan", "cantidad": 5}])
+    with pytest.raises(TransicionInvalida):
+        a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 5}, {"insumo_id": "pan", "cantidad": 1}])
+    with pytest.raises(TransicionInvalida):
+        a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 0}])
+    clave = k()
+    sol = a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 30}, {"insumo_id": "leche", "cantidad": 6}],
+                             "se acaba el fin de semana", clave=clave)
+    assert a.solicitar_compra(bod, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 30}, {"insumo_id": "leche", "cantidad": 6}],
+                              "se acaba el fin de semana", clave=clave) == sol
+    pendientes = a.solicitudes(bod, EMP, sucursal)
+    assert [s["solicitud_id"] for s in pendientes] == [sol["solicitud_id"]] and len(pendientes[0]["lineas"]) == 2
+    with pytest.raises(Denegado):  # bodega pide, no convierte
+        a.convertir_solicitud(bod, EMP, sol["solicitud_id"], prv)
+    # Administración ajusta cantidades y fija precios al convertirla: queda una orden en borrador ligada a la solicitud.
+    r = a.convertir_solicitud(adm, EMP, sol["solicitud_id"], prv,
+                              [{"insumo_id": "pan", "cantidad": 24, "precio_unitario_clp": 300}, {"insumo_id": "leche", "cantidad": 6}])
+    orden = c.execute("SELECT estado, solicitud_id FROM ordenes_compra WHERE empresa_id = %s AND id = %s", (EMP, r["orden_id"])).fetchone()
+    assert orden == ("borrador", sol["solicitud_id"])
+    assert [(l["insumo_id"], l["pedido"]) for l in a.pendientes_orden(adm, EMP, r["orden_id"])] == [("pan", 24), ("leche", 6)]
+    assert a.solicitudes(bod, EMP, sucursal) == []
+    with pytest.raises(TransicionInvalida):  # ya convertida
+        a.convertir_solicitud(adm, EMP, sol["solicitud_id"], prv)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("UPDATE solicitudes_compra SET motivo = 'otro' WHERE empresa_id = %s AND id = %s", (EMP, sol["solicitud_id"]))
+    # Otra solicitud se rechaza con motivo y queda en el historial.
+    otra = a.solicitar_compra(actor(c, "u-prod"), EMP, sucursal, [{"insumo_id": "torta", "cantidad": 2}])["solicitud_id"]
+    with pytest.raises(TransicionInvalida):
+        a.rechazar_solicitud(adm, EMP, otra, " ")
+    assert a.rechazar_solicitud(adm, EMP, otra, "hay stock en la vitrina")["estado"] == "rechazada"
+    historial = {s["solicitud_id"]: s for s in a.solicitudes(adm, EMP, sucursal, solo_pendientes=False)}
+    assert historial[otra]["motivo_rechazo"] == "hay stock en la vitrina"
+    assert historial[sol["solicitud_id"]]["orden_id"] == r["orden_id"]
+
+
+def _xml_leche(folio, cajas, rut):
+    return (
+        "<EnvioDTE><SetDTE><DTE><Documento><Encabezado><IdDoc><TipoDTE>33</TipoDTE>"
+        f"<Folio>{folio}</Folio><FchEmis>2026-12-08</FchEmis></IdDoc><Emisor><RUTEmisor>{rut}</RUTEmisor>"
+        "<RznSoc>Lácteos Sintéticos</RznSoc></Emisor><Totales><MntTotal>24000</MntTotal></Totales></Encabezado>"
+        "<Detalle><CdgItem><TpoCodigo>INT</TpoCodigo><VlrCodigo>LCH-12</VlrCodigo></CdgItem><NmbItem>Leche entera caja 12 x 1 L</NmbItem>"
+        f"<QtyItem>{cajas}</QtyItem><UnmdItem>CJ</UnmdItem><PrcItem>12000</PrcItem><MontoItem>{12000 * cajas}</MontoItem></Detalle>"
+        "</Documento></DTE></SetDTE></EnvioDTE>").encode("utf-8")
+
+
+@pytest.mark.rf("RF-070", "RF-032", "RF-025")
+def test_factura_en_cajas_se_convierte_a_la_unidad_recibida_con_el_factor_del_item(a, c, sucursal):
+    adm = actor(c, "u-admin")
+    rut = rut_nuevo()
+    prv = proveedor(a, c, rut)
+    # Bodega recibe 24 litros (unidad de compra = 1 litro); el proveedor factura 2 cajas de 12.
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "leche", "recibida": 24, "factor": 1000}])
+    folio = str(uuid.uuid4().int % 10**9)
+    r = a.registrar_factura_xml(adm, EMP, _xml_leche(folio, 2, rut), {})
+    dif = r[0]["diferencias"][0]["diferencia_id"]
+    with pytest.raises(TransicionInvalida):
+        a.asociar_item(adm, EMP, dif, "leche", factor=0)
+    asociado = a.asociar_item(adm, EMP, dif, "leche", factor=12)
+    assert asociado["diferencias"] == [] and asociado["factor"] == 12  # 2 cajas x 12 = 24 recibidos
+    assert {"item": "lch-12", "insumo_id": "leche", "factor": Decimal(12)} in a.equivalencias(adm, EMP, prv)
+    # La siguiente factura convierte sola: 3 cajas = 36 litros facturados, precio por litro = 12000 / 12.
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, prv, [{"insumo_id": "leche", "recibida": 36, "factor": 1000}])
+    r2 = a.registrar_factura_xml(adm, EMP, _xml_leche(str(int(folio) + 1), 3, rut), {})
+    assert r2[0]["diferencias"] == []
+    linea = c.execute("SELECT cantidad, precio_unitario_clp, cantidad_documento, unidad_documento, precio_documento_clp, factor "
+                      "FROM factura_lineas WHERE empresa_id = %s AND factura_id = %s", (EMP, r2[0]["factura_id"])).fetchone()
+    assert linea == (Decimal(36), Decimal(1000), Decimal(3), "CJ", Decimal(12000), Decimal(12))
+    ultimo = c.execute("SELECT costo_unitario_clp FROM precios_compra WHERE empresa_id = %s AND referencia = %s",
+                       (EMP, r2[0]["factura_id"])).fetchone()[0]
+    assert ultimo == 1000  # el precio comparable queda por unidad de compra, no por caja
+
+
+@pytest.mark.rf("RF-031", "RF-070")
+def test_migracion_0110_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0110_cafeteria_solicitud_compra_unidades.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('solicitudes_compra')").fetchone()[0] is None
+            assert c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'factura_lineas' "
+                             "AND column_name = 'factor'").fetchone()[0] == 0
+        assert aplicar_migraciones(_url(nombre)) == ["0110_cafeteria_solicitud_compra_unidades"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+def _recibir_leche(a, c, suc, prv, litros):
+    """Entra leche en ml (unidad del insumo): 1 unidad de compra = 1 litro = 1000 ml."""
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, suc, prv, [{"insumo_id": "leche", "recibida": litros, "factor": 1000}])
+
+
+@pytest.mark.rf("RF-031", "RF-020")
+def test_sugerencia_de_compra_por_reposicion_y_autorizacion_por_dos_caminos(a, c, sucursal):
+    adm, compras, fin = actor(c, "u-admin"), actor(c, "u-compras"), actor(c, "u-fin")
+    pasteleria = proveedor(a, c, rut_nuevo())
+    _recibir_leche(a, c, sucursal, pasteleria, 3)  # quedan 3000 ml
+    a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, pasteleria, [{"insumo_id": "torta", "recibida": 1, "factor": 10}])
+    with pytest.raises(Denegado):  # bodega no configura
+        a.configurar_reposicion(actor(c, "u-bodega"), EMP, sucursal, "leche", minimo=5000, objetivo=12000, canal="compras")
+    with pytest.raises(TransicionInvalida):  # directo sin proveedor habitual
+        a.configurar_reposicion(adm, EMP, sucursal, "torta", minimo=4, objetivo=20, canal="directo")
+    with pytest.raises(TransicionInvalida):
+        a.configurar_reposicion(adm, EMP, sucursal, "leche", minimo=5000, objetivo=1000, canal="compras")
+    # Leche: mínimo 5 L, ideal 12 L, se compra por litro y la pide Enrique. Torta: mínimo 15 porciones, ideal 30,
+    # se compra entera (10 porciones) directo a la pastelería.
+    a.configurar_reposicion(adm, EMP, sucursal, "leche", minimo=5000, objetivo=12000, canal="compras", factor_compra=1000)
+    a.configurar_reposicion(adm, EMP, sucursal, "torta", minimo=15, objetivo=30, canal="directo", proveedor_id=pasteleria,
+                            factor_compra=10)
+    a.configurar_reposicion(adm, EMP, sucursal, "pan", minimo=0, objetivo=50, canal="compras")  # sin saldo bajo el mínimo: 0 <= 0
+    sugerida = {s["insumo_id"]: s for s in a.sugerencia_compra(actor(c, "u-bodega"), EMP, sucursal)}
+    assert sugerida["leche"]["sugerido"] == 9      # (12000 - 3000) / 1000
+    assert sugerida["torta"]["sugerido"] == 2      # (30 - 10) / 10
+    assert sugerida["pan"]["sugerido"] == 50
+    # El administrador valida: cambia la leche a 10, deja la torta y quita el pan.
+    with pytest.raises(Denegado):
+        a.autorizar_sugerencia(actor(c, "u-bodega"), EMP, sucursal, [{"insumo_id": "torta", "cantidad": 2}])
+    with pytest.raises(TransicionInvalida):
+        a.autorizar_sugerencia(adm, EMP, sucursal, [{"insumo_id": "fruta-sin-config", "cantidad": 1}])
+    clave = k()
+    lineas = [{"insumo_id": "leche", "cantidad": 10}, {"insumo_id": "torta", "cantidad": 2, "precio_unitario_clp": 18000},
+              {"insumo_id": "pan", "cantidad": 0}]
+    r = a.autorizar_sugerencia(adm, EMP, sucursal, lineas, clave=clave)
+    assert a.autorizar_sugerencia(adm, EMP, sucursal, lineas, clave=clave) == r  # reintento: no duplica
+    assert len(r["ordenes"]) == 1 and r["ordenes"][0]["estado"] == "aprobada" and r["solicitud_id"]
+    orden = r["ordenes"][0]["orden_id"]
+    assert c.execute("SELECT canal, origen, estado FROM ordenes_compra WHERE empresa_id = %s AND id = %s",
+                     (EMP, orden)).fetchone() == ("directo", "sugerida", "aprobada")
+    assert c.execute("SELECT cantidad, cantidad_sugerida FROM solicitud_lineas WHERE empresa_id = %s AND solicitud_id = %s",
+                     (EMP, r["solicitud_id"])).fetchall() == [(Decimal(10), Decimal(9))]
+    # Lo pedido ya no se vuelve a sugerir: leche 3 L + 10 en camino supera el ideal; torta 2 enteras en camino.
+    assert {s["insumo_id"] for s in a.sugerencia_compra(adm, EMP, sucursal)} == {"pan"}
+    # El pedido de leche le llega a Enrique ya aprobado: solo lo recibe (no aprueba ni convierte).
+    assert c.execute("SELECT estado, resuelto_por FROM solicitudes_compra WHERE empresa_id = %s AND id = %s",
+                     (EMP, r["solicitud_id"])).fetchone() == ("autorizada", "u-admin")
+    bandeja = a.pedidos_a_compras(compras, EMP)
+    assert [(p["pedido_id"], [(d["insumo"], d["cantidad"]) for d in p["detalle"]]) for p in bandeja] ==         [(r["solicitud_id"], [("Leche", Decimal(10))])]
+    for accion in (lambda: a.convertir_solicitud(compras, EMP, r["solicitud_id"], pasteleria),
+                   lambda: a.aprobar_orden(compras, EMP, orden),
+                   lambda: a.solicitar_compra(compras, EMP, sucursal, [{"insumo_id": "pan", "cantidad": 1}])):
+        with pytest.raises((Denegado, TransicionInvalida)):
+            accion()
+    with pytest.raises(Denegado):  # bodega no ve la bandeja del encargado
+        a.pedidos_a_compras(actor(c, "u-bodega"), EMP)
+    # Contabilidad ve los dos desde la autorización, con el detalle, y queda el aviso de ambos.
+    vistos = {p["id"]: p for p in a.pedidos_para_contabilidad(fin, EMP)}
+    assert vistos[orden]["canal"] == "directo" and vistos[orden]["monto_estimado_clp"] == 36000
+    assert vistos[r["solicitud_id"]]["tipo"] == "pedido_compras" and vistos[r["solicitud_id"]]["estado"] == "autorizada"
+    assert vistos[r["solicitud_id"]]["monto_estimado_clp"] is None
+    assert [d["insumo"] for d in vistos[orden]["detalle"]] == ["Torta"]
+    avisos = {t for (t,) in c.execute("SELECT tipo FROM outbox_eventos WHERE empresa_id = %s AND agregado_id IN (%s, %s)",
+                                      (EMP, orden, r["solicitud_id"])).fetchall()}
+    assert avisos == {"pedido_directo_autorizado", "pedido_compras_autorizado"}
+    with pytest.raises(Denegado):  # bodega no ve la contabilidad de compras
+        a.pedidos_para_contabilidad(actor(c, "u-bodega"), EMP)
+
+
+@pytest.mark.rf("RF-031")
+def test_migracion_0111_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0111_cafeteria_reposicion_sugerida.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('cafeteria_reposicion')").fetchone()[0] is None
+        assert aplicar_migraciones(_url(nombre)) == ["0111_cafeteria_reposicion_sugerida"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

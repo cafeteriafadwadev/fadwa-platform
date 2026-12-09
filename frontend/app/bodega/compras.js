@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
 import { lineasCompraValidas } from '../../lib/bodega.js'
 import { Reclamos } from './reclamos.js'
+import { PedidosContabilidad } from './reposicion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 const num = (v) => Number(String(v).replace(',', '.'))
@@ -72,6 +73,7 @@ export function Compras({ sucursal, insumos, roles, ejecutar }) {
       <OrdenesAbiertas ordenes={ordenes} insumos={insumos} crea={crea} hacer={hacer} />
       {factura && <NuevaFactura proveedores={proveedores} ordenes={ordenes} insumos={insumos} hacer={hacer} />}
       {factura && <FacturaXml hacer={hacer} />}
+      <PedidosContabilidad version={version} />
       <Reclamos roles={roles} ejecutar={ejecutar} version={version} />
     </div>
   )

@@ -159,7 +159,7 @@ def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_expo
     """Exigencia sanitaria: toda lectura queda (dentro o fuera de rango) con fecha, hora, equipo y
     responsable; no se edita ni se borra; una corrección es otra lectura enlazada con motivo;
     el período se consulta y se exporta a planilla para una fiscalización."""
-    from datetime import date
+    from servicio.cafeteria import lotes
 
     bod, adm = clientes["bodega-a"], clientes["administra"]
     base = {"equipo": "=vitrina 2", "minimo_c": 0, "maximo_c": 5, "temporada": "verano"}
@@ -175,7 +175,7 @@ def test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_expo
                                                            headers=clave).json()
     assert bod.post(ruta, json={"temperatura_c": 4, "motivo": "otra"}, headers=h()).status_code == 409
     assert clientes["bodega-b"].post(ruta, json={"temperatura_c": 4, "motivo": "x"}, headers=h()).status_code in (403, 404)
-    hoy = date.today().isoformat()
+    hoy = lotes.hoy().isoformat()  # fecha de Chile, como la registra el servicio (en CI el reloj está en UTC)
     historial = adm.get(f"{BASE}/A/temperaturas", params={"desde": "2020-01-01", "hasta": "2020-12-31"})
     assert historial.status_code == 200 and historial.json() == []
     filas = bod.get(f"{BASE}/A/temperaturas", params={"desde": "2026-01-01", "hasta": "2099-01-01"})
@@ -232,3 +232,43 @@ def test_reclamo_y_nota_de_credito_por_http(clientes):
     assert (fila["notas_credito_clp"], fila["saldo_clp"], fila["reclamos_abiertos"]) == (1000, 4000, 0)
     assert adm.post(f"{BASE}/reclamos/{reclamo}/desistimiento", json={"motivo": "x"}).status_code == 409
     assert bod.get(f"{BASE}/facturas").status_code == 403
+
+
+@pytest.mark.rf("RF-031", "RF-002", "RF-004")
+def test_solicitud_de_compra_por_http_de_bodega_a_orden(clientes):
+    bod, bod_b, caja, adm = clientes["bodega-a"], clientes["bodega-b"], clientes["cajera-a"], clientes["administra"]
+    prv = _proveedor(clientes)
+    cuerpo = {"lineas": [{"insumo_id": "leche", "cantidad": 12}], "motivo": "pedido semanal"}
+    assert bod.post(f"{BASE}/A/solicitudes", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    assert caja.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h()).status_code == 403
+    assert bod_b.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h()).status_code in (403, 404)
+    r = bod.post(f"{BASE}/A/solicitudes", json=cuerpo, headers=h())
+    assert r.status_code == 200, r.text
+    sol = r.json()["solicitud_id"]
+    assert sol in [s["solicitud_id"] for s in adm.get(f"{BASE}/A/solicitudes").json()]
+    assert bod_b.get(f"{BASE}/A/solicitudes").status_code in (403, 404)
+    assert bod.post(f"{BASE}/solicitudes/{sol}/orden", json={"proveedor_id": prv}, headers=h()).status_code == 403
+    o = adm.post(f"{BASE}/solicitudes/{sol}/orden", json={"proveedor_id": prv}, headers=h())
+    assert o.status_code == 200, o.text
+    assert o.json()["orden_id"] in [x["orden_id"] for x in adm.get(f"{BASE}/A/ordenes").json()]
+    assert adm.post(f"{BASE}/solicitudes/{sol}/rechazo", json={"motivo": "tarde"}).status_code == 409
+
+
+@pytest.mark.rf("RF-031", "RF-004")
+def test_sugerencia_de_compra_por_http(clientes):
+    bod, adm = clientes["bodega-b"], clientes["administra"]
+    prv = _proveedor(clientes)
+    config = {"minimo": 2, "objetivo": 8, "canal": "directo", "proveedor_id": prv}
+    assert bod.post(f"{BASE}/B/reposicion/torta", json=config).status_code == 403
+    assert adm.post(f"{BASE}/B/reposicion/torta", json={**config, "proveedor_id": None}).status_code == 409
+    assert adm.post(f"{BASE}/B/reposicion/torta", json=config).status_code == 200
+    sugerida = bod.get(f"{BASE}/B/sugerencia").json()
+    assert [(s["insumo_id"], float(s["sugerido"])) for s in sugerida] == [("torta", 8)]
+    cuerpo = {"lineas": [{"insumo_id": "torta", "cantidad": 6}]}
+    assert adm.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    assert bod.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h()).status_code == 403
+    r = adm.post(f"{BASE}/B/sugerencia/autorizacion", json=cuerpo, headers=h())
+    assert r.status_code == 200 and r.json()["ordenes"][0]["estado"] == "aprobada"
+    assert r.json()["ordenes"][0]["orden_id"] in [p["id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
+    assert adm.get(f"{BASE}/pedidos-compras").status_code == 200 and bod.get(f"{BASE}/pedidos-compras").status_code == 403
+    assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403

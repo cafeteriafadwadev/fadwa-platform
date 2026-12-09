@@ -20,3 +20,10 @@ test('minutos de espera desde el envío a cocina', () => {
 test('estados con nombre para el equipo', () => {
   assert.equal(nombreEstado('preparada'), 'Lista para entregar')
 })
+
+test('la fecha de un registro es la de Chile, no la de Greenwich', async () => {
+  const { fechaChile } = await import('../lib/formato.js')
+  assert.equal(fechaChile('2026-12-09T00:14:34Z'), '2026-12-08') // 21:14 en Chile (verano, UTC-3)
+  assert.equal(fechaChile('2026-07-01T12:00:00Z'), '2026-07-01')
+  assert.equal(fechaChile('no es fecha'), '')
+})

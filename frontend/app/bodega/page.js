@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, accion, ApiCaida } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
-import { avisoVencimiento, cantidad, cuerpoLinea, lineaVacia, problemasLinea } from '../../lib/bodega.js'
+import { avisoVencimiento, cantidad, cuerpoLinea, factorValido, lineaVacia, problemasLinea } from '../../lib/bodega.js'
 import { mensajeError } from '../../lib/mensajes.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
+import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
+import { ConfigReposicion, PedidosRecibidos, Sugerencia } from './reposicion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -16,11 +18,17 @@ const BASE = '/cafeteria/abastecimiento'
 export default function Bodega() {
   const { ambito, sucursal, setSucursal, error: errorAmbito, salir } = useAmbito()
   const [pestana, setPestana] = useState('existencias')
+  const [versionReposicion, setVersionReposicion] = useState(0)
   const [existencias, setExistencias] = useState(null) // null: todavía cargando
   const [aviso, setAviso] = useState({ tipo: '', texto: '' })
   const [sinRed, setSinRed] = useState(false)
   const administra = !!ambito && ambito.roles.includes('administracion')
   const compras = !!ambito && ['administracion', 'gerencia', 'finanzas'].some((r) => ambito.roles.includes(r))
+  const pide = !!ambito && ['bodega', 'produccion', 'administracion'].some((r) => ambito.roles.includes(r))
+  const configura = !!ambito && ['administracion', 'gerencia'].some((r) => ambito.roles.includes(r))
+  const encargaCompras = !!ambito && ambito.roles.includes('compras')
+  // El encargado de compras entra directo a sus pedidos.
+  useEffect(() => { if (encargaCompras && !administra) setPestana('recibidos') }, [encargaCompras, administra])
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -58,8 +66,10 @@ export default function Bodega() {
 
   const pestanas = [
     ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
+    ...(encargaCompras ? [['recibidos', 'Pedidos recibidos']] : []),
   ]
 
   return (
@@ -81,8 +91,16 @@ export default function Bodega() {
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
+        {existencias !== null && pestana === 'pedir' && (pide || configura) && (
+          <div className="bloque">
+            <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion} />
+            {configura && <ConfigReposicion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} alGuardar={() => setVersionReposicion((v) => v + 1)} />}
+            {pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+          </div>
+        )}
         {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
+        {pestana === 'recibidos' && encargaCompras && <PedidosRecibidos />}
       </main>
     </>
   )
@@ -284,15 +302,22 @@ const NOMBRE_DIFERENCIA = {
   sin_orden: 'Fuera de la orden', sin_insumo: 'Ítem sin insumo asociado', rechazo: 'Rechazo en recepción',
 }
 
+// Asocia el ítem del proveedor a un insumo. «Trae» convierte su unidad: si factura cajas de 12 y la bodega
+// recibe unidades, cada unidad facturada trae 12 (1 si factura en la misma unidad que se recibe).
 function Asociar({ insumos, onAsociar }) {
   const [insumo, setInsumo] = useState('')
+  const [factor, setFactor] = useState('1')
+  const f = factorValido(factor)
   return (
     <div className="fila">
       <select aria-label="Insumo al que corresponde" value={insumo} onChange={(e) => setInsumo(e.target.value)} style={{ maxWidth: 200 }}>
         <option value="">¿Qué insumo es?</option>
         {insumos.map((x) => <option key={x.insumo_id} value={x.insumo_id}>{x.nombre}</option>)}
       </select>
-      <button className="primario" disabled={!insumo} onClick={() => onAsociar(insumo)}>Asociar</button>
+      <label className="chico">Cada unidad facturada trae
+        <input aria-label="Unidades de compra por unidad facturada" inputMode="decimal" value={factor} onChange={(e) => setFactor(e.target.value)} style={{ maxWidth: 80 }} />
+      </label>
+      <button className="primario" disabled={!insumo || f === null} onClick={() => onAsociar(insumo, f)}>Asociar</button>
     </div>
   )
 }
@@ -375,6 +400,7 @@ function PorAprobar({ sucursal, insumos, ejecutar }) {
           </ul>
         </div>
       )}
+      <SolicitudesPorAprobar sucursal={sucursal} insumos={insumos} ejecutar={ejecutar} alCambiar={cargar} />
       {datos.diferencias.length > 0 && (
         <div className="panel bloque">
           <h2>Diferencias con proveedores</h2>
@@ -389,8 +415,8 @@ function PorAprobar({ sucursal, insumos, ejecutar }) {
                   {d.folio && <div className="chico">{d.proveedor} · factura {d.folio}</div>}
                 </span>
                 {d.tipo === 'sin_insumo'
-                  ? <Asociar insumos={insumos} onAsociar={(insumo) => decidir(`asociar:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/asociacion`,
-                      { insumo_id: insumo }, (r) => (r.diferencias.length
+                  ? <Asociar insumos={insumos} onAsociar={(insumo, factor) => decidir(`asociar:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/asociacion`,
+                      { insumo_id: insumo, factor }, (r) => (r.diferencias.length
                         ? { tipo: 'error', texto: `Ítem asociado y recordado para las próximas facturas. Al compararlo con lo recibido quedaron ${r.diferencias.length} diferencia(s).` }
                         : 'Ítem asociado y recordado para las próximas facturas de este proveedor.'))} />
                   : <button onClick={() => decidir(`diferencia:${d.diferencia_id}`, `${BASE}/diferencias/${d.diferencia_id}/aprobacion`, {}, 'Diferencia aprobada.')}>Aprobar</button>}

@@ -34,3 +34,10 @@ const ESTADOS = {
 export function nombreEstado(e) {
   return ESTADOS[e] || e
 }
+
+/** Fecha (AAAA-MM-DD) de un instante del servicio en hora de Chile: un registro de las 21:00 no aparece como del día siguiente. */
+export function fechaChile(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
+}
