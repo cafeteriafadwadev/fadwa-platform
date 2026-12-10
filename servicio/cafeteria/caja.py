@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 
-from psycopg.types.json import Json
+from psycopg.types.json import Json, Jsonb
 
 from ..core.permisos import Actor, Denegado, NoEncontrado
 from . import asientos_caja, lotes
@@ -276,13 +276,15 @@ class Caja(Nucleo):
         self._auditar(actor, empresa_id, turno["sucursal_id"], f"caja_{tipo}", "caja_movimiento", movimiento_id, motivo,
                       datos={"turno_id": turno["turno_id"], "monto_clp": monto, "respaldo": respaldo, "custodio_receptor": receptor})
         if tipo == "retiro":
-            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso por WhatsApp, que queda
-            # 'simulado' hasta que exista un proveedor de WhatsApp contratado (simulación no es integración).
+            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso por WhatsApp. El aviso se
+            # guarda aquí, en la misma transacción; lo envía después el despachador (avisos_whatsapp.py).
+            parametros = [turno["sucursal_id"], _pesos(monto), receptor or "-"]
             self.c.execute(
-                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, texto, estado) "
-                "VALUES (%s, %s, 'whatsapp', 'compras', %s, %s, %s, 'simulado')",
+                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, texto, parametros) "
+                "VALUES (%s, %s, 'whatsapp', 'compras', %s, %s, %s, %s)",
                 (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id,
-                 f"Retiro de efectivo en {turno['sucursal_id']}: {_pesos(monto)} para retirar. Entrega: {receptor or '-'}."))
+                 f"Retiro de efectivo en {parametros[0]}: {parametros[1]} para retirar. Entrega: {parametros[2]}.",
+                 Jsonb(parametros)))
             self._evento(empresa_id, "RetiroEfectivoRegistrado", movimiento_id, turno["turno_id"],
                          {"sucursal_id": turno["sucursal_id"], "turno_id": turno["turno_id"], "monto_clp": monto,
                           "custodio_emisor": actor.usuario_id, "custodio_receptor": receptor, "motivo": motivo})

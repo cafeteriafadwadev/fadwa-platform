@@ -123,6 +123,12 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     if configuracion is not None and configuracion.database_url:
         _preparar_base_de_datos(configuracion, aplicacion)
         app.state.database_url = configuracion.database_url
+        if configuracion.tareas_de_fondo:
+            from .cafeteria import avisos_whatsapp
+            config_wa = avisos_whatsapp.ConfigWhatsApp.desde(configuracion)
+            if config_wa is not None:
+                app.state.hilo_whatsapp = avisos_whatsapp.iniciar_hilo(
+                    configuracion.database_url, config_wa, configuracion.avisos_intervalo_segundos)
     logging.getLogger("servicio.sesion").info(
         "nucleo_empresa id=%s nombre=%s sintetica=%s",
         aplicacion.nucleo.empresa.id, aplicacion.nucleo.empresa.nombre, aplicacion.nucleo.empresa.es_sintetico,

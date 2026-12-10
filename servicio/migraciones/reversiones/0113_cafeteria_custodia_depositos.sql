@@ -4,5 +4,6 @@
 DROP TABLE IF EXISTS custodia_aplicaciones;
 DROP TABLE IF EXISTS custodia_depositos;
 DROP TABLE IF EXISTS custodia_recepciones;
+DROP TABLE IF EXISTS notificacion_envios;
 DROP TABLE IF EXISTS notificaciones;
 DELETE FROM schema_migrations WHERE version = '0113_cafeteria_custodia_depositos';

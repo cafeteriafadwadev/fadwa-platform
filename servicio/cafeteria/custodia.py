@@ -1,7 +1,7 @@
 """Incremento 3 · custodia del efectivo retirado y depósitos bancarios (RF-040, RF-078 / D-12, SDD-11).
 
 Cada retiro de caja es una tarea para el encargado de compras: ir por el efectivo (con aviso por WhatsApp,
-simulado por ahora), confirmar lo que recibió y depositarlo en el banco con su comprobante. La conciliación
+que envía el despachador de avisos), confirmar lo que recibió y depositarlo en el banco con su comprobante. La conciliación
 muestra por retiro lo retirado, lo recibido, lo depositado y lo que sigue en custodia. Todo es de solo
 inserción: una corrección es un registro nuevo, nunca un cambio.
 """
@@ -23,7 +23,10 @@ class Custodia(Nucleo):
             "SELECT m.id, m.sucursal_id, -m.monto_clp, m.custodio_receptor, m.motivo, m.creado_en, u.nombre, "
             " r.monto_recibido_clp, r.nota, ur.nombre, r.creado_en, "
             " (SELECT COALESCE(sum(a.monto_clp), 0) FROM custodia_aplicaciones a WHERE a.empresa_id = m.empresa_id "
-            "  AND a.movimiento_id = m.id), n.estado "
+            "  AND a.movimiento_id = m.id), "
+            " CASE WHEN n.id IS NULL THEN NULL WHEN EXISTS (SELECT 1 FROM notificacion_envios e WHERE e.empresa_id = n.empresa_id "
+            "  AND e.notificacion_id = n.id AND e.estado = 'enviado') THEN 'enviado' WHEN EXISTS (SELECT 1 FROM notificacion_envios e "
+            "  WHERE e.empresa_id = n.empresa_id AND e.notificacion_id = n.id) THEN 'fallido' ELSE 'pendiente' END "
             "FROM caja_movimientos m LEFT JOIN usuarios u ON u.id = m.custodio_emisor "
             "LEFT JOIN custodia_recepciones r ON r.empresa_id = m.empresa_id AND r.movimiento_id = m.id "
             "LEFT JOIN usuarios ur ON ur.id = r.recibido_por "

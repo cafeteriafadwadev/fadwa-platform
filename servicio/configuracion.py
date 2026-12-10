@@ -76,6 +76,10 @@ class Configuracion:
     whatsapp_access_token: str | None = None
     aviso_whatsapp_plantilla: str | None = None
     aviso_whatsapp_idioma: str = "es"
+    # Cafetería (D-12): plantilla aprobada por Meta para el aviso de retiro y teléfono del encargado de compras.
+    # El teléfono vive solo en la configuración del servidor, nunca en el repositorio ni en la base.
+    aviso_whatsapp_plantilla_retiro: str | None = None
+    aviso_whatsapp_destino_compras: str | None = None
     # Reintentos periódicos del despachador (0 = sin hilo; las pruebas lo usan).
     avisos_intervalo_segundos: int = 0
     # Titular real (V1-ISSUE-26 / #314). Con EMPRESA_TITULAR=1 o EMPRESA_ID /
@@ -154,6 +158,8 @@ def cargar_desde_entorno() -> Configuracion:
         whatsapp_access_token=os.environ.get("WHATSAPP_ACCESS_TOKEN") or None,
         aviso_whatsapp_plantilla=os.environ.get("AVISO_WHATSAPP_PLANTILLA") or None,
         aviso_whatsapp_idioma=os.environ.get("AVISO_WHATSAPP_IDIOMA") or "es",
+        aviso_whatsapp_plantilla_retiro=os.environ.get("AVISO_WHATSAPP_PLANTILLA_RETIRO") or None,
+        aviso_whatsapp_destino_compras=os.environ.get("AVISO_WHATSAPP_DESTINO_COMPRAS") or None,
         avisos_intervalo_segundos=int(os.environ.get("AVISOS_INTERVALO_SEGUNDOS") or "60"),
         empresa_titular=os.environ.get("EMPRESA_TITULAR", "0") == "1",
         empresa_id=os.environ.get("EMPRESA_ID") or None,

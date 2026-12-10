@@ -4,6 +4,7 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-10 14:26 | 9d7232b + despachador WhatsApp (rama inc3/custodia-depositos) | local, PostgreSQL 16 (entorno rehecho en ~/.fadwa-dev), Python 3.12 | suite completa con envío de avisos por WhatsApp Business usando transporte HTTP falso (sin red) | 158 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261210T172656Z_9d7232bf.json` |
 | 2026-12-09 22:16 | 2391733 + custodia y depósitos (rama inc3/custodia-depositos) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con retiros, custodia y depósitos (RF-078, ADR-0011) | 156 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261210T011620Z_2391733f.json` |
 | 2026-12-09 22:10 | ídem | navegador local, datos sintéticos | compras recibe dos retiros (uno con diferencia de $1.000 y nota), deposita $49.000 con comprobante; conciliación en cero | conforme | `evidence/capturas/20261209_inc3_efectivo_custodia_deposito.jpg` |
 | 2026-12-09 18:59 | 7c75d53 + cierre diario (rama inc3/cierre-diario) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con cierre diario y reapertura autorizada (RF-040, ADR-0010) | 153 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261209T185945Z_7c75d530.json` |
