@@ -4,6 +4,8 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-09 18:59 | 7c75d53 + cierre diario (rama inc3/cierre-diario) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con cierre diario y reapertura autorizada (RF-040, ADR-0010) | 153 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261209T185945Z_7c75d530.json` |
+| 2026-12-09 19:00 | ídem | navegador local, datos sintéticos | administra cierra el día con el turno cerrado (ya no se ofrece abrir caja); gerente lo reabre con motivo y el historial muestra ambos | conforme | `evidence/capturas/20261209_inc3_dia_cerrado.jpg`, `evidence/capturas/20261209_inc3_dia_reabierto_por_gerencia.jpg` |
 | 2026-12-09 17:58 | 1d3feda + ajuste «el encargado de compras solo recibe» (misma rama) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend: pedido a compras nace autorizado y llega a la vez a contabilidad; el rol `compras` ya no aprueba ni convierte | 149 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261209T175832Z_1d3fedaf.json` |
 | 2026-12-09 18:15 | ídem | navegador local, datos sintéticos | administra autoriza leche 8 (vía compras) y pie 2 (directo); compras ve «Leche: 8» en «Pedidos recibidos» sin botones; contabilidad lista ambos con su detalle | conforme | `evidence/capturas/20261209_inc2_pedidos_recibidos_encargado_compras.jpg` |
 | 2026-12-09 16:12 | 9fa9e23 + cambios de compra sugerida (rama inc2/solicitud-compra-unidades) | local, PostgreSQL 16.2, Python 3.12 | suite completa backend con compra sugerida por reposición, rol encargado de compras y avisos a contabilidad (ADR-0009) | 149 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261209T161249Z_9fa9e237.json` |

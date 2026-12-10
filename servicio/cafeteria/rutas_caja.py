@@ -60,6 +60,17 @@ class CierreTurno(_Estricto):
     retiro_al_cierre: RetiroCierre | None = None
 
 
+
+class CierreDia(_Estricto):
+    fecha: date
+    observacion: str | None = Field(default=None, max_length=1000)
+
+
+class ReaperturaDia(_Estricto):
+    fecha: date
+    motivo: str = Field(min_length=10, max_length=1000)
+
+
 @contextmanager
 def _caja(sesion, conexion):
     try:
@@ -141,3 +152,19 @@ def cerrar_turno(turno_id: str, datos: CierreTurno, idempotency_key: str | None 
     with _caja(sesion, conexion) as (c, actor, empresa):
         return c.cerrar_turno(actor, empresa, turno_id, datos.arqueo, declarado=declarado,
                               justificacion=datos.justificacion, retiro_al_cierre=retiro, clave=clave)
+
+
+@router.post("/{sucursal_id}/dia/cierre")
+def cerrar_dia(sucursal_id: str, datos: CierreDia, idempotency_key: str | None = Header(default=None),
+               sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    with _caja(sesion, conexion) as (c, actor, empresa):
+        return c.cerrar_dia(actor, empresa, sucursal_id, datos.fecha, observacion=datos.observacion, clave=clave)
+
+
+@router.post("/{sucursal_id}/dia/reapertura")
+def reabrir_dia(sucursal_id: str, datos: ReaperturaDia, idempotency_key: str | None = Header(default=None),
+                sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    with _caja(sesion, conexion) as (c, actor, empresa):
+        return c.reabrir_dia(actor, empresa, sucursal_id, datos.fecha, datos.motivo, clave=clave)

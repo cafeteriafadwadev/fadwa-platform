@@ -90,3 +90,14 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - El administrador del local valida, cambia o pone en cero cada cantidad y autoriza: esa autorización es la aprobación. Camino «directo» (pastelería: Suk, Bidfood y otros): una orden aprobada por proveedor, con aviso `pedido_directo_autorizado` a contabilidad. Camino «compras» (verduras, congelados y otros): un pedido que nace `autorizada` y llega al encargado de compras y a contabilidad a la vez (aviso `pedido_compras_autorizado`). Se guarda lo sugerido junto a lo autorizado.
 - Rol nuevo `compras` (encargado de compras, Enrique): solo recibe los pedidos autorizados en «Pedidos recibidos» para comprarlos; no aprueba ni convierte (corrección de Gerencia del 2026-12-09). Usa segundo factor. Finanzas, Administración, Gerencia y Auditoría ven los pedidos directos y los pedidos a compras, con su detalle, en «Pedidos informados a contabilidad». El envío real del aviso (correo o WhatsApp) queda para el adaptador de notificaciones; hoy queda en la bandeja de salida.
 - Reversión: `servicio/migraciones/reversiones/0111_cafeteria_reposicion_sugerida.sql`, probada (exige quitar antes las membresías `compras`).
+
+## ADR-0010 · Cierre diario de caja con reapertura autorizada e historial de solo inserción
+
+- Estado: PROPUESTO con el Incremento 3 (RF-040, SDD-02, CP-02.03).
+- Cada cierre y cada reapertura de un día de una sucursal es una fila nueva en `caja_dias` (solo inserción, versiones que alternan cierre/reapertura). El estado del día es la última fila; nada se sobrescribe.
+- Cerrar el día (Administración, permiso `cerrar_dia`) exige que no quede ningún turno abierto de la sucursal y guarda la foto de los totales del día. Si el día no tuvo turnos, hay turnos en revisión, cobros sin turno o cuentas con saldo, exige una observación de al menos 10 caracteres y deja la lista de pendientes en la foto.
+- Con el día cerrado no se abre otro turno con esa fecha (servicio y trigger en la base). Los cobros siguen permitidos: un cobro con la caja cerrada lo absorbe el turno siguiente, como antes (ADR-0006).
+- Reabrir (Gerencia, permiso `reabrir_dia`) exige motivo de al menos 10 caracteres. Quien cierra no es quien reabre: separación de funciones. Un nuevo cierre deja su propia foto; el historial muestra todas.
+- Eventos `DiaCajaCerrado` y `DiaCajaReabierto` en la bandeja de salida, uno por versión.
+- Revisión humana: confirmar que el cierre lo hace Administración y la reapertura Gerencia.
+- Reversión: `servicio/migraciones/reversiones/0112_cafeteria_cierre_diario.sql`, probada.

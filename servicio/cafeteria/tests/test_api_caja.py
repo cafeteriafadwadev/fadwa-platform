@@ -138,3 +138,16 @@ def test_datos_malos_responden_422_y_no_500(clientes):
     r = caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "efectivo", "monto_clp": "abc", "referencia_externa": "x"},
                   headers=h())
     assert r.status_code == 422
+
+
+@pytest.mark.rf("RF-040", "RF-060")
+def test_cierre_y_reapertura_del_dia_por_http_exigen_permiso_y_datos_validos(clientes):
+    caja = clientes["cajera-b"]
+    hoy = caja.get("/cafeteria/caja/B/dia").json()["fecha"]
+    assert caja.get("/cafeteria/caja/B/dia").json()["cierre"]["estado"] == "abierto"
+    assert caja.post("/cafeteria/caja/B/dia/cierre", json={"fecha": hoy}).status_code == 400  # sin clave
+    assert caja.post("/cafeteria/caja/B/dia/cierre", json={"fecha": hoy}, headers=h()).status_code == 403
+    assert caja.post("/cafeteria/caja/B/dia/reapertura", json={"fecha": hoy, "motivo": "Se debe corregir un cobro"},
+                     headers=h()).status_code == 403
+    assert caja.post("/cafeteria/caja/B/dia/reapertura", json={"fecha": hoy, "motivo": "corto"}, headers=h()).status_code == 422
+    assert caja.post("/cafeteria/caja/B/dia/cierre", json={"fecha": "ayer"}, headers=h()).status_code == 422

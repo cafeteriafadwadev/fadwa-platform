@@ -56,7 +56,8 @@ export function Turno({ sucursal, roles }) {
     <div className="bloque">
       {aviso.texto && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
       {cerrado && <ResultadoCierre turno={cerrado} />}
-      {!turno && opera && (
+      {!turno && estado.dia_cerrado && <p className="chico">El día de hoy está cerrado. Para abrir otro turno, Gerencia debe reabrirlo.</p>}
+      {!turno && opera && !estado.dia_cerrado && (
         <Apertura estado={estado} onAbrir={async (cuerpo) => {
           const d = await ejecutar(`turno:abrir:${sucursal}:${JSON.stringify(cuerpo)}`, `${BASE}/${sucursal}/turnos`, cuerpo, 'Caja abierta.')
           if (d) setCerrado(null)
@@ -78,7 +79,7 @@ export function Turno({ sucursal, roles }) {
           </section>
         </div>
       )}
-      <ResumenDia sucursal={sucursal} turnoId={turno && turno.turno_id} cerrado={cerrado} />
+      <ResumenDia sucursal={sucursal} turnoId={turno && turno.turno_id} cerrado={cerrado} roles={roles} ejecutar={ejecutar} />
     </div>
   )
 }
@@ -246,16 +247,39 @@ function ResultadoCierre({ turno }) {
   )
 }
 
-function ResumenDia({ sucursal, turnoId, cerrado }) {
+const minimoTexto = 10
+
+// Resumen del día con su cierre definitivo: Administración cierra (todos los turnos cerrados), Gerencia reabre con motivo.
+function ResumenDia({ sucursal, turnoId, cerrado, roles, ejecutar }) {
   const [dia, setDia] = useState(null)
+  const [version, setVersion] = useState(0)
+  const [texto, setTexto] = useState('')
+  const cierra = roles.includes('administracion')
+  const reabre = roles.includes('gerencia')
   useEffect(() => {
     if (!sucursal) return
     api(`${BASE}/${sucursal}/dia`).then((r) => setDia(r.estado === 200 ? r.datos : null)).catch(() => {})
-  }, [sucursal, turnoId, cerrado])
+  }, [sucursal, turnoId, cerrado, version])
   if (!dia) return null
+  const estadoDia = dia.cierre ? dia.cierre.estado : 'abierto'
+  const diaCerrado = estadoDia === 'cerrado'
+
+  async function cerrarDia() {
+    const cuerpo = { fecha: dia.fecha, ...(texto.trim() ? { observacion: texto.trim() } : {}) }
+    const d = await ejecutar(`dia:cierre:${sucursal}:${dia.fecha}:${dia.cierre ? dia.cierre.version : 0}`, `${BASE}/${sucursal}/dia/cierre`,
+      cuerpo, 'Día cerrado. Para abrir otro turno hoy, Gerencia debe reabrirlo.')
+    if (d) { setTexto(''); setVersion((v) => v + 1) }
+  }
+
+  async function reabrirDia() {
+    const d = await ejecutar(`dia:reapertura:${sucursal}:${dia.fecha}:${dia.cierre.version}`, `${BASE}/${sucursal}/dia/reapertura`,
+      { fecha: dia.fecha, motivo: texto.trim() }, 'Día reabierto. El cierre anterior queda en el historial.')
+    if (d) { setTexto(''); setVersion((v) => v + 1) }
+  }
+
   return (
     <section className="panel">
-      <h2>Resumen del día {dia.fecha}</h2>
+      <h2>Resumen del día {dia.fecha} · {diaCerrado ? 'día cerrado' : estadoDia === 'reabierto' ? 'reabierto' : 'abierto'}</h2>
       <table className="tabla">
         <thead><tr><th>Turno</th><th>Estado</th><th>Ventas</th><th>Diferencia efectivo</th></tr></thead>
         <tbody>
@@ -268,6 +292,32 @@ function ResumenDia({ sucursal, turnoId, cerrado }) {
       </table>
       <p className="chico">Ventas del día {pesos(dia.total_ventas_clp)} · Cuentas con saldo pendiente: {dia.saldos_pendientes.cuentas} ({pesos(dia.saldos_pendientes.monto_clp)})
         {dia.cobros_sin_turno.cantidad > 0 && ` · Cobros sin turno: ${pesos(dia.cobros_sin_turno.monto_clp)}`}</p>
+      {!diaCerrado && cierra && (
+        <div className="bloque">
+          <p className="chico">El cierre del día deja fijos los totales. Necesita todos los turnos cerrados; si quedan pendientes, explícalos.</p>
+          <label>Observación (opcional si no hay pendientes)
+            <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} />
+          </label>
+          <div><button className="primario" disabled={dia.turnos_abiertos > 0} onClick={cerrarDia}>Cerrar el día</button>
+            {dia.turnos_abiertos > 0 && <span className="chico"> Primero cierra el turno abierto.</span>}</div>
+        </div>
+      )}
+      {diaCerrado && reabre && (
+        <div className="bloque">
+          <label>Motivo para reabrir (mínimo {minimoTexto} caracteres)
+            <textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={1000} />
+          </label>
+          <div><button disabled={texto.trim().length < minimoTexto} onClick={reabrirDia}>Reabrir el día</button></div>
+        </div>
+      )}
+      {dia.historial_cierre && dia.historial_cierre.length > 0 && (
+        <ul className="lista chico">
+          {dia.historial_cierre.map((h) => (
+            <li key={h.version}>{h.tipo === 'cierre' ? 'Cerrado' : 'Reabierto'} por {h.por} · {new Date(h.en).toLocaleString('es-CL')}
+              {h.tipo === 'cierre' && ` · ventas ${pesos(Number(h.total_ventas_clp))}`}{h.motivo ? ` · ${h.motivo}` : ''}</li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
