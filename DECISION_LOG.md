@@ -101,3 +101,19 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Eventos `DiaCajaCerrado` y `DiaCajaReabierto` en la bandeja de salida, uno por versión.
 - Revisión humana: confirmar que el cierre lo hace Administración y la reapertura Gerencia.
 - Reversión: `servicio/migraciones/reversiones/0112_cafeteria_cierre_diario.sql`, probada.
+
+## ADR-0011 · Retiros con aviso dentro de la aplicación, custodia del efectivo y depósitos conciliados
+
+- Estado: PROPUESTO con el Incremento 3 (RF-078 / D-12, RF-040, SDD-11).
+- Cada retiro de caja es una tarea para el encargado de compras (rol `compras`): aparece «por recoger» en la pantalla Efectivo y, en la misma transacción, queda un aviso dentro de la aplicación en `notificaciones`, dirigido al rol `compras` (y a la sucursal).
+- Cambio de Gerencia (2026-12-10): el aviso NO va por WhatsApp, sino dentro de la aplicación. Se descartó el envío por WhatsApp Business Platform antes de fusionar; no hay plantilla de Meta, claves ni teléfonos en la configuración, ni llamadas a servicios externos.
+- El usuario ve sus avisos en el botón «Avisos (n)» de la barra superior, que se actualiza cada minuto. Al abrir uno queda marcado como leído (`notificacion_lecturas`, por usuario, solo inserción) y lleva a la pantalla Efectivo. Solo lo ven usuarios con el rol destinatario dentro de su ámbito; los enlaces de un aviso son siempre internos.
+- Notificación en el teléfono aunque la aplicación esté cerrada (Gerencia, 2026-12-10): la aplicación es instalable (manifiesto e íconos de Fadwa) y usa Web Push, el estándar de los navegadores, sin proveedor contratado. Cada usuario activa «Avisos en este teléfono»; la suscripción queda en `push_suscripciones`. Un despachador en segundo plano envía cada aviso nuevo una sola vez (`notificacion_push`, solo inserción), cifrado para cada teléfono (RFC 8291) y firmado con las claves VAPID del servidor (RFC 8292, `VAPID_PRIVATE_KEY`, solo en el servidor). Solo se llama a servicios de push conocidos (Google, Apple, Mozilla, Microsoft); un teléfono dado de baja (404/410) se borra. Android: Chrome, con o sin instalar. iPhone: iOS 16.4 o superior y solo con la aplicación agregada a la pantalla de inicio desde Safari. Sin la clave VAPID el canal queda apagado y el aviso sigue dentro de la aplicación.
+- Destino fijo (Gerencia, 2026-12-10): el efectivo siempre se deposita en Banco Santander, cuenta de Cafetería Fadwa. El aviso lo dice y la pantalla de depósito propone ese banco.
+- El encargado confirma lo que recibió. Si no cuadra con lo retirado, exige nota de al menos 10 caracteres; la diferencia queda visible en la conciliación, no se esconde.
+- El depósito bancario se registra con fecha (no futura), banco y comprobante (único por banco) y se aplica a uno o más retiros ya recibidos, sin pasar lo que cada uno tiene en custodia. El monto del depósito es la suma de lo aplicado.
+- Conciliación por retiro: retirado, recibido, depositado y en custodia; totales por recoger, en custodia, depositado y diferencias.
+- Todo es de solo inserción; una corrección es un registro nuevo.
+- Permisos: `custodiar_efectivo` (compras y administración), `ver_custodia` (además finanzas, gerencia y auditoría). La caja no ve la custodia.
+- Revisión humana: confirmar que el encargado de compras es quien recoge y deposita.
+- Reversión: `servicio/migraciones/reversiones/0113_cafeteria_custodia_depositos.sql` (antes que la de 0108), probada.

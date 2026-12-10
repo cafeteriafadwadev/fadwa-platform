@@ -151,3 +151,39 @@ def test_cierre_y_reapertura_del_dia_por_http_exigen_permiso_y_datos_validos(cli
                      headers=h()).status_code == 403
     assert caja.post("/cafeteria/caja/B/dia/reapertura", json={"fecha": hoy, "motivo": "corto"}, headers=h()).status_code == 422
     assert caja.post("/cafeteria/caja/B/dia/cierre", json={"fecha": "ayer"}, headers=h()).status_code == 422
+
+
+@pytest.mark.rf("RF-078", "RF-060")
+def test_custodia_por_http_exige_permiso_y_datos_validos(clientes):
+    caja = clientes["cajera-a"]
+    assert caja.get("/cafeteria/custodia").status_code == 403
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": 1000}).status_code == 400
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": "mil"}, headers=h()).status_code == 422
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": 1000}, headers=h()).status_code == 404
+    assert caja.post("/cafeteria/custodia/depositos", json={"fecha": "2026-12-01", "banco": "B", "comprobante": "123",
+                                                          "aplicaciones": []}, headers=h()).status_code == 422
+    assert caja.post("/cafeteria/custodia/depositos", json={"fecha": "2026-12-01", "banco": "Banco", "comprobante": "123",
+                                                          "aplicaciones": [{"movimiento_id": "MOV-X", "monto_clp": 1}]},
+                     headers=h()).status_code == 403
+
+
+@pytest.mark.rf("RF-078")
+def test_avisos_por_http(clientes):
+    caja = clientes["cajera-a"]
+    r = caja.get("/cafeteria/avisos")
+    assert r.status_code == 200 and set(r.json()) == {"sin_leer", "avisos"}
+    assert caja.post("/cafeteria/avisos/NOT-NO-EXISTE/leido").status_code == 404
+
+
+@pytest.mark.rf("RF-078")
+def test_suscripcion_al_telefono_por_http(clientes):
+    caja = clientes["cajera-a"]
+    assert caja.get("/cafeteria/avisos/push/clave").status_code == 404  # sin claves VAPID: apagado
+    claves = {"p256dh": "B" + "A" * 86, "auth": "A" * 22}
+    assert caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://intranet.local/x", "keys": claves}).status_code == 422
+    assert caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z",
+                                                                "keys": {"p256dh": "x", "auth": "y"}}).status_code == 422
+    r = caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z", "keys": claves,
+                                                             "expirationTime": None})
+    assert r.status_code == 200 and r.json() == {"activo": True}
+    assert caja.post("/cafeteria/avisos/push/baja", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z"}).json() == {"activo": False}

@@ -21,6 +21,11 @@ export default {
     return backend ? [{ source: '/api/:path*', destination: `${backend}/:path*` }] : []
   },
   async headers() {
-    return [{ source: '/(.*)', headers: seguridad }]
+    return [
+      { source: '/(.*)', headers: seguridad },
+      // El service worker se revisa en cada visita para que un cambio llegue de inmediato.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+        { key: 'Content-Type', value: 'application/javascript; charset=utf-8' }] },
+    ]
   },
 }

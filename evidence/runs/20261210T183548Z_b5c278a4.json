@@ -1,0 +1,1583 @@
+{
+  "commit": "b5c278a4f9b36d6926f954ed6700b1f5bce88fc5",
+  "arbol_modificado": true,
+  "rama": "inc3/custodia-depositos",
+  "ambiente": "local",
+  "fecha_utc": "2026-12-10T18:35:48+00:00",
+  "duracion_s": 308.724,
+  "python": "3.12.10",
+  "postgres": "configurado",
+  "comando": "-m pytest -q --junitxml=C:\\Users\\acer\\OneDrive\\Documentos\\INMOBILIARIA SALMAN\\CAFETERÍA\\APLICACIÓN CAFETERÍA FADWA\\fadwa-platform\\evidence\\runs\\20261210T183548Z_b5c278a4.xml -o junit_family=xunit1",
+  "codigo_salida": 0,
+  "resumen": {
+    "PASS": 163,
+    "FAIL": 0,
+    "ERROR": 0,
+    "SKIPPED": 0
+  },
+  "casos": [
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_no_expone_costo_ni_stock",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.005,
+      "hallazgo": ""
+    },
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_paquetes_siguen_vacios",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "tests.test_contract_shape.ContractShapeTest::test_rutas_publicas_propuestas",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_cambiar_las_reglas_cambia_el_resultado_sin_tocar_codigo",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.01,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_el_dia_se_mide_en_hora_de_chile_no_en_utc",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_medio_hacia_arriba_y_monto_bajo_el_minimo_da_cero",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_nivel_por_gasto",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_oro_en_lunes_son_130",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_plata_5000_en_dia_normal_son_58",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.CalculoTest::test_rechaza_monto_y_nivel_invalidos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_campo_desconocido_o_faltante",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_catalogo",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_cupones_deben_referir_niveles_existentes",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_informa_todos_los_errores_juntos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_la_huella_es_estable_y_cambia_con_el_contenido",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_los_valores_iniciales_son_validos_y_se_normalizan",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_niveles",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.009,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.EsquemaTest::test_numeros_y_zona",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.008,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_01_sin_publicar_no_hay_reglas_y_el_borrador_nace_de_los_valores_iniciales",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 4.649,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_02_el_servicio_no_recibe_nada_hasta_publicar",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.094,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_03_borrador_invalido_es_422_con_todos_los_errores",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.198,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_04_editar_publicar_y_consumir_con_etag",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.661,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_05_el_acceso_de_servicio_exige_el_token_correcto",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.228,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_06_nueva_version_archiva_la_anterior_y_no_pierde_niveles",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.802,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_07_una_version_publicada_es_inmutable_incluso_por_sql",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.179,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_08_simular_con_borrador_o_publicada_sin_registrar",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.391,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_09_la_caja_puede_leer_pero_no_escribir",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.602,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_09b_el_dueno_lee_las_reglas_pero_no_escribe",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.437,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_fidelizacion.FlujoHttpTest::test_10_sin_sesion_no_hay_acceso_y_los_cambios_quedan_auditados",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.844,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_idempotencia_sin_secretos::test_digest_ignora_clave_y_clave_actual",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_idempotencia_sin_secretos::test_digest_no_es_brute_forceable_con_la_clave",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.002,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_idempotencia_sin_secretos::test_digest_sigue_distinguiendo_campos_no_secretos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_idempotencia_sin_secretos::test_secretos_anidados_tambien_se_excluyen",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_envio_con_un_documento_se_acepta_y_con_dos_se_rechaza",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.012,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_factura_exenta_34",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.005,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_foto_queda_reservada_sin_proveedor",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_lee_emisor_folio_fecha_y_detalle",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_normalizar_nombre_sin_tildes_ni_simbolos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.005,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_parecido_exige_las_mismas_medidas",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_rechaza_entidades_y_doctype",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_rechaza_tamano_excesivo_xml_roto_y_otros_tipos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.01,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.LecturaFacturaTest::test_sin_espacio_de_nombres_y_utf8_tambien",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_codigo_repetido_al_crear_se_explica",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 3.858,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_confirmar_crea_suma_stock_y_registra_la_factura",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 5.193,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_crear_exige_precio_de_venta",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 6.679,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_dos_lineas_nuevas_con_el_mismo_nombre_se_juntan",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 11.571,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_emisor_y_folio_salen_del_xml_no_del_cliente",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 3.254,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_errores_de_lectura_en_castellano_y_foto_no_disponible",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 3.535,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_la_misma_factura_no_se_importa_dos_veces",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 5.569,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_planilla_y_lector_usan_el_mismo_flujo",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 6.184,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_reintento_con_la_misma_clave_no_duplica",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.595,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_solo_la_administracion_carga_productos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.742,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_todo_o_nada_si_una_linea_falla",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.595,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_importacion_productos.ImportacionHttpTest::test_vista_previa_empareja_por_codigo_nombre_y_parecido",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.587,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_archivos_de_la_pantalla",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.644,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_el_html_no_tiene_scripts_ni_estilos_ni_manejadores_en_linea",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.044,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_la_pantalla_se_sirve_con_csp_estricta",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.033,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_la_pantalla_solo_usa_rutas_de_api_que_existen",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.442,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_no_sale_de_su_carpeta_ni_sirve_ocultos_o_desconocidos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.22,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_sin_barra_final_redirige",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.022,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_solo_get",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.021,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_pantalla_fidelizacion.PantallaTest::test_todo_lo_que_referencia_es_del_mismo_origen_y_existe",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.109,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.ReglaDeComprasTest::test_el_modo_por_defecto_es_simulado_y_un_valor_raro_no_activa_el_core",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.ReglaDeComprasTest::test_el_simulador_declara_cinco_sociedades_y_dos_unidades_de_herencia",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.ReglaDeComprasTest::test_pos_si_alguna_unidad_activa_tiene_pos_si_no_compras",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_01_sin_sembrar_el_perimetro_esta_vacio_y_se_declara_simulado",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 6.034,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_02_ca_19_01_cinco_sociedades_y_dos_unidades_de_herencia",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.428,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_03_una_sociedad_sin_pos_usa_compras",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.098,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_04_sembrar_otra_vez_no_duplica",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.231,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_05_alta_manual_y_la_ruta_cambia_al_agregar_una_unidad_con_pos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.613,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_06_validaciones_y_conflictos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.984,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_07_la_base_tambien_protege_los_datos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.068,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_08_permisos_la_caja_solo_ve_su_sociedad_y_no_escribe",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.192,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_09_con_el_core_real_sin_contrato_todo_responde_503",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.674,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.tests.test_perimetro.PerimetroHttpTest::test_10_los_cambios_quedan_auditados",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 10.011,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_recepcion_parcial_sube_lo_conforme_y_deja_pendiente_y_reprocesar_conserva_saldo",
+      "requisitos": [
+        "CP-05.05",
+        "RF-031",
+        "RF-032"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 14.9,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_factura_anticipada_no_mueve_stock_y_queda_diferencia",
+      "requisitos": [
+        "CP-05.06",
+        "D-01",
+        "RF-032"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.645,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_fefo_consume_primero_lo_que_vence_antes_y_nunca_un_lote_vencido",
+      "requisitos": [
+        "RF-020",
+        "RF-023"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.476,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_fecha_limite_es_la_mas_restrictiva_entre_proveedor_y_plazo_interno",
+      "requisitos": [
+        "RF-023"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.205,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_torta_de_diez_porciones_vende_dos_baja_una_quedan_siete_ligadas_al_lote",
+      "requisitos": [
+        "CP-05.03",
+        "RF-022"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.468,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_cuarentena_no_es_stock_hasta_que_administracion_la_libera",
+      "requisitos": [
+        "RF-032",
+        "RF-033"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.666,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_cajero_registra_diferencia_sin_poder_ajustar_y_administracion_ajusta_con_informe",
+      "requisitos": [
+        "CP-05.04",
+        "RF-024"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.416,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_compra_posterior_actualiza_costo_vigente_y_lo_registrado_no_cambia",
+      "requisitos": [
+        "RF-025"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.559,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_costo_desconocido_queda_nulo_nunca_cero",
+      "requisitos": [
+        "RF-025"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.361,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_temperatura_fuera_de_rango_deja_excepcion_trazable",
+      "requisitos": [
+        "RF-023"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.122,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_permisos_de_abastecimiento",
+      "requisitos": [
+        "RF-032",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.136,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_dos_consumos_simultaneos_no_reparten_el_mismo_saldo_de_lote",
+      "requisitos": [
+        "RF-020",
+        "RF-021"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.357,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_item_de_xml_sin_insumo_se_asocia_una_vez_y_la_siguiente_factura_lo_reconoce",
+      "requisitos": [
+        "CP-05.06",
+        "RF-032",
+        "RF-070"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.28,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_entrega_facturada_en_dos_facturas_no_deja_diferencia_falsa",
+      "requisitos": [
+        "CP-05.06",
+        "RF-032"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.466,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_reclamo_se_cierra_con_la_nota_de_credito_del_xml_y_no_mueve_inventario",
+      "requisitos": [
+        "D-01",
+        "RF-033"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.334,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_nota_de_credito_no_supera_la_factura_y_el_reclamo_parcial_sigue_abierto",
+      "requisitos": [
+        "RF-033"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.289,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_migracion_0109_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-033"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 18.839,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_solicitud_de_bodega_se_convierte_en_orden_o_se_rechaza_con_motivo",
+      "requisitos": [
+        "RF-031"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.216,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_factura_en_cajas_se_convierte_a_la_unidad_recibida_con_el_factor_del_item",
+      "requisitos": [
+        "RF-025",
+        "RF-032",
+        "RF-070"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.207,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_migracion_0110_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-031",
+        "RF-070"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 4.961,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_sugerencia_de_compra_por_reposicion_y_autorizacion_por_dos_caminos",
+      "requisitos": [
+        "RF-020",
+        "RF-031"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.456,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_abastecimiento::test_migracion_0111_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-031"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 17.109,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api::test_flujo_de_mesa_por_http_con_idempotencia",
+      "requisitos": [
+        "CP-02.01",
+        "RF-004",
+        "RF-010",
+        "RF-011",
+        "RF-012"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 15.567,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api::test_cuenta_de_otro_local_responde_404_por_http",
+      "requisitos": [
+        "CP-01.04",
+        "RF-002"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.523,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api::test_rol_privilegiado_sin_segundo_factor_no_opera",
+      "requisitos": [
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.364,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api::test_cola_sin_conexion_reenviada_dos_veces_deja_una_comanda",
+      "requisitos": [
+        "CP-06.03",
+        "RF-062"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.86,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_bodega_recibe_por_http_con_cuarentena_y_reintento_sin_duplicar",
+      "requisitos": [
+        "CP-05.05",
+        "RF-004",
+        "RF-023",
+        "RF-032"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 9.287,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_bodega_de_otro_local_no_ve_ni_recibe",
+      "requisitos": [
+        "CP-01.04",
+        "RF-002"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.299,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_conteo_por_http_lo_ajusta_solo_administracion_una_vez",
+      "requisitos": [
+        "CP-05.04",
+        "RF-024"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.651,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_temperatura_por_http_reintento_no_duplica_y_fuera_de_rango_queda_abierta",
+      "requisitos": [
+        "RF-023"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.898,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_registro_sanitario_de_temperaturas_completo_inmutable_corregible_y_exportable",
+      "requisitos": [
+        "RF-023"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 3.877,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_reclamo_y_nota_de_credito_por_http",
+      "requisitos": [
+        "D-01",
+        "RF-004",
+        "RF-033"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.511,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_solicitud_de_compra_por_http_de_bodega_a_orden",
+      "requisitos": [
+        "RF-002",
+        "RF-004",
+        "RF-031"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.397,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_abastecimiento::test_sugerencia_de_compra_por_http",
+      "requisitos": [
+        "RF-004",
+        "RF-031"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 8.074,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_turno_completo_por_http",
+      "requisitos": [
+        "CP-02.03",
+        "RF-004",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 16.86,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_caja_de_otro_local_responde_404",
+      "requisitos": [
+        "RF-002",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.643,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_datos_malos_responden_422_y_no_500",
+      "requisitos": [
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.02,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_cierre_y_reapertura_del_dia_por_http_exigen_permiso_y_datos_validos",
+      "requisitos": [
+        "RF-040",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.86,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_custodia_por_http_exige_permiso_y_datos_validos",
+      "requisitos": [
+        "RF-060",
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.026,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_avisos_por_http",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.301,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_api_caja::test_suscripcion_al_telefono_por_http",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 2.197,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_apertura_con_fondo_un_turno_abierto_por_caja_y_ambito",
+      "requisitos": [
+        "RF-002",
+        "RF-040",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 13.042,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_dos_aperturas_simultaneas_dejan_un_solo_turno",
+      "requisitos": [
+        "RF-004",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.291,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_idempotencia_de_apertura_y_movimientos",
+      "requisitos": [
+        "RF-004",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.208,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cobros_y_reversas_entran_solos_al_turno_por_medio",
+      "requisitos": [
+        "CP-02.03",
+        "RF-012",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.372,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cobro_con_caja_cerrada_lo_absorbe_el_turno_siguiente",
+      "requisitos": [
+        "CP-02.03",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.317,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cp0203_fondo_cobros_devolucion_retiro_y_cierre_con_diferencia_y_relevo",
+      "requisitos": [
+        "CP-02.03",
+        "RF-040",
+        "RF-061"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.558,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cierre_cuadrado_sin_justificacion_y_tarjeta_no_declarada_queda_marcada",
+      "requisitos": [
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.261,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_solo_quien_abrio_o_administracion_cierra_el_turno",
+      "requisitos": [
+        "RF-040",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.176,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_validaciones_de_montos_retiro_y_arqueo",
+      "requisitos": [
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.142,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_un_pago_entra_una_sola_vez_a_la_caja",
+      "requisitos": [
+        "RF-021",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.222,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_migracion_0108_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 7.009,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cobro_simultaneo_con_el_cierre_queda_en_un_solo_lugar",
+      "requisitos": [
+        "CP-02.03",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.672,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cierre_diario_congela_el_dia_y_solo_gerencia_lo_reabre_con_motivo",
+      "requisitos": [
+        "CP-02.03",
+        "RF-040",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.453,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_cierre_diario_con_pendientes_exige_observacion",
+      "requisitos": [
+        "CP-02.03",
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.261,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_caja::test_migracion_0112_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-040"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 7.524,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_custodia::test_retiro_crea_tarea_y_aviso_y_enrique_recibe_y_deposita",
+      "requisitos": [
+        "RF-040",
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 13.621,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_custodia::test_migracion_0113_se_revierte_y_se_vuelve_a_aplicar",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 16.294,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_custodia::test_aviso_en_la_aplicacion_llega_solo_a_compras_y_se_marca_leido",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.277,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_custodia::test_el_aviso_llega_al_telefono_de_compras_una_sola_vez",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.75,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_rf001_cinco_sociedades_y_unidades_de_herencia",
+      "requisitos": [
+        "RF-001"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 3.151,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_operador_de_otro_local_o_empresa_recibe_no_encontrado_y_no_crea_registros",
+      "requisitos": [
+        "CP-01.04",
+        "CP-06.04",
+        "RF-002"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.124,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_mismas_referencias_externas_en_dos_empresas_quedan_separadas",
+      "requisitos": [
+        "CP-06.04",
+        "RF-002"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.254,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_permisos_por_rol",
+      "requisitos": [
+        "CP-03.03",
+        "RF-060"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.144,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_comanda_llega_una_vez_a_cada_estacion",
+      "requisitos": [
+        "CP-01.01",
+        "RF-011"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.176,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_cambio_posterior_al_envio_genera_revision_y_conflicto_sobre_la_anterior",
+      "requisitos": [
+        "CP-01.02",
+        "RF-011"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.174,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_cambio_de_precio_y_receta_no_altera_la_venta_historica",
+      "requisitos": [
+        "CP-01.03",
+        "RF-010"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.197,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_pago_parcial_no_descuenta_y_el_que_cubre_el_saldo_descuenta_una_vez",
+      "requisitos": [
+        "CP-02.01",
+        "RF-012",
+        "RF-020"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.259,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_pago_incierto_queda_pendiente_y_se_aplica_una_vez_al_confirmarse",
+      "requisitos": [
+        "CP-02.02",
+        "RF-004",
+        "RF-012"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.375,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_dos_confirmaciones_simultaneas_aplican_un_pago_y_una_salida_por_unidad",
+      "requisitos": [
+        "CP-06.01",
+        "RF-003",
+        "RF-021"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.332,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_dos_terminales_con_la_misma_version_solo_una_gana",
+      "requisitos": [
+        "RF-003"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.221,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_misma_clave_con_otro_contenido_es_conflicto",
+      "requisitos": [
+        "RF-004",
+        "SDD-06"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.133,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_cuenta_virtual_descuenta_en_cada_entrega_y_el_cobro_no_agrega_salidas",
+      "requisitos": [
+        "CP-03.01",
+        "RF-013",
+        "RF-020"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.222,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_entrega_repetida_desde_dos_terminales_genera_una_salida",
+      "requisitos": [
+        "CP-03.02",
+        "RF-013",
+        "RF-021"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.272,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_credito_rechazado_a_persona_natural",
+      "requisitos": [
+        "CP-04.01",
+        "RF-014"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.068,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_guia_simulada_dispara_una_salida_por_consumo",
+      "requisitos": [
+        "CP-04.02",
+        "CP-04.03",
+        "RF-014",
+        "RF-020"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.204,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_sandwich_preparado_y_rechazado_genera_merma_y_su_reemplazo_otra_salida",
+      "requisitos": [
+        "CP-05.01",
+        "RF-015"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.23,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_unidad_cobrada_y_devuelta_no_vuelve_a_descontar",
+      "requisitos": [
+        "CP-05.02",
+        "RF-015"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.205,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_costo_desconocido_queda_nulo_y_no_cero",
+      "requisitos": [
+        "RF-025"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.192,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_fallo_antes_de_confirmar_no_deja_salida_parcial",
+      "requisitos": [
+        "CP-06.02",
+        "RF-004"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.182,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_evento_confirmado_se_entrega_una_vez_aunque_el_consumidor_falle",
+      "requisitos": [
+        "CP-06.02",
+        "RF-004"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.223,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_auditoria_y_kardex_son_de_solo_insercion",
+      "requisitos": [
+        "RF-061"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.104,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_reversa_autorizada_reabre_saldo_conserva_pago_y_no_duplica_salidas",
+      "requisitos": [
+        "RF-012",
+        "RF-021",
+        "SDD-02"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.208,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_no_se_revierte_un_pago_pendiente_ni_sin_motivo",
+      "requisitos": [
+        "RF-012"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.115,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_operacion::test_pantalla_de_cocina_muestra_cada_unidad_en_su_estacion_y_avisa_cancelaciones",
+      "requisitos": [
+        "CP-01.01",
+        "CP-01.02",
+        "RF-011"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 1.361,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_push::test_el_mensaje_cifrado_solo_lo_abre_el_telefono_destino",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_push::test_firma_vapid_valida_para_el_servicio_de_push",
+      "requisitos": [
+        "RF-078"
+      ],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.004,
+      "hallazgo": ""
+    },
+    {
+      "caso": "servicio.cafeteria.tests.test_push::test_solo_se_llama_a_servicios_de_push_conocidos",
+      "requisitos": [],
+      "esperado": "PASS",
+      "observado": "PASS",
+      "duracion_s": 0.003,
+      "hallazgo": ""
+    }
+  ]
+}

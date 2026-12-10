@@ -86,4 +86,6 @@ Pendiente del Incremento 2: plazos sanitarios definitivos (VT-07, decisión de G
 
 - Cierre diario con reapertura autorizada (ADR-0010): Administración cierra el día cuando no quedan turnos abiertos y se guarda la foto de los totales; con pendientes exige observación. Con el día cerrado no se abre otro turno. Gerencia reabre con motivo y el historial guarda cada cierre y reapertura. Migración `0112` reversible y probada. Recorrido en el navegador: `evidence/capturas/20261209_inc3_dia_*.jpg`.
 
-Pendiente del Incremento 3: subtotal Getnet por turno (VT-03), depósitos y conciliación de custodia (SDD-11), el aviso por WhatsApp del retiro (RF-078, D-12) y pagos a proveedores.
+- Retiros, custodia y depósitos (ADR-0011): cada retiro crea la tarea del encargado de compras y un aviso dentro de la aplicación (botón «Avisos» en la barra, con lo no leído) y en el teléfono aunque la aplicación esté cerrada (Web Push, app instalable; requiere generar `VAPID_PRIVATE_KEY` en el servidor); él confirma lo recibido (diferencia con nota) y registra el depósito en Banco Santander con comprobante, aplicado a uno o más retiros. Pantalla «Efectivo» con la conciliación. Migración `0113` reversible y probada. Capturas: `evidence/capturas/20261209_inc3_efectivo_custodia_deposito.jpg`, `evidence/capturas/20261210_inc3_aviso*.jpg`.
+
+Pendiente del Incremento 3: subtotal Getnet por turno (VT-03), pagos a proveedores.

@@ -276,7 +276,13 @@ class Caja(Nucleo):
         self._auditar(actor, empresa_id, turno["sucursal_id"], f"caja_{tipo}", "caja_movimiento", movimiento_id, motivo,
                       datos={"turno_id": turno["turno_id"], "monto_clp": monto, "respaldo": respaldo, "custodio_receptor": receptor})
         if tipo == "retiro":
-            # D-12: el aviso al responsable del depósito (WhatsApp) lo enviará un consumidor de la bandeja; aquí solo el evento.
+            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso dentro de la aplicación,
+            # en la misma transacción. Destino fijo (Gerencia, 2026-12-10): depósito en Banco Santander.
+            self.c.execute(
+                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, titulo, texto, enlace) "
+                "VALUES (%s, %s, 'app', 'compras', %s, %s, %s, %s, '/efectivo')",
+                (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id, "Retiro de efectivo por recoger",
+                 f"{turno['sucursal_id']}: {_pesos(monto)} para retirar y depositar en Banco Santander, cuenta de Cafetería Fadwa."))
             self._evento(empresa_id, "RetiroEfectivoRegistrado", movimiento_id, turno["turno_id"],
                          {"sucursal_id": turno["sucursal_id"], "turno_id": turno["turno_id"], "monto_clp": monto,
                           "custodio_emisor": actor.usuario_id, "custodio_receptor": receptor, "motivo": motivo})

@@ -76,6 +76,9 @@ class Configuracion:
     whatsapp_access_token: str | None = None
     aviso_whatsapp_plantilla: str | None = None
     aviso_whatsapp_idioma: str = "es"
+    # Notificaciones al teléfono de la cafetería (Web Push, ADR-0011). Sin la clave privada quedan apagadas.
+    vapid_private_key: str | None = None
+    vapid_subject: str | None = None
     # Reintentos periódicos del despachador (0 = sin hilo; las pruebas lo usan).
     avisos_intervalo_segundos: int = 0
     # Titular real (V1-ISSUE-26 / #314). Con EMPRESA_TITULAR=1 o EMPRESA_ID /
@@ -154,6 +157,8 @@ def cargar_desde_entorno() -> Configuracion:
         whatsapp_access_token=os.environ.get("WHATSAPP_ACCESS_TOKEN") or None,
         aviso_whatsapp_plantilla=os.environ.get("AVISO_WHATSAPP_PLANTILLA") or None,
         aviso_whatsapp_idioma=os.environ.get("AVISO_WHATSAPP_IDIOMA") or "es",
+        vapid_private_key=os.environ.get("VAPID_PRIVATE_KEY") or None,
+        vapid_subject=os.environ.get("VAPID_SUBJECT") or None,
         avisos_intervalo_segundos=int(os.environ.get("AVISOS_INTERVALO_SEGUNDOS") or "60"),
         empresa_titular=os.environ.get("EMPRESA_TITULAR", "0") == "1",
         empresa_id=os.environ.get("EMPRESA_ID") or None,
