@@ -4,7 +4,14 @@ import './globals.css'
 const serif = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600'], variable: '--serif' })
 const sans = Jost({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--sans' })
 
-export const metadata = { title: 'Fadwa · Operación', robots: { index: false, follow: false } }
+export const metadata = {
+  title: 'Fadwa · Operación',
+  robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: 'Fadwa', statusBarStyle: 'default' },
+  icons: { apple: '/apple-touch-icon.png' },
+}
+
+export const viewport = { themeColor: '#307f80' }
 
 export default function Layout({ children }) {
   return (

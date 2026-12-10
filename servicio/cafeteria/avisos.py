@@ -51,3 +51,23 @@ class Avisos(Nucleo):
             self.c.execute("INSERT INTO notificacion_lecturas (empresa_id, notificacion_id, usuario_id) VALUES (%s, %s, %s) "
                            "ON CONFLICT DO NOTHING", (empresa_id, aviso_id, actor.usuario_id))
         return {"aviso_id": aviso_id, "leido": True}
+
+    # ---------------------------------------------------------------- notificaciones en el teléfono (Web Push)
+    def suscribir_push(self, actor: Actor, empresa_id: str, endpoint: str, p256dh: str, auth: str) -> dict:
+        """Guarda el teléfono o navegador del usuario. Volver a suscribir el mismo lo reasigna al usuario actual."""
+        from .push import endpoint_permitido
+
+        if not any(m.empresa_id == empresa_id for m in actor.membresias):
+            raise NoEncontrado("recurso no encontrado")
+        if not endpoint_permitido(endpoint):
+            raise ValueError("servicio de notificaciones no reconocido")
+        with self.c.transaction():
+            self.c.execute("DELETE FROM push_suscripciones WHERE endpoint = %s", (endpoint,))
+            self.c.execute("INSERT INTO push_suscripciones (empresa_id, usuario_id, endpoint, p256dh, auth) VALUES (%s, %s, %s, %s, %s)",
+                           (empresa_id, actor.usuario_id, endpoint, p256dh, auth))
+        return {"activo": True}
+
+    def desuscribir_push(self, actor: Actor, empresa_id: str, endpoint: str) -> dict:
+        self.c.execute("DELETE FROM push_suscripciones WHERE endpoint = %s AND empresa_id = %s AND usuario_id = %s",
+                       (endpoint, empresa_id, actor.usuario_id))
+        return {"activo": False}

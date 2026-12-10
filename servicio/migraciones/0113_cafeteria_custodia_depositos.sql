@@ -36,6 +36,33 @@ CREATE TABLE notificacion_lecturas (
 CREATE TRIGGER notificacion_lecturas_inmutables BEFORE UPDATE OR DELETE ON notificacion_lecturas
     FOR EACH ROW EXECUTE FUNCTION nucleo_solo_insercion();
 
+-- Notificaciones en el teléfono (Web Push, estándar de los navegadores; sin proveedor contratado):
+-- cada teléfono o navegador que el usuario activa deja su suscripción. Es configuración, no registro
+-- contable: se borra cuando el usuario la desactiva o el servicio de push la da por vencida (404/410).
+CREATE TABLE push_suscripciones (
+    empresa_id TEXT NOT NULL,
+    usuario_id TEXT NOT NULL,
+    endpoint TEXT NOT NULL CHECK (left(endpoint, 8) = 'https://' AND length(endpoint) <= 1000),
+    p256dh TEXT NOT NULL CHECK (length(p256dh) BETWEEN 80 AND 100),
+    auth TEXT NOT NULL CHECK (length(auth) BETWEEN 16 AND 32),
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (endpoint)
+);
+CREATE INDEX push_suscripciones_usuario ON push_suscripciones (empresa_id, usuario_id);
+
+-- Cada aviso se procesa para push una sola vez (solo inserción): cuántos teléfonos lo recibieron.
+CREATE TABLE notificacion_push (
+    empresa_id TEXT NOT NULL,
+    notificacion_id TEXT NOT NULL,
+    enviados INTEGER NOT NULL CHECK (enviados >= 0),
+    fallidos INTEGER NOT NULL CHECK (fallidos >= 0),
+    procesado_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (empresa_id, notificacion_id),
+    FOREIGN KEY (empresa_id, notificacion_id) REFERENCES notificaciones(empresa_id, id)
+);
+CREATE TRIGGER notificacion_push_inmutable BEFORE UPDATE OR DELETE ON notificacion_push
+    FOR EACH ROW EXECUTE FUNCTION nucleo_solo_insercion();
+
 CREATE TABLE custodia_recepciones (
     empresa_id TEXT NOT NULL,
     movimiento_id TEXT NOT NULL,

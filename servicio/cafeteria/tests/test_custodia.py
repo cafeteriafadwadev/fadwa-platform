@@ -227,3 +227,43 @@ def test_aviso_en_la_aplicacion_llega_solo_a_compras_y_se_marca_leido(n, c, sucu
     assert despues["sin_leer"] == antes and despues["avisos"][0]["leido"]
     vista = {r["movimiento_id"]: r for r in Custodia(c).custodia(enrique, EMP)["retiros"]}
     assert vista[mov]["aviso"] == "leido"
+
+
+@pytest.mark.rf("RF-078")
+def test_el_aviso_llega_al_telefono_de_compras_una_sola_vez(n, c, sucursal):
+    import httpx
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from servicio.cafeteria import push
+    from servicio.cafeteria.avisos import Avisos
+
+    av = Avisos(c)
+    # Avisos anteriores de otras pruebas: ya procesados.
+    c.execute("INSERT INTO notificacion_push (empresa_id, notificacion_id, enviados, fallidos) SELECT empresa_id, id, 0, 0 "
+              "FROM notificaciones n WHERE NOT EXISTS (SELECT 1 FROM notificacion_push p WHERE p.empresa_id = n.empresa_id "
+              "AND p.notificacion_id = n.id)")
+    tel = ec.generate_private_key(ec.SECP256R1())
+    p256dh = push.b64u(tel.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint))
+    auth = push.b64u(os.urandom(16))
+    av.suscribir_push(actor(c, "u-enrique"), EMP, "https://fcm.googleapis.com/fcm/send/enrique-sintetico", p256dh, auth)
+    av.suscribir_push(actor(c, "u-caja"), EMP, "https://fcm.googleapis.com/fcm/send/caja-sintetico", p256dh, auth)
+    with pytest.raises(ValueError):
+        av.suscribir_push(actor(c, "u-enrique"), EMP, "https://intranet.local/push", p256dh, auth)
+    llamadas = []
+
+    def responder(request):
+        llamadas.append(request)
+        return httpx.Response(201)
+    emisor = push.EmisorPush(push.ClavesVapid.desde_entorno(push.generar_claves()[0], "mailto:x@invalid.example"),
+                             transporte=httpx.MockTransport(responder))
+    retirar(n, c, sucursal, 9000)
+    assert push.despachar(c, emisor) == {"avisos": 1, "enviados": 1, "fallidos": 0}
+    assert [str(r.url) for r in llamadas] == ["https://fcm.googleapis.com/fcm/send/enrique-sintetico"]  # la caja no
+    assert llamadas[0].headers["Content-Encoding"] == "aes128gcm" and llamadas[0].headers["Authorization"].startswith("vapid t=")
+    assert b"9.000" not in llamadas[0].content  # viaja cifrado
+    assert push.despachar(c, emisor) == {"avisos": 0, "enviados": 0, "fallidos": 0}  # no se repite
+    # Un teléfono que ya no existe (410) se borra y no vuelve a intentarse.
+    vencido = push.EmisorPush(emisor.claves, transporte=httpx.MockTransport(lambda r: httpx.Response(410)))
+    retirar(n, c, sucursal, 1000)
+    assert push.despachar(c, vencido) == {"avisos": 1, "enviados": 0, "fallidos": 1}
+    assert c.execute("SELECT count(*) FROM push_suscripciones WHERE endpoint LIKE '%%enrique-sintetico'").fetchone()[0] == 0

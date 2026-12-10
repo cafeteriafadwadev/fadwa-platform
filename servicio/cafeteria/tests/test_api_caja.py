@@ -173,3 +173,17 @@ def test_avisos_por_http(clientes):
     r = caja.get("/cafeteria/avisos")
     assert r.status_code == 200 and set(r.json()) == {"sin_leer", "avisos"}
     assert caja.post("/cafeteria/avisos/NOT-NO-EXISTE/leido").status_code == 404
+
+
+@pytest.mark.rf("RF-078")
+def test_suscripcion_al_telefono_por_http(clientes):
+    caja = clientes["cajera-a"]
+    assert caja.get("/cafeteria/avisos/push/clave").status_code == 404  # sin claves VAPID: apagado
+    claves = {"p256dh": "B" + "A" * 86, "auth": "A" * 22}
+    assert caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://intranet.local/x", "keys": claves}).status_code == 422
+    assert caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z",
+                                                                "keys": {"p256dh": "x", "auth": "y"}}).status_code == 422
+    r = caja.post("/cafeteria/avisos/push/suscripcion", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z", "keys": claves,
+                                                             "expirationTime": None})
+    assert r.status_code == 200 and r.json() == {"activo": True}
+    assert caja.post("/cafeteria/avisos/push/baja", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z"}).json() == {"activo": False}

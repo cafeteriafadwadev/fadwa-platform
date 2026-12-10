@@ -124,6 +124,10 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     if configuracion is not None and configuracion.database_url:
         _preparar_base_de_datos(configuracion, aplicacion)
         app.state.database_url = configuracion.database_url
+        if configuracion.tareas_de_fondo and configuracion.vapid_private_key:
+            from .cafeteria import push
+            claves_push = push.ClavesVapid.desde_entorno(configuracion.vapid_private_key, configuracion.vapid_subject)
+            app.state.hilo_push = push.iniciar_hilo(configuracion.database_url, claves_push)
     logging.getLogger("servicio.sesion").info(
         "nucleo_empresa id=%s nombre=%s sintetica=%s",
         aplicacion.nucleo.empresa.id, aplicacion.nucleo.empresa.nombre, aplicacion.nucleo.empresa.es_sintetico,
