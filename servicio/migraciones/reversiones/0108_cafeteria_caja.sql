@@ -1,3 +1,4 @@
+-- Antes: revertir 0113_cafeteria_custodia_depositos (depende de caja_movimientos).
 -- Reversión de 0108_cafeteria_caja (Incremento 3). Se ejecuta a mano, en una transacción, solo con
 -- aprobación y respaldo previo: borra los turnos y movimientos de caja registrados.
 -- El runner (servicio/migracion.py) no lee esta carpeta: solo aplica servicio/migraciones/*.sql.

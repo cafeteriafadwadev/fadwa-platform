@@ -151,3 +151,17 @@ def test_cierre_y_reapertura_del_dia_por_http_exigen_permiso_y_datos_validos(cli
                      headers=h()).status_code == 403
     assert caja.post("/cafeteria/caja/B/dia/reapertura", json={"fecha": hoy, "motivo": "corto"}, headers=h()).status_code == 422
     assert caja.post("/cafeteria/caja/B/dia/cierre", json={"fecha": "ayer"}, headers=h()).status_code == 422
+
+
+@pytest.mark.rf("RF-078", "RF-060")
+def test_custodia_por_http_exige_permiso_y_datos_validos(clientes):
+    caja = clientes["cajera-a"]
+    assert caja.get("/cafeteria/custodia").status_code == 403
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": 1000}).status_code == 400
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": "mil"}, headers=h()).status_code == 422
+    assert caja.post("/cafeteria/custodia/retiros/MOV-X/recepcion", json={"monto_recibido_clp": 1000}, headers=h()).status_code == 404
+    assert caja.post("/cafeteria/custodia/depositos", json={"fecha": "2026-12-01", "banco": "B", "comprobante": "123",
+                                                          "aplicaciones": []}, headers=h()).status_code == 422
+    assert caja.post("/cafeteria/custodia/depositos", json={"fecha": "2026-12-01", "banco": "Banco", "comprobante": "123",
+                                                          "aplicaciones": [{"movimiento_id": "MOV-X", "monto_clp": 1}]},
+                     headers=h()).status_code == 403

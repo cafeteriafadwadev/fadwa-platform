@@ -101,3 +101,15 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Eventos `DiaCajaCerrado` y `DiaCajaReabierto` en la bandeja de salida, uno por versión.
 - Revisión humana: confirmar que el cierre lo hace Administración y la reapertura Gerencia.
 - Reversión: `servicio/migraciones/reversiones/0112_cafeteria_cierre_diario.sql`, probada.
+
+## ADR-0011 · Retiros con aviso, custodia del efectivo y depósitos conciliados
+
+- Estado: PROPUESTO con el Incremento 3 (RF-078 / D-12, RF-040, SDD-11).
+- Cada retiro de caja es una tarea para el encargado de compras (rol `compras`): aparece «por recoger» en la pantalla Efectivo y, en la misma transacción, queda un aviso por WhatsApp en `notificaciones` con estado `simulado`. Simulación no es integración: el envío real necesita un proveedor de WhatsApp contratado (pendiente, no se usa ningún servicio externo).
+- El encargado confirma lo que recibió. Si no cuadra con lo retirado, exige nota de al menos 10 caracteres; la diferencia queda visible en la conciliación, no se esconde.
+- El depósito bancario se registra con fecha (no futura), banco y comprobante (único por banco) y se aplica a uno o más retiros ya recibidos, sin pasar lo que cada uno tiene en custodia. El monto del depósito es la suma de lo aplicado.
+- Conciliación por retiro: retirado, recibido, depositado y en custodia; totales por recoger, en custodia, depositado y diferencias.
+- Todo es de solo inserción; una corrección es un registro nuevo.
+- Permisos: `custodiar_efectivo` (compras y administración), `ver_custodia` (además finanzas, gerencia y auditoría). La caja no ve la custodia.
+- Revisión humana: confirmar que el encargado de compras es quien recoge y deposita, y qué proveedor de WhatsApp se usará.
+- Reversión: `servicio/migraciones/reversiones/0113_cafeteria_custodia_depositos.sql` (antes que la de 0108), probada.

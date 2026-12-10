@@ -276,7 +276,13 @@ class Caja(Nucleo):
         self._auditar(actor, empresa_id, turno["sucursal_id"], f"caja_{tipo}", "caja_movimiento", movimiento_id, motivo,
                       datos={"turno_id": turno["turno_id"], "monto_clp": monto, "respaldo": respaldo, "custodio_receptor": receptor})
         if tipo == "retiro":
-            # D-12: el aviso al responsable del depósito (WhatsApp) lo enviará un consumidor de la bandeja; aquí solo el evento.
+            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso por WhatsApp, que queda
+            # 'simulado' hasta que exista un proveedor de WhatsApp contratado (simulación no es integración).
+            self.c.execute(
+                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, texto, estado) "
+                "VALUES (%s, %s, 'whatsapp', 'compras', %s, %s, %s, 'simulado')",
+                (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id,
+                 f"Retiro de efectivo en {turno['sucursal_id']}: {_pesos(monto)} para retirar. Entrega: {receptor or '-'}."))
             self._evento(empresa_id, "RetiroEfectivoRegistrado", movimiento_id, turno["turno_id"],
                          {"sucursal_id": turno["sucursal_id"], "turno_id": turno["turno_id"], "monto_clp": monto,
                           "custodio_emisor": actor.usuario_id, "custodio_receptor": receptor, "motivo": motivo})

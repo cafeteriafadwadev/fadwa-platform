@@ -365,14 +365,17 @@ def test_migracion_0108_se_revierte_y_se_vuelve_a_aplicar():
         admin.execute(f'CREATE DATABASE "{nombre}"')
     try:
         aplicar_migraciones(_url(nombre))
-        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0108_cafeteria_caja.sql").read_text(encoding="utf-8")
+        carpeta = Path(DIRECTORIO_MIGRACIONES) / "reversiones"
+        reversion = (carpeta / "0108_cafeteria_caja.sql").read_text(encoding="utf-8")
         with psycopg.connect(_url(nombre)) as c:
+            # Las reversiones van en orden inverso: primero la custodia (0113), que depende de los movimientos de caja.
+            c.execute((carpeta / "0113_cafeteria_custodia_depositos.sql").read_text(encoding="utf-8"))
             c.execute(reversion)
             c.commit()
             assert c.execute("SELECT to_regclass('caja_turnos'), to_regclass('caja_movimientos')").fetchone() == (None, None)
             assert c.execute("SELECT count(*) FROM ajustes_plataforma WHERE clave = 'caja_tolerancia_revision_clp'").fetchone()[0] == 0
             assert c.execute("SELECT to_regclass('pagos')").fetchone()[0] == "pagos"
-        assert aplicar_migraciones(_url(nombre)) == ["0108_cafeteria_caja"]
+        assert aplicar_migraciones(_url(nombre)) == ["0108_cafeteria_caja", "0113_cafeteria_custodia_depositos"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
