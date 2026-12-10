@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
 
-from psycopg.types.json import Json, Jsonb
+from psycopg.types.json import Json
 
 from ..core.permisos import Actor, Denegado, NoEncontrado
 from . import asientos_caja, lotes
@@ -276,18 +276,13 @@ class Caja(Nucleo):
         self._auditar(actor, empresa_id, turno["sucursal_id"], f"caja_{tipo}", "caja_movimiento", movimiento_id, motivo,
                       datos={"turno_id": turno["turno_id"], "monto_clp": monto, "respaldo": respaldo, "custodio_receptor": receptor})
         if tipo == "retiro":
-            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso por WhatsApp. El aviso se
-            # guarda aquí, en la misma transacción; lo envía después el despachador (avisos_whatsapp.py).
-            # El destino es fijo (Gerencia, 2026-12-10): siempre depósito en Banco Santander, cuenta de Cafetería Fadwa;
-            # va en el texto de la plantilla, no como parámetro.
-            parametros = [turno["sucursal_id"], _pesos(monto)]
+            # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso dentro de la aplicación,
+            # en la misma transacción. Destino fijo (Gerencia, 2026-12-10): depósito en Banco Santander.
             self.c.execute(
-                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, texto, parametros) "
-                "VALUES (%s, %s, 'whatsapp', 'compras', %s, %s, %s, %s)",
-                (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id,
-                 f"Retiro de efectivo en {parametros[0]}: {parametros[1]} para retirar y depositar en Banco Santander, "
-                 "cuenta de Cafetería Fadwa.",
-                 Jsonb(parametros)))
+                "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, titulo, texto, enlace) "
+                "VALUES (%s, %s, 'app', 'compras', %s, %s, %s, %s, '/efectivo')",
+                (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id, "Retiro de efectivo por recoger",
+                 f"{turno['sucursal_id']}: {_pesos(monto)} para retirar y depositar en Banco Santander, cuenta de Cafetería Fadwa."))
             self._evento(empresa_id, "RetiroEfectivoRegistrado", movimiento_id, turno["turno_id"],
                          {"sucursal_id": turno["sucursal_id"], "turno_id": turno["turno_id"], "monto_clp": monto,
                           "custodio_emisor": actor.usuario_id, "custodio_receptor": receptor, "motivo": motivo})

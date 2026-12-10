@@ -102,16 +102,17 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Revisión humana: confirmar que el cierre lo hace Administración y la reapertura Gerencia.
 - Reversión: `servicio/migraciones/reversiones/0112_cafeteria_cierre_diario.sql`, probada.
 
-## ADR-0011 · Retiros con aviso, custodia del efectivo y depósitos conciliados
+## ADR-0011 · Retiros con aviso dentro de la aplicación, custodia del efectivo y depósitos conciliados
 
 - Estado: PROPUESTO con el Incremento 3 (RF-078 / D-12, RF-040, SDD-11).
-- Cada retiro de caja es una tarea para el encargado de compras (rol `compras`): aparece «por recoger» en la pantalla Efectivo y, en la misma transacción, queda el aviso en `notificaciones` con sus parámetros (sucursal y monto).
-- Envío por WhatsApp Business Platform (Cloud API de Meta) desde el número de la cafetería, con una plantilla aprobada por Meta (`retiro_efectivo`, cuerpo «Retiro de efectivo en {{1}}: {{2}} para retirar y depositar en Banco Santander, cuenta de Cafetería Fadwa.»). El destino es fijo por decisión de Gerencia (2026-12-10) y la pantalla de depósito propone Banco Santander. Un despachador en segundo plano envía cada aviso una sola vez y deja cada intento en `notificacion_envios` (solo inserción); un fallo se reintenta hasta 5 veces. La pantalla muestra pendiente, enviado o falló.
-- Los teléfonos y la clave de Meta no se guardan en el repositorio ni en la base: van en la configuración del servidor (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `AVISO_WHATSAPP_PLANTILLA_RETIRO`, `AVISO_WHATSAPP_DESTINO_COMPRAS`). Si falta alguno, el canal queda apagado y los avisos quedan pendientes, sin llamadas externas. Las pruebas usan un transporte HTTP falso, nunca la red.
+- Cada retiro de caja es una tarea para el encargado de compras (rol `compras`): aparece «por recoger» en la pantalla Efectivo y, en la misma transacción, queda un aviso dentro de la aplicación en `notificaciones`, dirigido al rol `compras` (y a la sucursal).
+- Cambio de Gerencia (2026-12-10): el aviso NO va por WhatsApp, sino dentro de la aplicación. Se descartó el envío por WhatsApp Business Platform antes de fusionar; no hay plantilla de Meta, claves ni teléfonos en la configuración, ni llamadas a servicios externos.
+- El usuario ve sus avisos en el botón «Avisos (n)» de la barra superior, que se actualiza cada minuto. Al abrir uno queda marcado como leído (`notificacion_lecturas`, por usuario, solo inserción) y lleva a la pantalla Efectivo. Solo lo ven usuarios con el rol destinatario dentro de su ámbito; los enlaces de un aviso son siempre internos.
+- Destino fijo (Gerencia, 2026-12-10): el efectivo siempre se deposita en Banco Santander, cuenta de Cafetería Fadwa. El aviso lo dice y la pantalla de depósito propone ese banco.
 - El encargado confirma lo que recibió. Si no cuadra con lo retirado, exige nota de al menos 10 caracteres; la diferencia queda visible en la conciliación, no se esconde.
 - El depósito bancario se registra con fecha (no futura), banco y comprobante (único por banco) y se aplica a uno o más retiros ya recibidos, sin pasar lo que cada uno tiene en custodia. El monto del depósito es la suma de lo aplicado.
 - Conciliación por retiro: retirado, recibido, depositado y en custodia; totales por recoger, en custodia, depositado y diferencias.
 - Todo es de solo inserción; una corrección es un registro nuevo.
 - Permisos: `custodiar_efectivo` (compras y administración), `ver_custodia` (además finanzas, gerencia y auditoría). La caja no ve la custodia.
-- Revisión humana: confirmar que el encargado de compras es quien recoge y deposita; Gerencia aprueba la plantilla en Meta y carga la configuración en el servidor.
+- Revisión humana: confirmar que el encargado de compras es quien recoge y deposita.
 - Reversión: `servicio/migraciones/reversiones/0113_cafeteria_custodia_depositos.sql` (antes que la de 0108), probada.

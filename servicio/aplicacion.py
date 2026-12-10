@@ -98,6 +98,7 @@ from .cafeteria import rutas as rutas_cafeteria  # noqa: E402
 from .cafeteria import rutas_abastecimiento  # noqa: E402
 from .cafeteria import rutas_caja  # noqa: E402
 from .cafeteria import rutas_custodia  # noqa: E402
+from .cafeteria import rutas_avisos  # noqa: E402
 from .rutas import perimetro as rutas_perimetro  # noqa: E402
 from .rutas import productos as rutas_productos  # noqa: E402
 
@@ -123,12 +124,6 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     if configuracion is not None and configuracion.database_url:
         _preparar_base_de_datos(configuracion, aplicacion)
         app.state.database_url = configuracion.database_url
-        if configuracion.tareas_de_fondo:
-            from .cafeteria import avisos_whatsapp
-            config_wa = avisos_whatsapp.ConfigWhatsApp.desde(configuracion)
-            if config_wa is not None:
-                app.state.hilo_whatsapp = avisos_whatsapp.iniciar_hilo(
-                    configuracion.database_url, config_wa, configuracion.avisos_intervalo_segundos)
     logging.getLogger("servicio.sesion").info(
         "nucleo_empresa id=%s nombre=%s sintetica=%s",
         aplicacion.nucleo.empresa.id, aplicacion.nucleo.empresa.nombre, aplicacion.nucleo.empresa.es_sintetico,
@@ -201,6 +196,7 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_abastecimiento.router)
     app.include_router(rutas_caja.router)
     app.include_router(rutas_custodia.router)
+    app.include_router(rutas_avisos.router)
     app.include_router(rutas_estaticos.router)
     app.include_router(rutas_perimetro.router)
 

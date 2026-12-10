@@ -1,44 +1,39 @@
 -- Incremento 3 · retiros, custodia y depósitos del efectivo (RF-040, RF-078 / D-12, SDD-11).
 --
--- D-12: el retiro de caja (un clic) crea la tarea en el perfil del encargado de compras (Enrique)
--- y el aviso por WhatsApp antes de que vaya por el efectivo. La tarea es el retiro sin recepción;
--- el aviso queda en `notificaciones` (con sus parámetros, sin el teléfono: el destino se resuelve
--- por rol desde la configuración del servidor) y cada intento de envío por WhatsApp Business
--- Platform queda en `notificacion_envios`. Sin la configuración de WhatsApp el aviso queda
--- pendiente y no se llama a ningún servicio externo.
+-- D-12 (ajustado por Gerencia el 2026-12-10): el retiro de caja crea la tarea en el perfil del
+-- encargado de compras (Enrique) y un aviso DENTRO de la aplicación, no por WhatsApp. El aviso
+-- queda en `notificaciones`, dirigido a un rol (y a la sucursal, si aplica); cada usuario que lo lee
+-- deja su marca en `notificacion_lecturas`. No se llama a ningún servicio externo.
 -- Custodia: Enrique confirma lo que recibió (diferencia justificada) y luego registra el depósito
 -- bancario con su comprobante, aplicado a uno o más retiros recibidos. Todo es de solo inserción.
 -- Reversión: servicio/migraciones/reversiones/0113_cafeteria_custodia_depositos.sql.
 CREATE TABLE notificaciones (
     empresa_id TEXT NOT NULL,
     id TEXT NOT NULL,
-    canal TEXT NOT NULL CHECK (canal IN ('whatsapp')),
+    canal TEXT NOT NULL CHECK (canal IN ('app')),
     destinatario_rol TEXT NOT NULL,
     sucursal_id TEXT,
     referencia TEXT NOT NULL,
+    titulo TEXT NOT NULL,
     texto TEXT NOT NULL,
-    parametros JSONB NOT NULL,
+    enlace TEXT NOT NULL CHECK (left(enlace, 1) = '/'),
     creado_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     PRIMARY KEY (empresa_id, id),
     UNIQUE (empresa_id, canal, referencia)
 );
+CREATE INDEX notificaciones_por_rol ON notificaciones (empresa_id, destinatario_rol, creado_en DESC);
 CREATE TRIGGER notificaciones_inmutables BEFORE UPDATE OR DELETE ON notificaciones
     FOR EACH ROW EXECUTE FUNCTION nucleo_solo_insercion();
 
-CREATE TABLE notificacion_envios (
+CREATE TABLE notificacion_lecturas (
     empresa_id TEXT NOT NULL,
     notificacion_id TEXT NOT NULL,
-    intento INTEGER NOT NULL CHECK (intento > 0),
-    estado TEXT NOT NULL CHECK (estado IN ('enviado', 'fallido')),
-    mensaje_id TEXT,
-    detalle TEXT,
-    creado_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
-    PRIMARY KEY (empresa_id, notificacion_id, intento),
-    FOREIGN KEY (empresa_id, notificacion_id) REFERENCES notificaciones(empresa_id, id),
-    CHECK (estado <> 'enviado' OR mensaje_id IS NOT NULL)
+    usuario_id TEXT NOT NULL,
+    leido_en TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (empresa_id, notificacion_id, usuario_id),
+    FOREIGN KEY (empresa_id, notificacion_id) REFERENCES notificaciones(empresa_id, id)
 );
-CREATE UNIQUE INDEX notificacion_envios_un_exito ON notificacion_envios (empresa_id, notificacion_id) WHERE estado = 'enviado';
-CREATE TRIGGER notificacion_envios_inmutables BEFORE UPDATE OR DELETE ON notificacion_envios
+CREATE TRIGGER notificacion_lecturas_inmutables BEFORE UPDATE OR DELETE ON notificacion_lecturas
     FOR EACH ROW EXECUTE FUNCTION nucleo_solo_insercion();
 
 CREATE TABLE custodia_recepciones (

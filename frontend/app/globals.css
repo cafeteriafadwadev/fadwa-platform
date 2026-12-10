@@ -16,6 +16,10 @@ label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
 .barra { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 .barra .marca { font-family: var(--serif), serif; font-size: 1.5rem; font-weight: 600; }
 .barra .esp { flex: 1; }
+.avisos { position: relative; }
+.avisos-lista { position: absolute; right: 0; top: calc(100% + .4rem); width: min(24rem, 90vw); max-height: 70vh; overflow: auto; z-index: 20; display: flex; flex-direction: column; gap: .4rem; }
+.aviso-item { display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; width: 100%; }
+.aviso-item.leido { opacity: .65; }
 .pagina { padding: 1rem 1.2rem; }
 .columnas { display: grid; grid-template-columns: minmax(260px, 1fr) 2fr; gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .columnas { grid-template-columns: 1fr; } }

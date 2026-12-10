@@ -165,3 +165,11 @@ def test_custodia_por_http_exige_permiso_y_datos_validos(clientes):
     assert caja.post("/cafeteria/custodia/depositos", json={"fecha": "2026-12-01", "banco": "Banco", "comprobante": "123",
                                                           "aplicaciones": [{"movimiento_id": "MOV-X", "monto_clp": 1}]},
                      headers=h()).status_code == 403
+
+
+@pytest.mark.rf("RF-078")
+def test_avisos_por_http(clientes):
+    caja = clientes["cajera-a"]
+    r = caja.get("/cafeteria/avisos")
+    assert r.status_code == 200 and set(r.json()) == {"sin_leer", "avisos"}
+    assert caja.post("/cafeteria/avisos/NOT-NO-EXISTE/leido").status_code == 404

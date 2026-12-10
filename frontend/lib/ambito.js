@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { api, ApiCaida } from './api.js'
 import { mensajeError } from './mensajes.js'
 import { pantallasPara } from './roles.js'
+import { Avisos } from './avisos.js'
 
 /** Usuario, roles y sucursales que puede operar. Sin sesión, vuelve al ingreso. */
 export function useAmbito() {
@@ -51,6 +52,7 @@ export function Barra({ titulo, ambito, sucursal, setSucursal, salir, children }
       )}
       {children}
       <span className="esp" />
+      {ambito && <Avisos />}
       {ambito && <span className="chico">{ambito.usuario}</span>}
       <button onClick={salir}>Salir</button>
     </header>

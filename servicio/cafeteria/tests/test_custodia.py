@@ -132,14 +132,13 @@ def test_retiro_crea_tarea_y_aviso_y_enrique_recibe_y_deposita(n, c, sucursal):
     cu = Custodia(c)
     enrique, adm, fin, caja = actor(c, "u-enrique"), actor(c, "u-admin"), actor(c, "u-fin"), actor(c, "u-caja")
     r1, r2 = retirar(n, c, sucursal, 30000), retirar(n, c, sucursal, 20000)
-    # D-12: el aviso por WhatsApp queda registrado (pendiente de envío) y la tarea aparece por recoger.
-    avisos = c.execute("SELECT parametros, destinatario_rol, texto FROM notificaciones WHERE empresa_id = %s AND referencia IN (%s, %s)",
+    # D-12: el aviso queda dentro de la aplicación para el rol compras y la tarea aparece por recoger.
+    avisos = c.execute("SELECT canal, destinatario_rol, texto FROM notificaciones WHERE empresa_id = %s AND referencia IN (%s, %s)",
                        (EMP, r1, r2)).fetchall()
-    assert len(avisos) == 2 and {a[1] for a in avisos} == {"compras"}
-    assert sorted(a[0][1] for a in avisos) == ["$20.000", "$30.000"]
-    assert "$30.000" in next(a[2] for a in avisos if "30.000" in a[2])
+    assert len(avisos) == 2 and {a[0] for a in avisos} == {"app"} and {a[1] for a in avisos} == {"compras"}
+    assert all("Banco Santander" in a[2] for a in avisos)
     vista = {r["movimiento_id"]: r for r in cu.custodia(enrique, EMP)["retiros"]}
-    assert vista[r1]["estado"] == "por_recoger" and vista[r1]["aviso_whatsapp"] == "pendiente"
+    assert vista[r1]["estado"] == "por_recoger" and vista[r1]["aviso"] == "sin_leer"
     with pytest.raises(Denegado):  # la caja no ve la custodia ni recibe
         cu.custodia(caja, EMP)
     with pytest.raises(Denegado):
@@ -197,74 +196,34 @@ def test_migracion_0113_se_revierte_y_se_vuelve_a_aplicar():
         with psycopg.connect(_url(nombre)) as c:
             c.execute(reversion)
             c.commit()
-            assert c.execute("SELECT to_regclass('custodia_depositos'), to_regclass('notificaciones')").fetchone() == (None, None)
+            assert c.execute("SELECT to_regclass('custodia_depositos'), to_regclass('notificacion_lecturas')").fetchone() == (None, None)
         assert aplicar_migraciones(_url(nombre)) == ["0113_cafeteria_custodia_depositos"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
 
 
-# ------------------------------------------------------------------ envío por WhatsApp Business Platform (sin red)
-def _cliente(respuestas, llamadas):
-    import httpx
-    from servicio.cafeteria.avisos_whatsapp import ClienteWhatsApp, ConfigWhatsApp
-
-    def responder(request):
-        llamadas.append(request)
-        return respuestas.pop(0)
-    config = ConfigWhatsApp("token-sintetico", "1234567890", "retiro_efectivo", "es", {"compras": "56900000000"})
-    return ClienteWhatsApp(config, transporte=httpx.MockTransport(responder))
-
-
 @pytest.mark.rf("RF-078")
-def test_despachador_envia_una_vez_reintenta_fallas_y_no_guarda_telefonos(n, c, sucursal):
-    import json
-    import httpx
-    from servicio.cafeteria import avisos_whatsapp as wa
+def test_aviso_en_la_aplicacion_llega_solo_a_compras_y_se_marca_leido(n, c, sucursal):
+    from servicio.cafeteria.avisos import Avisos
 
-    cu = Custodia(c)
-    # Avisos de otras pruebas: los marcamos enviados para aislar este caso.
-    for (nid,) in c.execute("SELECT id FROM notificaciones WHERE empresa_id = %s", (EMP,)).fetchall():
-        c.execute("INSERT INTO notificacion_envios (empresa_id, notificacion_id, intento, estado, mensaje_id) "
-                  "SELECT %s, %s, 99, 'enviado', 'previo' WHERE NOT EXISTS (SELECT 1 FROM notificacion_envios "
-                  "WHERE empresa_id = %s AND notificacion_id = %s AND estado = 'enviado')", (EMP, nid, EMP, nid))
-    r1 = retirar(n, c, sucursal, 15000, receptor="Enrique")
-    llamadas = []
-    caido = _cliente([httpx.Response(500, json={"error": {"message": "temporal"}})], llamadas)
-    assert wa.despachar(c, caido) == {"enviados": 0, "fallidos": 1, "sin_destino": 0}
-    vista = {r["movimiento_id"]: r for r in cu.custodia(actor(c, "u-enrique"), EMP)["retiros"]}
-    assert vista[r1]["aviso_whatsapp"] == "fallido"
-    ok = _cliente([httpx.Response(200, json={"messages": [{"id": "wamid.SINTETICO"}]})], llamadas)
-    assert wa.despachar(c, ok) == {"enviados": 1, "fallidos": 0, "sin_destino": 0}
-    assert wa.despachar(c, ok) == {"enviados": 0, "fallidos": 0, "sin_destino": 0}  # no se reenvía
-    cuerpo = json.loads(llamadas[-1].content)
-    assert llamadas[-1].url.path == "/v21.0/1234567890/messages"
-    assert llamadas[-1].headers["Authorization"] == "Bearer token-sintetico"
-    assert cuerpo["to"] == "56900000000" and cuerpo["template"]["name"] == "retiro_efectivo"
-    assert [p["text"] for p in cuerpo["template"]["components"][0]["parameters"]] == [sucursal, "$15.000"]
-    vista = {r["movimiento_id"]: r for r in cu.custodia(actor(c, "u-enrique"), EMP)["retiros"]}
-    assert vista[r1]["aviso_whatsapp"] == "enviado"
-    # El teléfono no queda en la base.
-    assert c.execute("SELECT count(*) FROM notificaciones WHERE texto LIKE '%%56900000000%%' OR parametros::text LIKE '%%56900000000%%'"
-                     ).fetchone()[0] == 0
-    # Tras MAX_INTENTOS fallidos el aviso deja de intentarse.
-    r2 = retirar(n, c, sucursal, 5000)
-    for _ in range(wa.MAX_INTENTOS + 2):
-        wa.despachar(c, _cliente([httpx.Response(400, json={"error": {"message": "plantilla no aprobada"}})], []))
-    (intentos,) = c.execute("SELECT count(*) FROM notificacion_envios e JOIN notificaciones n ON n.empresa_id = e.empresa_id "
-                            "AND n.id = e.notificacion_id WHERE n.referencia = %s", (r2,)).fetchone()
-    assert intentos == wa.MAX_INTENTOS
-
-
-def test_configuracion_de_whatsapp_incompleta_deja_el_canal_apagado():
-    from types import SimpleNamespace
-    from servicio.cafeteria.avisos_whatsapp import ConfigWhatsApp, normalizar_telefono
-
-    assert normalizar_telefono("+56 9 0000 0000") == "56900000000"
-    assert normalizar_telefono("abc") is None and normalizar_telefono(None) is None
-    base = dict(whatsapp_access_token="t", whatsapp_phone_number_id="1", aviso_whatsapp_plantilla_retiro="retiro_efectivo",
-                aviso_whatsapp_destino_compras="+56900000000", aviso_whatsapp_idioma="es")
-    assert ConfigWhatsApp.desde(SimpleNamespace(**base)).destinos == {"compras": "56900000000"}
-    for falta in ("whatsapp_access_token", "whatsapp_phone_number_id", "aviso_whatsapp_plantilla_retiro", "aviso_whatsapp_destino_compras"):
-        assert ConfigWhatsApp.desde(SimpleNamespace(**{**base, falta: None})) is None
-    assert ConfigWhatsApp.desde(None) is None
+    av = Avisos(c)
+    enrique, caja, adm = actor(c, "u-enrique"), actor(c, "u-caja"), actor(c, "u-admin")
+    antes = av.mis_avisos(enrique, EMP)["sin_leer"]
+    mov = retirar(n, c, sucursal, 12000)
+    mios = av.mis_avisos(enrique, EMP)
+    assert mios["sin_leer"] == antes + 1
+    aviso = mios["avisos"][0]
+    assert aviso["titulo"] == "Retiro de efectivo por recoger" and aviso["enlace"] == "/efectivo" and not aviso["leido"]
+    assert "$12.000" in aviso["texto"] and "Banco Santander" in aviso["texto"]
+    # Ni la caja ni administración reciben el aviso de compras; tampoco pueden marcarlo.
+    assert all(a["aviso_id"] != aviso["aviso_id"] for a in av.mis_avisos(caja, EMP)["avisos"])
+    assert all(a["aviso_id"] != aviso["aviso_id"] for a in av.mis_avisos(adm, EMP)["avisos"])
+    with pytest.raises(NoEncontrado):
+        av.marcar_leido(caja, EMP, aviso["aviso_id"])
+    assert av.marcar_leido(enrique, EMP, aviso["aviso_id"]) == {"aviso_id": aviso["aviso_id"], "leido": True}
+    av.marcar_leido(enrique, EMP, aviso["aviso_id"])  # dos veces no cambia nada
+    despues = av.mis_avisos(enrique, EMP)
+    assert despues["sin_leer"] == antes and despues["avisos"][0]["leido"]
+    vista = {r["movimiento_id"]: r for r in Custodia(c).custodia(enrique, EMP)["retiros"]}
+    assert vista[mov]["aviso"] == "leido"

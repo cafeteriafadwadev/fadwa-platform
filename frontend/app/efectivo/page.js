@@ -8,7 +8,6 @@ import { mensajeError } from '../../lib/mensajes.js'
 import { aplicacionesValidas, montoEnteroPositivo } from '../../lib/efectivo.js'
 
 const BASE = '/cafeteria/custodia'
-const AVISO = { pendiente: 'pendiente de envío', enviado: 'enviado', fallido: 'falló, se reintenta' }
 const BANCO_DEPOSITO = 'Banco Santander'
 const ESTADO = { por_recoger: 'Por recoger', en_custodia: 'En custodia', depositado: 'Depositado' }
 
@@ -95,7 +94,7 @@ function Retiros({ retiros, custodia, ejecutar }) {
             {retiros.map((r) => (
               <tr key={r.movimiento_id}>
                 <td>{fechaChile(r.retirado_en)} · {r.sucursal_id}<div className="chico">por {r.retirado_por} · entrega a {r.entregado_a}
-                  {r.aviso_whatsapp && ` · WhatsApp: ${AVISO[r.aviso_whatsapp] || r.aviso_whatsapp}`}</div></td>
+                  {r.aviso && ` · aviso a compras: ${r.aviso === 'leido' ? 'leído' : 'sin leer'}`}</div></td>
                 <td>{pesos(r.retirado_clp)}</td>
                 <td>{ESTADO[r.estado]}</td>
                 <td>{r.recibido_clp === null ? '—' : `${pesos(r.recibido_clp)} / ${pesos(r.depositado_clp)}`}
