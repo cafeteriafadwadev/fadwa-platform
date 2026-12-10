@@ -278,12 +278,15 @@ class Caja(Nucleo):
         if tipo == "retiro":
             # D-12: tarea para el encargado de compras (el retiro sin recepción) y aviso por WhatsApp. El aviso se
             # guarda aquí, en la misma transacción; lo envía después el despachador (avisos_whatsapp.py).
-            parametros = [turno["sucursal_id"], _pesos(monto), receptor or "-"]
+            # El destino es fijo (Gerencia, 2026-12-10): siempre depósito en Banco Santander, cuenta de Cafetería Fadwa;
+            # va en el texto de la plantilla, no como parámetro.
+            parametros = [turno["sucursal_id"], _pesos(monto)]
             self.c.execute(
                 "INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, texto, parametros) "
                 "VALUES (%s, %s, 'whatsapp', 'compras', %s, %s, %s, %s)",
                 (empresa_id, _id("NOT"), turno["sucursal_id"], movimiento_id,
-                 f"Retiro de efectivo en {parametros[0]}: {parametros[1]} para retirar. Entrega: {parametros[2]}.",
+                 f"Retiro de efectivo en {parametros[0]}: {parametros[1]} para retirar y depositar en Banco Santander, "
+                 "cuenta de Cafetería Fadwa.",
                  Jsonb(parametros)))
             self._evento(empresa_id, "RetiroEfectivoRegistrado", movimiento_id, turno["turno_id"],
                          {"sucursal_id": turno["sucursal_id"], "turno_id": turno["turno_id"], "monto_clp": monto,

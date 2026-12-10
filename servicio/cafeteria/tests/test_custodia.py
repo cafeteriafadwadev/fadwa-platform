@@ -241,7 +241,7 @@ def test_despachador_envia_una_vez_reintenta_fallas_y_no_guarda_telefonos(n, c, 
     assert llamadas[-1].url.path == "/v21.0/1234567890/messages"
     assert llamadas[-1].headers["Authorization"] == "Bearer token-sintetico"
     assert cuerpo["to"] == "56900000000" and cuerpo["template"]["name"] == "retiro_efectivo"
-    assert [p["text"] for p in cuerpo["template"]["components"][0]["parameters"]] == [sucursal, "$15.000", "Enrique"]
+    assert [p["text"] for p in cuerpo["template"]["components"][0]["parameters"]] == [sucursal, "$15.000"]
     vista = {r["movimiento_id"]: r for r in cu.custodia(actor(c, "u-enrique"), EMP)["retiros"]}
     assert vista[r1]["aviso_whatsapp"] == "enviado"
     # El teléfono no queda en la base.

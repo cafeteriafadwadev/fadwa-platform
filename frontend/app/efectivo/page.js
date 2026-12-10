@@ -9,6 +9,7 @@ import { aplicacionesValidas, montoEnteroPositivo } from '../../lib/efectivo.js'
 
 const BASE = '/cafeteria/custodia'
 const AVISO = { pendiente: 'pendiente de envío', enviado: 'enviado', fallido: 'falló, se reintenta' }
+const BANCO_DEPOSITO = 'Banco Santander'
 const ESTADO = { por_recoger: 'Por recoger', en_custodia: 'En custodia', depositado: 'Depositado' }
 
 // Efectivo retirado de las cajas (Incremento 3, D-12, SDD-11): el encargado de compras recoge cada retiro,
@@ -126,7 +127,8 @@ function Retiros({ retiros, custodia, ejecutar }) {
 
 function NuevoDeposito({ retiros, ejecutar }) {
   const hoy = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' })
-  const [f, setF] = useState({ fecha: hoy, banco: '', comprobante: '', nota: '' })
+  // El efectivo siempre se deposita en Banco Santander, cuenta de Cafetería Fadwa (Gerencia, 2026-12-10).
+  const [f, setF] = useState({ fecha: hoy, banco: BANCO_DEPOSITO, comprobante: '', nota: '' })
   const [montos, setMontos] = useState({})
   const intento = useRef(crypto.randomUUID())
   if (retiros.length === 0) return null
@@ -141,7 +143,7 @@ function NuevoDeposito({ retiros, ejecutar }) {
       { fecha: f.fecha, banco: f.banco.trim(), comprobante: f.comprobante.trim(), ...(f.nota.trim() ? { nota: f.nota.trim() } : {}),
         aplicaciones: aplicaciones.map(({ movimiento_id, monto_clp }) => ({ movimiento_id, monto_clp })) },
       `Depósito por ${pesos(total)} registrado.`)
-    if (ok) { setF({ fecha: hoy, banco: '', comprobante: '', nota: '' }); setMontos({}); intento.current = crypto.randomUUID() }
+    if (ok) { setF({ fecha: hoy, banco: BANCO_DEPOSITO, comprobante: '', nota: '' }); setMontos({}); intento.current = crypto.randomUUID() }
   }
 
   return (
