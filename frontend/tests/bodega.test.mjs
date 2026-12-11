@@ -87,3 +87,12 @@ test('solicitud de compra: insumo, cantidad positiva y sin repetir insumo', asyn
   assert.equal(lineasSolicitudValidas([{ insumo_id: 'pan', cantidad: '1' }, { insumo_id: 'pan', cantidad: '2' }]), false)
   assert.equal(lineasSolicitudValidas([]), false)
 })
+
+test('registro de bodega: cantidades con coma y pedido del encargado de compras a líneas de recepción', async () => {
+  const { cantidadPositiva, lineasDePedido } = await import('../lib/bodega.js')
+  assert.equal(cantidadPositiva('1,5'), 1.5)
+  for (const mala of ['', '0', '-2', 'dos']) assert.equal(cantidadPositiva(mala), null)
+  const [l, sinFactor] = lineasDePedido({ lineas: [{ insumo_id: 'leche', cantidad: '6.000000', factor: '1000.000000' }, { insumo_id: 'pan', cantidad: '2', factor: null }] })
+  assert.deepEqual([l.insumo_id, l.recibida, l.factor], ['leche', '6', '1000'])
+  assert.equal(sinFactor.factor, '') // sin configurar: la persona lo escribe
+})

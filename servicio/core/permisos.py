@@ -17,10 +17,13 @@ PERMISOS: dict[str, frozenset[str]] = {
     "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
                        "registrar_conteo",
                        # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
-                       "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno"}),
-    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura", "solicitar_compra"}),
+                       "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno",
+                       # Registro de bodega (ADR-0012): cualquier trabajador anota lo que saca.
+                       "sacar_de_bodega"}),
+    "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura", "solicitar_compra",
+                             "sacar_de_bodega"}),
     "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura",
-                         "solicitar_compra"}),
+                         "solicitar_compra", "sacar_de_bodega", "contar_bodega"}),
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
@@ -33,6 +36,7 @@ PERMISOS: dict[str, frozenset[str]] = {
         # Incremento 3 · caja y custodia: además cierra el turno de otra persona (relevo, ausencia).
         "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno", "cerrar_dia",
         "ver_custodia", "custodiar_efectivo",
+        "sacar_de_bodega", "contar_bodega",
     }),
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia"}),
@@ -40,7 +44,8 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "configurar_reposicion", "reabrir_dia", "ver_custodia"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
-    "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo"}),
+    "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
+                          "sacar_de_bodega"}),
 }
 
 

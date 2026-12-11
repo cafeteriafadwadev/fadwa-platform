@@ -623,12 +623,14 @@ def test_migracion_0110_se_revierte_y_se_vuelve_a_aplicar():
         aplicar_migraciones(_url(nombre))
         reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0110_cafeteria_solicitud_compra_unidades.sql").read_text(encoding="utf-8")
         with psycopg.connect(_url(nombre)) as c:
+            # 0114 depende de las solicitudes: se revierte primero.
+            c.execute((Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0114_cafeteria_registro_bodega.sql").read_text(encoding="utf-8"))
             c.execute(reversion)
             c.commit()
             assert c.execute("SELECT to_regclass('solicitudes_compra')").fetchone()[0] is None
             assert c.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'factura_lineas' "
                              "AND column_name = 'factor'").fetchone()[0] == 0
-        assert aplicar_migraciones(_url(nombre)) == ["0110_cafeteria_solicitud_compra_unidades"]
+        assert aplicar_migraciones(_url(nombre)) == ["0110_cafeteria_solicitud_compra_unidades", "0114_cafeteria_registro_bodega"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
@@ -721,6 +723,114 @@ def test_migracion_0111_se_revierte_y_se_vuelve_a_aplicar():
             c.commit()
             assert c.execute("SELECT to_regclass('cafeteria_reposicion')").fetchone()[0] is None
         assert aplicar_migraciones(_url(nombre)) == ["0111_cafeteria_reposicion_sugerida"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+# ------------------------------------------------------------------ registro de bodega (ADR-0012)
+def _kardex(c, suc):
+    return dict(c.execute("SELECT insumo_id, sum(cantidad) FROM movimientos_kardex WHERE sucursal_id = %s GROUP BY 1", (suc,)).fetchall())
+
+
+def _en_bodega(b, quien, suc, insumo):
+    return next(x for x in b.resumen(quien, EMP, suc)["insumos"] if x["insumo_id"] == insumo)
+
+
+@pytest.mark.rf("RF-032", "RF-004", "RF-060")
+def test_bodega_anota_lo_que_llega_y_lo_que_cualquiera_saca_sin_tocar_el_inventario(a, c, sucursal):
+    from servicio.cafeteria.bodega import Bodega
+
+    b, bod = Bodega(c), actor(c, "u-bodega")
+    rec = a.registrar_recepcion(bod, EMP, sucursal, proveedor(a, c, rut_nuevo()), [
+        {"insumo_id": "leche", "recibida": 6, "rechazada": 1, "cuarentena": 2, "motivo": "caja golpeada", "factor": 1000}])
+    leche = _en_bodega(b, bod, sucursal, "leche")
+    assert leche["saldo"] == 3000 and leche["contenido_envase"] == 1000  # ni lo rechazado ni la cuarentena entran
+    a.resolver_cuarentena(actor(c, "u-admin"), EMP, rec["lineas"][0]["lote_cuarentena_id"], "disponible", "revisada, está bien")
+    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 5000
+    antes = _kardex(c, sucursal)
+    clave = uuid.uuid4().hex
+    r = b.sacar(actor(c, "u-prod"), EMP, sucursal, "leche", 2, en_envases=True, clave=clave)
+    assert b.sacar(actor(c, "u-prod"), EMP, sucursal, "leche", 2, en_envases=True, clave=clave) == r  # reintento: no duplica
+    for uid in ("u-caja", "u-bodega", "u-admin", "u-compras"):  # cualquier trabajador
+        b.sacar(actor(c, uid), EMP, sucursal, "leche", 500)
+    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 1000
+    assert _kardex(c, sucursal) == antes  # el consumo se descuenta al vender, no aquí
+    with pytest.raises(Denegado):  # finanzas solo mira
+        b.sacar(actor(c, "u-fin"), EMP, sucursal, "leche", 1)
+    for mala in (0, -1, "abc", "NaN", "Infinity"):
+        with pytest.raises(TransicionInvalida):
+            b.sacar(bod, EMP, sucursal, "leche", mala)
+    # Sacar más de lo anotado no se rechaza: es un hecho; el saldo negativo avisa que faltó un ingreso.
+    assert Decimal(b.sacar(bod, EMP, sucursal, "leche", 1500, nota="para el desayuno")["saldo"]) == -500
+    with pytest.raises(Denegado):
+        b.contar(actor(c, "u-caja"), EMP, sucursal, "leche", 100, "conteo")
+    with pytest.raises(TransicionInvalida):
+        b.contar(bod, EMP, sucursal, "leche", 100, " ")
+    assert b.contar(bod, EMP, sucursal, "leche", 2000, "conteo de bodega")["saldo"] == "2000"
+    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 2000
+    movs = b.resumen(bod, EMP, sucursal)["movimientos"]
+    assert [m["tipo"] for m in movs[:2]] == ["conteo", "salida"]
+    assert movs[1]["nota"] == "para el desayuno" and movs[1]["usuario"] == "u-bodega"
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("DELETE FROM bodega_movimientos WHERE id = %s", (movs[0]["id"],))
+
+
+@pytest.mark.rf("RF-032")
+def test_lo_que_no_se_guarda_en_bodega_no_entra_al_registro(a, c, sucursal):
+    from servicio.cafeteria.bodega import Bodega
+
+    b, adm = Bodega(c), actor(c, "u-admin")
+    with pytest.raises(Denegado):
+        b.configurar(actor(c, "u-bodega"), EMP, "pan", False)
+    b.configurar(adm, EMP, "pan", False)  # como la fruta, la verdura o la masa
+    try:
+        a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, proveedor(a, c, rut_nuevo()), [{"insumo_id": "pan", "recibida": 5}])
+        pan = _en_bodega(b, adm, sucursal, "pan")
+        assert pan["guardado"] is False and pan["saldo"] == 0
+        assert _kardex(c, sucursal)["pan"] == 5  # al inventario sí entra
+        with pytest.raises(TransicionInvalida):
+            b.sacar(adm, EMP, sucursal, "pan", 1)
+    finally:
+        b.configurar(adm, EMP, "pan", True)
+
+
+@pytest.mark.rf("RF-031", "RF-032")
+def test_lo_que_trae_el_encargado_de_compras_cierra_su_pedido_y_vuelve_a_sugerirse(a, c, sucursal):
+    adm, bod = actor(c, "u-admin"), actor(c, "u-bodega")
+    prv = proveedor(a, c, rut_nuevo())
+    a.configurar_reposicion(adm, EMP, sucursal, "leche", minimo=2000, objetivo=6000, factor_compra=1000, canal="compras")
+    ped = a.autorizar_sugerencia(adm, EMP, sucursal, [{"insumo_id": "leche", "cantidad": 6}])["solicitud_id"]
+    assert a.sugerencia_compra(adm, EMP, sucursal) == []  # ya está pedido
+    por_recibir = a.pedidos_por_recibir(bod, EMP, sucursal)
+    assert [(p["pedido_id"], p["lineas"][0]["cantidad"], p["lineas"][0]["factor"]) for p in por_recibir] == [(ped, 6, 1000)]
+    una = [{"insumo_id": "leche", "recibida": 1, "factor": 1000}]
+    a.registrar_recepcion(bod, EMP, sucursal, prv, una, pedido_id=ped)
+    assert a.pedidos_por_recibir(bod, EMP, sucursal) == []
+    assert ped not in [p["pedido_id"] for p in a.pedidos_a_compras(actor(c, "u-compras"), EMP)]
+    assert [(s["insumo_id"], s["sugerido"]) for s in a.sugerencia_compra(adm, EMP, sucursal)] == [("leche", 5)]  # trajo 1: faltan 5
+    with pytest.raises(TransicionInvalida):
+        a.registrar_recepcion(bod, EMP, sucursal, prv, una, pedido_id=ped)
+    assert _kardex(c, sucursal)["leche"] == 1000  # la recepción repetida no dejó nada a medias
+
+
+@pytest.mark.rf("RF-032")
+def test_migracion_0114_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0114_cafeteria_registro_bodega.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('bodega_movimientos'), to_regclass('pedidos_compras_recibidos')").fetchone() == (None, None)
+        assert aplicar_migraciones(_url(nombre)) == ["0114_cafeteria_registro_bodega"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
