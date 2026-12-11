@@ -1005,6 +1005,28 @@ def test_aviso_cuando_un_insumo_se_agota_una_sola_vez_hasta_que_vuelve_a_llegar(
     assert len(_avisos_agotado(c, sucursal)) == 4  # llegó y se volvió a agotar
 
 
+@pytest.mark.rf("RF-072")
+def test_aviso_al_llegar_al_minimo_una_sola_vez_y_antes_que_el_de_agotado(a, c, sucursal):
+    prv = proveedor(a, c, rut_nuevo())
+    _recibir_leche(a, c, sucursal, prv, 1)  # 1000 ml
+    a.configurar_reposicion(actor(c, "u-admin"), EMP, sucursal, "leche", minimo=400, objetivo=2000, canal="compras")
+
+    def titulos():
+        return [t for (t,) in c.execute("SELECT titulo FROM notificaciones WHERE empresa_id = %s AND sucursal_id = %s "
+                                        "AND destinatario_rol = 'compras' ORDER BY creado_en", (EMP, sucursal)).fetchall()]
+
+    vistos = []
+    for q in (599, 1, 100, 300):  # 401, 400 (llega al mínimo), 300, 0
+        with c.transaction():
+            lotes.consumir(c, EMP, sucursal, "leche", Decimal(q), "merma", "u-bodega")
+        vistos.append(titulos())
+    assert vistos == [[], ["Queda poco: Leche"], ["Queda poco: Leche"], ["Queda poco: Leche", "Se agotó: Leche"]]
+    _recibir_leche(a, c, sucursal, prv, 1)
+    with c.transaction():  # de una vez hasta cero: solo el de agotado
+        lotes.consumir(c, EMP, sucursal, "leche", Decimal(1000), "merma", "u-bodega")
+    assert titulos()[2:] == ["Se agotó: Leche"]
+
+
 @pytest.mark.rf("RF-072", "RF-023")
 def test_lo_vencido_no_cuenta_para_saber_si_se_agoto(a, c, sucursal):
     ayer = lotes.hoy() - timedelta(days=1)
@@ -1018,7 +1040,7 @@ def test_lo_vencido_no_cuenta_para_saber_si_se_agoto(a, c, sucursal):
 
 
 @pytest.mark.rf("RF-030", "RF-072", "RF-020")
-def test_lista_semanal_una_vez_tras_el_cierre_con_cuentas_abiertas_y_sin_descontar_dos_veces(a, c, sucursal):
+def test_lista_semanal_una_vez_tras_el_cierre_con_cuentas_abiertas_y_sin_descontar_dos_veces(a, c, sucursal, monkeypatch):
     from servicio.cafeteria.caja import Caja
     from servicio.cafeteria.lista_compras import ListaCompras
     from servicio.cafeteria.operacion import Nucleo
@@ -1047,6 +1069,11 @@ def test_lista_semanal_una_vez_tras_el_cierre_con_cuentas_abiertas_y_sin_descont
     turno = Caja(c).abrir_turno(caja, EMP, sucursal, 0)["turno_id"]
     with pytest.raises(TransicionInvalida):
         lista.preparar(adm, EMP, sucursal)
+    hoy = lotes.hoy()
+    with monkeypatch.context() as m:  # al día siguiente, con la caja de ayer sin cerrar
+        m.setattr(lotes, "hoy", lambda: hoy + timedelta(days=1))
+        with pytest.raises(TransicionInvalida, match="falta cerrar"):
+            lista.preparar(adm, EMP, sucursal)
     Caja(c).cerrar_turno(caja, EMP, turno, {"1000": 0})
     Caja(c).cerrar_dia(adm, EMP, sucursal, lotes.hoy(), observacion="queda una cuenta de Gerencia abierta")
     guardada = lista.preparar(adm, EMP, sucursal)

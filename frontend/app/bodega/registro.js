@@ -41,7 +41,7 @@ export function RegistroBodega({ sucursal, roles, ejecutar }) {
       {puede('caja', 'produccion', 'bodega', 'administracion', 'compras') && <Sacar sucursal={sucursal} insumos={guardados} hacer={hacer} />}
       <section className="panel">
         <h2>Lo que hay en bodega</h2>
-        <p className="chico">Entradas menos salidas anotadas. Lo que llega al registrar «Recibir mercadería» se suma solo.</p>
+        <p className="chico">Registro interno: muestra lo que entra y lo que se saca de bodega. No cambia el inventario total ni la lista de compras. Es la suma de entradas menos salidas anotadas. Lo que llega al registrar «Recibir mercadería» se suma solo.</p>
         {guardados.length === 0 && <p className="chico">No hay insumos que se guarden en bodega.</p>}
         {guardados.length > 0 && (
           <table className="tabla">

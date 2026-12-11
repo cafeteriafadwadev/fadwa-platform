@@ -69,7 +69,7 @@ export default function Bodega() {
   }
 
   const pestanas = [
-    ['existencias', 'Existencias'], ['registro', 'Registro de bodega'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ['existencias', 'Inventario total'], ['registro', 'Registro de bodega'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas'], ['pagar', 'Pagar a proveedores']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
@@ -90,7 +90,12 @@ export default function Bodega() {
           ))}
         </div>
         {existencias === null && !errorAmbito && <p className="chico">Cargando…</p>}
-        {existencias !== null && pestana === 'existencias' && <Existencias sucursal={sucursal} existencias={existencias} />}
+        {existencias !== null && pestana === 'existencias' && (
+          <div className="bloque">
+            <ListaSemanal sucursal={sucursal} prepara={administra} ejecutar={ejecutar} />
+            <Existencias sucursal={sucursal} existencias={existencias} />
+          </div>
+        )}
         {ambito && sucursal && pestana === 'registro' && <RegistroBodega sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'recibir' && <Recibir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
@@ -98,7 +103,6 @@ export default function Bodega() {
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
         {existencias !== null && pestana === 'pedir' && (pide || configura) && (
           <div className="bloque">
-            <ListaSemanal sucursal={sucursal} prepara={administra} ejecutar={ejecutar} version={versionReposicion} />
             <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion} />
             {configura && <ConfigReposicion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} alGuardar={() => setVersionReposicion((v) => v + 1)} />}
             {pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
@@ -132,7 +136,8 @@ function Existencias({ sucursal, existencias }) {
   return (
     <div className="columnas">
       <section className="panel">
-        <h2>Existencias</h2>
+        <h2>Inventario total</h2>
+        <p className="chico">Todos los insumos del local, incluido lo que está en bodega.</p>
         <table className="tabla">
           <thead><tr><th>Insumo</th><th>Saldo</th><th>Próximo vencimiento</th></tr></thead>
           <tbody>

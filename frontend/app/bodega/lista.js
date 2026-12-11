@@ -9,9 +9,9 @@ const BASE = '/cafeteria/abastecimiento'
 const ESTADO = { agotado: 'Agotado', bajo_minimo: 'En su mínimo o menos', justo: 'Justo: quedará en su mínimo al cerrar las cuentas abiertas' }
 const cifra = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 2 }))
 
-// Lista de compras de la semana (RF-030, ADR-0014): se guarda una vez, después del cierre de caja.
+// Lista de compras de la semana (RF-030, ADR-0014): sale del inventario total y se guarda los lunes.
 // Es informativa: lo que se pide se autoriza en «Compra sugerida».
-export function ListaSemanal({ sucursal, prepara, ejecutar, version }) {
+export function ListaSemanal({ sucursal, prepara, ejecutar }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [verAhora, setVerAhora] = useState(false)
@@ -26,7 +26,7 @@ export function ListaSemanal({ sucursal, prepara, ejecutar, version }) {
     }
   }, [sucursal])
 
-  useEffect(() => { cargar() }, [cargar, version])
+  useEffect(() => { cargar() }, [cargar])
 
   async function preparar() {
     await ejecutar(`lista-semanal:${sucursal}:${datos.semana}`, `${BASE}/${sucursal}/lista-semanal`, {}, 'Lista de la semana preparada.')
@@ -41,7 +41,7 @@ export function ListaSemanal({ sucursal, prepara, ejecutar, version }) {
     <section className="panel bloque">
       <h2>Lista de compras de la semana</h2>
       <p className="chico">{g ? `Preparada por ${g.preparada_por || '—'} el ${fechaChile(g.preparada_en)}.`
-        : 'Todavía no se prepara la de esta semana. Abajo ves lo que falta en este momento.'}</p>
+        : 'Se prepara los lunes. La de esta semana todavía no está preparada: abajo ves lo que falta en este momento.'}</p>
       {lista.cuentas_abiertas > 0 && <p className="chico">{lista.cuentas_abiertas === 1 ? 'Hay 1 cuenta abierta con productos que todavía no se descuentan' : `Hay ${lista.cuentas_abiertas} cuentas abiertas con productos que todavía no se descuentan`} del inventario.</p>}
       {lista.lineas.length === 0 && <p className="chico">No falta nada.</p>}
       {lista.lineas.length > 0 && (
@@ -67,7 +67,8 @@ export function ListaSemanal({ sucursal, prepara, ejecutar, version }) {
         {g && <button onClick={() => setVerAhora((v) => !v)}>{verAhora ? 'Ver la lista guardada' : 'Ver cómo está ahora'}</button>}
         <a className="enlace" href={urlApi(`${BASE}/${sucursal}/lista-compras.csv`)} download>Descargar para Excel</a>
       </div>
-      {!g && prepara && datos.impedimento && <p className="chico">La lista se prepara después del cierre: {datos.impedimento}.</p>}
+      {!g && prepara && datos.impedimento && <p className="chico">Todavía no se puede preparar: {datos.impedimento}.</p>}
+      {lista.lineas.some((l) => l.sugerido !== null) && <p className="chico">Para pedir lo sugerido, ve a «Pedir compra».</p>}
     </section>
   )
 }

@@ -1,8 +1,8 @@
 """Lista de compras semanal (RF-030, RF-072, ADR-0014).
 
 Muestra lo agotado y lo que está en su mínimo, con lo ya pedido y lo que falta descontar de las cuentas abiertas.
-Una vez por semana, después del cierre de caja, Administración la deja guardada. Solo informa: pedir se autoriza en
-la compra sugerida (ADR-0009) y nada aquí bloquea ventas (RF-073 retirado).
+Sale del inventario total (kardex), que incluye lo de bodega; el registro interno de bodega no interviene. Los lunes,
+con la caja anterior cerrada, Administración la deja guardada. Solo informa: pedir se autoriza en la compra sugerida (ADR-0009) y nada aquí bloquea ventas (RF-073 retirado).
 """
 from __future__ import annotations
 
@@ -71,11 +71,13 @@ class ListaCompras(Abastecimiento):
         return fila and {**fila[0], "preparada_en": _iso(fila[1]), "preparada_por": fila[2]}
 
     def _falta_cierre(self, empresa_id: str, sucursal_id: str) -> str | None:
-        """La lista se prepara después del cierre: el último día con turnos tiene que estar cerrado."""
+        """La lista se prepara los lunes con el último día cerrado. El día de hoy, si la caja sigue abierta, no cuenta."""
         fila = self.c.execute(
             "SELECT t.fecha_negocio, (SELECT d.tipo FROM caja_dias d WHERE d.empresa_id = t.empresa_id AND d.sucursal_id = t.sucursal_id "
             "AND d.fecha = t.fecha_negocio ORDER BY d.version DESC LIMIT 1) FROM caja_turnos t "
-            "WHERE t.empresa_id = %s AND t.sucursal_id = %s ORDER BY t.fecha_negocio DESC LIMIT 1", (empresa_id, sucursal_id)).fetchone()
+            "WHERE t.empresa_id = %s AND t.sucursal_id = %s AND (t.fecha_negocio < %s OR EXISTS (SELECT 1 FROM caja_dias h "
+            "WHERE h.empresa_id = t.empresa_id AND h.sucursal_id = t.sucursal_id AND h.fecha = t.fecha_negocio AND h.tipo = 'cierre')) "
+            "ORDER BY t.fecha_negocio DESC LIMIT 1", (empresa_id, sucursal_id, lotes.hoy())).fetchone()
         if fila is None:
             return "todavía no hay un cierre de caja en este local"
         return None if fila[1] == "cierre" else f"falta cerrar la caja del día {fila[0].strftime('%d-%m-%Y')}"
