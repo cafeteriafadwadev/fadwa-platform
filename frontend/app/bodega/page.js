@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, accion, ApiCaida } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
-import { avisoVencimiento, cantidad, cuerpoLinea, factorValido, lineaVacia, problemasLinea } from '../../lib/bodega.js'
+import { avisoVencimiento, cantidad, cuerpoLinea, factorValido, lineaVacia, lineasDePedido, problemasLinea } from '../../lib/bodega.js'
+import { fechaChile } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
+import { RegistroBodega } from './registro.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
@@ -65,7 +67,7 @@ export default function Bodega() {
   }
 
   const pestanas = [
-    ['existencias', 'Existencias'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ['existencias', 'Existencias'], ['registro', 'Registro de bodega'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
@@ -87,6 +89,7 @@ export default function Bodega() {
         </div>
         {existencias === null && !errorAmbito && <p className="chico">Cargando…</p>}
         {existencias !== null && pestana === 'existencias' && <Existencias sucursal={sucursal} existencias={existencias} />}
+        {ambito && sucursal && pestana === 'registro' && <RegistroBodega sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'recibir' && <Recibir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
@@ -176,6 +179,8 @@ function Recibir({ sucursal, insumos, ejecutar }) {
   const [ordenes, setOrdenes] = useState([])
   const [proveedor, setProveedor] = useState('')
   const [orden, setOrden] = useState('')
+  const [pedidos, setPedidos] = useState([])
+  const [pedido, setPedido] = useState('')
   const [guia, setGuia] = useState('')
   const [lineas, setLineas] = useState([lineaVacia()])
   const [ocupado, setOcupado] = useState(false)
@@ -185,12 +190,22 @@ function Recibir({ sucursal, insumos, ejecutar }) {
     if (!sucursal) return
     api(`${BASE}/${sucursal}/proveedores`).then((r) => r.estado === 200 && setProveedores(r.datos)).catch(() => {})
     api(`${BASE}/${sucursal}/ordenes`).then((r) => r.estado === 200 && setOrdenes(r.datos)).catch(() => {})
+    api(`${BASE}/${sucursal}/pedidos-por-recibir`).then((r) => r.estado === 200 && setPedidos(r.datos)).catch(() => {})
   }, [sucursal])
+
+  function elegirPedido(id) {
+    setPedido(id)
+    const p = pedidos.find((x) => x.pedido_id === id)
+    if (!p) return
+    setOrden('')
+    setLineas(lineasDePedido(p))
+  }
 
   function elegirOrden(id) {
     setOrden(id)
     const o = ordenes.find((x) => x.orden_id === id)
     if (!o) return
+    setPedido('')
     setProveedor(o.proveedor_id)
     setLineas(o.lineas.filter((l) => Number(l.pendiente) > 0).map((l) => ({ ...lineaVacia(), insumo_id: l.insumo_id, recibida: String(Number(l.pendiente)) })))
   }
@@ -206,11 +221,12 @@ function Recibir({ sucursal, insumos, ejecutar }) {
   async function registrar() {
     setOcupado(true)
     const ok = await ejecutar(`recepcion:${borrador.current}`, `${BASE}/${sucursal}/recepciones`,
-      { proveedor_id: proveedor, orden_id: orden || null, guia: guia || null, lineas: lineas.map(cuerpoLinea) },
-      'Recepción registrada. Solo lo conforme sumó al inventario.')
+      { proveedor_id: proveedor, orden_id: orden || null, pedido_id: pedido || null, guia: guia || null, lineas: lineas.map(cuerpoLinea) },
+      'Recepción registrada. Lo conforme sumó al inventario y, si se guarda ahí, quedó anotado en la bodega.')
     if (ok) {
       borrador.current = crypto.randomUUID()
-      setLineas([lineaVacia()]); setOrden(''); setGuia('')
+      setLineas([lineaVacia()]); setOrden(''); setPedido(''); setGuia('')
+      api(`${BASE}/${sucursal}/pedidos-por-recibir`).then((r) => r.estado === 200 && setPedidos(r.datos)).catch(() => {})
       api(`${BASE}/${sucursal}/ordenes`).then((r) => r.estado === 200 && setOrdenes(r.datos)).catch(() => {})
     }
     setOcupado(false)
@@ -227,6 +243,14 @@ function Recibir({ sucursal, insumos, ejecutar }) {
             {recibibles.map((o) => <option key={o.orden_id} value={o.orden_id}>{o.proveedor} · {o.estado}</option>)}
           </select>
         </label>
+        {pedidos.length > 0 && (
+          <label>Pedido al encargado de compras (opcional)
+            <select value={pedido} onChange={(e) => elegirPedido(e.target.value)}>
+              <option value="">Sin pedido</option>
+              {pedidos.map((p) => <option key={p.pedido_id} value={p.pedido_id}>{fechaChile(p.creado_en)} · {p.lineas.map((l) => nombreInsumo(insumos, l.insumo_id)).join(', ')}</option>)}
+            </select>
+          </label>
+        )}
         <label>Proveedor
           <select value={proveedor} onChange={(e) => setProveedor(e.target.value)} disabled={!!orden}>
             <option value="">Elegir…</option>

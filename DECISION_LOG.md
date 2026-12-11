@@ -117,3 +117,14 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Permisos: `custodiar_efectivo` (compras y administración), `ver_custodia` (además finanzas, gerencia y auditoría). La caja no ve la custodia.
 - Revisión humana: confirmar que el encargado de compras es quien recoge y deposita.
 - Reversión: `servicio/migraciones/reversiones/0113_cafeteria_custodia_depositos.sql` (antes que la de 0108), probada.
+
+## ADR-0012 · Registro de bodega: ingresos y salidas, aparte del inventario
+
+- Estado: PROPUESTO (pedido de Gerencia del 2026-12-10; no estaba en los requerimientos originales).
+- La bodega guarda los insumos envasados; no frutas, verduras ni masa de fajitas. Reutiliza el catálogo de insumos, con una marca por insumo (`se_guarda_en_bodega`, editable por Administración y Gerencia; todo nace marcado y hay que desmarcar lo que no va).
+- Sacar de bodega NO descuenta el inventario (kardex): el consumo ya se descuenta al vender, según la receta. Hacerlo también al sacar lo descontaría dos veces. Por eso es un registro aparte, de solo inserción (`bodega_movimientos`).
+- Ingreso: se anota solo al registrar la recepción, por lo conforme; lo que estaba en cuarentena, al liberarse. Al recibir se puede elegir el pedido hecho al encargado de compras: queda cerrado (`pedidos_compras_recibidos`), sale de su bandeja y deja de contar como «ya pedido». Si trajo menos, la compra sugerida vuelve a pedir la diferencia.
+- Salida: la anota cualquier trabajador (caja, producción, bodega, administración y compras), en envases o en la unidad del insumo. No hay devoluciones. Nunca se rechaza por falta de saldo: si queda negativo, se avisa.
+- Corrección: bodega o administración anotan lo que realmente hay (conteo con motivo); sirve también de carga inicial. No toca el inventario.
+- Revisión humana: confirmar qué insumos no se guardan en bodega.
+- Reversión: `servicio/migraciones/reversiones/0114_cafeteria_registro_bodega.sql`, probada (antes que la de 0110).

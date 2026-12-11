@@ -65,6 +65,12 @@ def ordenes(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=De
         return a.ordenes_abiertas(actor, empresa, sucursal_id)
 
 
+@router.get("/{sucursal_id}/pedidos-por-recibir")
+def pedidos_por_recibir(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _abast(sesion, conexion) as (a, actor, empresa):
+        return a.pedidos_por_recibir(actor, empresa, sucursal_id)
+
+
 @router.get("/{sucursal_id}/cuarentena")
 def cuarentena(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
     with _abast(sesion, conexion) as (a, actor, empresa):
@@ -155,7 +161,8 @@ def registrar_recepcion(sucursal_id: str, datos: dict = Body(...), idempotency_k
     clave = _clave(idempotency_key)
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.registrar_recepcion(actor, empresa, sucursal_id, datos.get("proveedor_id", ""), datos.get("lineas", []),
-                                     orden_id=datos.get("orden_id"), guia=datos.get("guia"), clave=clave)
+                                     orden_id=datos.get("orden_id"), guia=datos.get("guia"),
+                                     pedido_id=datos.get("pedido_id"), clave=clave)
 
 
 @router.post("/{sucursal_id}/conteos")

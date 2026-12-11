@@ -272,3 +272,27 @@ def test_sugerencia_de_compra_por_http(clientes):
     assert r.json()["ordenes"][0]["orden_id"] in [p["id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
     assert adm.get(f"{BASE}/pedidos-compras").status_code == 200 and bod.get(f"{BASE}/pedidos-compras").status_code == 403
     assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403
+
+
+@pytest.mark.rf("RF-032", "RF-060", "RF-002")
+def test_registro_de_bodega_por_http(clientes):
+    bod, bod_b, caja, adm = clientes["bodega-a"], clientes["bodega-b"], clientes["cajera-a"], clientes["administra"]
+    ruta = "/cafeteria/bodega/A"
+    cuerpo = {"insumo_id": "leche", "cantidad": 2}
+    assert caja.get(ruta).status_code == 200
+    assert caja.post(f"{ruta}/salidas", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    for malo in ({**cuerpo, "cantidad": 0}, {**cuerpo, "cantidad": "NaN"}, {**cuerpo, "otro": 1}):
+        assert caja.post(f"{ruta}/salidas", json=malo, headers=h()).status_code == 422
+    assert bod_b.post(f"{ruta}/salidas", json=cuerpo, headers=h()).status_code in (403, 404)
+    assert caja.post(f"{ruta}/salidas", json={**cuerpo, "insumo_id": "no-existe"}, headers=h()).status_code == 404
+    assert caja.post(f"{ruta}/conteos", json={"insumo_id": "leche", "hay": 5, "nota": "x"}, headers=h()).status_code == 403
+    r = bod.post(f"{ruta}/conteos", json={"insumo_id": "leche", "hay": 5, "nota": "carga inicial"}, headers=h())
+    assert r.status_code == 200, r.text
+    clave = h()
+    s1, s2 = (caja.post(f"{ruta}/salidas", json=cuerpo, headers=clave) for _ in range(2))
+    assert s1.status_code == 200 and s1.json() == s2.json() and float(s1.json()["saldo"]) == 3
+    config = "/cafeteria/bodega/insumos/leche/guardado"
+    assert bod.post(config, json={"guardado": False}).status_code == 403
+    assert adm.post(config, json={"guardado": True}).status_code == 200
+    assert bod.get(f"{BASE}/A/pedidos-por-recibir").status_code == 200
+    assert caja.get(f"{BASE}/A/pedidos-por-recibir").status_code == 403

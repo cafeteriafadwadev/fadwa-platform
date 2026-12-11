@@ -51,6 +51,23 @@ export function cantidad(v, unidad) {
   return `${n.toLocaleString('es-CL', { maximumFractionDigits: 2 })} ${UNIDADES[unidad] || unidad || ''}`.trim()
 }
 
+/** Cantidad escrita por la persona (acepta coma decimal). null si no es un número mayor que cero. */
+export function cantidadPositiva(v) {
+  const n = numero(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+/** Nombre simple de cada movimiento del registro de bodega. */
+export const TIPO_BODEGA = { ingreso: 'Llegó una compra', salida: 'Se sacó para usar', conteo: 'Corrección por conteo' }
+
+/** Líneas de recepción a partir de un pedido al encargado de compras. */
+export function lineasDePedido(pedido) {
+  return pedido.lineas.map((l) => ({
+    ...lineaVacia(), insumo_id: l.insumo_id, recibida: String(Number(l.cantidad)),
+    factor: l.factor === null || l.factor === undefined ? '' : String(Number(l.factor)),
+  }))
+}
+
 /** Días entre hoy y una fecha ISO (AAAA-MM-DD), en fechas de calendario. */
 export function diasHasta(fechaIso, hoy = new Date()) {
   if (!fechaIso) return null
