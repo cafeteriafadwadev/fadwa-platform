@@ -325,3 +325,18 @@ def test_pagos_a_proveedores_por_http(clientes):
     assert adm.post(anulacion, json={"motivo": "corto"}).status_code == 422
     assert adm.post(anulacion, json={"motivo": "anotado por error"}).status_code == 200
     assert adm.post(anulacion, json={"motivo": "anotado por error"}).status_code == 409
+
+
+@pytest.mark.rf("RF-030", "RF-072", "RF-060")
+def test_lista_semanal_por_http(clientes):
+    adm, ruta = clientes["administra"], f"{BASE}/B/lista-semanal"
+    assert adm.post(f"{BASE}/B/reposicion/leche", json={"minimo": 5000, "objetivo": 12000, "canal": "compras", "factor_compra": 1000},
+                   headers=h()).status_code == 200
+    e = adm.get(ruta).json()
+    assert e["guardada"] is None and e["impedimento"]
+    assert next(l for l in e["ahora"]["lineas"] if l["insumo_id"] == "leche")["estado"] == "agotado"
+    assert adm.post(ruta).status_code == 409  # sin cierre de caja
+    assert clientes["bodega-a"].get(ruta).status_code == 404  # otro local
+    assert clientes["bodega-b"].post(ruta).status_code == 403
+    planilla = adm.get(f"{BASE}/B/lista-compras.csv")
+    assert planilla.status_code == 200 and "Leche;Agotado;0;ml;0;5000;12000;0;12;Encargado de compras" in planilla.text

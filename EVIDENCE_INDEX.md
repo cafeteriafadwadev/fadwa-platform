@@ -4,6 +4,7 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-11 14:50 | e38a15b + lista semanal (rama inc2/lista-semanal-agotados) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 44 PASS y compilación; recorrido en navegador | 179 PASS, 0 FAIL | `evidence/runs/20261211T174235Z_e38a15ba.json`; `evidence/capturas/20261211_inc2_lista_semanal.jpg` |
 | 2026-12-10 22:45 | 1e6a3ef + pagos a proveedores (rama inc3/pagos-proveedores) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 44 PASS y compilación; recorrido en navegador | 173 PASS, 0 FAIL | `evidence/runs/20261211T013616Z_1e6a3ef6.json`; `evidence/capturas/20261210_inc3_pagos_proveedores.jpg` |
 | 2026-12-10 21:15 | 9bfa2d5 + registro de bodega (rama inc3/registro-bodega) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 43 PASS y compilación; recorrido en navegador | 168 PASS, 0 FAIL | `evidence/runs/20261211T000757Z_9bfa2d5c.json`; `evidence/capturas/20261210_inc2_registro_bodega_salida.jpg` |
 | 2026-12-10 15:35 | b5c278a + notificación al teléfono (rama inc3/custodia-depositos) | local, PostgreSQL 16 (~/.fadwa-dev), Python 3.12 | suite completa: aviso dentro de la app y Web Push (cifrado RFC 8291 verificado descifrando, firma VAPID verificada, envío una sola vez, solo servicios de push conocidos; sin red). Reemplaza la corrida 20261210T181213Z_7bc0b709 | 163 PASS, 0 FAIL, 0 SKIPPED | `evidence/runs/20261210T183548Z_b5c278a4.json` |
