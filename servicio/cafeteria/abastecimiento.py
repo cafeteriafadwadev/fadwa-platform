@@ -852,7 +852,8 @@ class Abastecimiento(Nucleo):
 
     def registrar_factura(self, actor: Actor, empresa_id: str, proveedor_id: str, tipo_dte: int, folio: str,
                           lineas: list[dict], *, orden_id: str | None = None, fecha_emision=None, monto_neto_clp=None,
-                          iva_clp=None, monto_total_clp=None, origen: str = "manual", clave: str | None = None) -> dict:
+                          iva_clp=None, monto_total_clp=None, origen: str = "manual", fecha_vencimiento=None,
+                          clave: str | None = None) -> dict:
         """Registra la factura y la concilia por línea contra la orden y lo recibido. No toca el stock."""
         actor.exigir("registrar_factura", empresa_id, None)
         with self.c.transaction():
@@ -864,9 +865,10 @@ class Abastecimiento(Nucleo):
                 factura_id = _id("FAC")
                 self.c.execute(
                     "INSERT INTO facturas_compra (empresa_id, id, proveedor_id, tipo_dte, folio, fecha_emision, orden_id, "
-                    "monto_neto_clp, iva_clp, monto_total_clp, origen, actor) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    "monto_neto_clp, iva_clp, monto_total_clp, origen, actor, fecha_vencimiento) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     (empresa_id, factura_id, proveedor_id, tipo_dte, folio, _fecha(fecha_emision), orden_id, monto_neto_clp,
-                     iva_clp, monto_total_clp, origen, actor.usuario_id))
+                     iva_clp, monto_total_clp, origen, actor.usuario_id, _fecha(fecha_vencimiento)))
                 convertidas = [_en_unidad_de_compra(l) for l in lineas]
                 for n, l in enumerate(convertidas, start=1):
                     self.c.execute(

@@ -296,3 +296,32 @@ def test_registro_de_bodega_por_http(clientes):
     assert adm.post(config, json={"guardado": True}).status_code == 200
     assert bod.get(f"{BASE}/A/pedidos-por-recibir").status_code == 200
     assert caja.get(f"{BASE}/A/pedidos-por-recibir").status_code == 403
+
+
+@pytest.mark.rf("RF-034", "RF-060")
+def test_pagos_a_proveedores_por_http(clientes):
+    ruta, adm, caja = "/cafeteria/pagos-proveedores", clientes["administra"], clientes["cajera-a"]
+    prv = _proveedor(clientes)
+    folio = f"=F{uuid.uuid4().hex[:6]}"  # un folio que Excel leería como fórmula
+    f = adm.post(f"{BASE}/facturas", json={"proveedor_id": prv, "folio": folio, "monto_total_clp": 5000, "fecha_vencimiento": "2099-12-31",
+                                           "lineas": [{"insumo_id": "leche", "cantidad": 1}]}, headers=h()).json()["factura_id"]
+    pago = {"proveedor_id": prv, "fecha": "2026-12-01", "medio": "transferencia", "comprobante": f"T{uuid.uuid4().hex[:6]}",
+            "monto_clp": 2000, "aplicaciones": [{"factura_id": f, "monto_clp": 2000}]}
+    assert caja.get(ruta).status_code in (403, 404) and caja.post(ruta, json=pago, headers=h()).status_code in (403, 404)
+    assert adm.post(ruta, json=pago).status_code == 400  # sin Idempotency-Key
+    for malo in ({"monto_clp": 0}, {"monto_clp": 2000.5}, {"medio": "trueque"}, {"fecha": "ayer"}, {"fecha": "2999-01-01"}, {"extra": 1}):
+        assert adm.post(ruta, json={**pago, **malo}, headers=h()).status_code == 422
+    clave = h()
+    r1, r2 = (adm.post(ruta, json=pago, headers=clave) for _ in range(2))
+    assert r1.status_code == 200 and r1.json() == r2.json(), r1.text
+    fila = next(x for x in adm.get(ruta).json()["facturas"] if x["factura_id"] == f)
+    assert (fila["saldo_clp"], fila["estado"], fila["fecha_vencimiento"]) == (3000, "parcial", "2099-12-31")
+    periodo = {"desde": "2026-01-01", "hasta": "2099-12-31"}
+    planilla = adm.get(f"{ruta}/movimientos.csv", params=periodo)
+    assert planilla.status_code == 200 and f"'{folio}" in planilla.text and pago["comprobante"] in planilla.text
+    assert caja.get(f"{ruta}/movimientos.csv", params=periodo).status_code in (403, 404)
+    assert adm.post(f"{ruta}/facturas/{f}/datos", json={"fecha_vencimiento": "2099-01-15"}).status_code == 200
+    anulacion = f"{ruta}/{r1.json()['pago_id']}/anulacion"
+    assert adm.post(anulacion, json={"motivo": "corto"}).status_code == 422
+    assert adm.post(anulacion, json={"motivo": "anotado por error"}).status_code == 200
+    assert adm.post(anulacion, json={"motivo": "anotado por error"}).status_code == 409

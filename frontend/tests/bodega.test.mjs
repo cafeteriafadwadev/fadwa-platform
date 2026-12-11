@@ -96,3 +96,15 @@ test('registro de bodega: cantidades con coma y pedido del encargado de compras 
   assert.deepEqual([l.insumo_id, l.recibida, l.factor], ['leche', '6', '1000'])
   assert.equal(sinFactor.factor, '') // sin configurar: la persona lo escribe
 })
+
+test('pago a proveedor: comprobante, montos por factura y total', async () => {
+  const { problemasPago } = await import('../lib/bodega.js')
+  const base = { comprobante: 'T-123', monto: 10000, aplicaciones: [{ monto_clp: 8000, maximo: 8000 }] }
+  assert.deepEqual(problemasPago(base), []) // lo que sobra es anticipo
+  assert.deepEqual(problemasPago({ ...base, aplicaciones: [] }), [])
+  assert.equal(problemasPago({ ...base, comprobante: ' ' }).length, 1)
+  assert.equal(problemasPago({ ...base, monto: null }).length, 1)
+  assert.equal(problemasPago({ ...base, monto: 7999 }).length, 1)
+  assert.equal(problemasPago({ ...base, aplicaciones: [{ monto_clp: 8001, maximo: 8000 }] }).length, 1)
+  assert.equal(problemasPago({ ...base, aplicaciones: [{ monto_clp: null, maximo: 8000 }] }).length, 1)
+})

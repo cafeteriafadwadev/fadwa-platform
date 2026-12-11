@@ -166,7 +166,7 @@ function OrdenesAbiertas({ ordenes, insumos, crea, hacer }) {
 }
 
 function NuevaFactura({ proveedores, ordenes, insumos, hacer }) {
-  const [f, setF] = useState({ proveedor_id: '', tipo_dte: '33', folio: '', fecha_emision: '', orden_id: '', monto_total_clp: '' })
+  const [f, setF] = useState({ proveedor_id: '', tipo_dte: '33', folio: '', fecha_emision: '', fecha_vencimiento: '', orden_id: '', monto_total_clp: '' })
   const [lineas, setLineas] = useState([lineaNueva()])
   const intento = useRef(crypto.randomUUID())
   const valida = f.proveedor_id && f.folio.trim() && lineasCompraValidas(lineas, { precioObligatorio: true })
@@ -191,6 +191,7 @@ function NuevaFactura({ proveedores, ordenes, insumos, hacer }) {
         </label>
         <label>Folio<input value={f.folio} onChange={set('folio')} /></label>
         <label>Fecha de emisión<input type="date" value={f.fecha_emision} onChange={set('fecha_emision')} /></label>
+        <label>Vence el (opcional)<input type="date" value={f.fecha_vencimiento} onChange={set('fecha_vencimiento')} /></label>
         <label>Orden de compra (opcional)
           <select value={f.orden_id} onChange={set('orden_id')}>
             <option value="">Sin orden</option>
@@ -204,13 +205,13 @@ function NuevaFactura({ proveedores, ordenes, insumos, hacer }) {
         <button className="primario" disabled={!valida}
           onClick={async () => {
             const cuerpo = { ...f, tipo_dte: Number(f.tipo_dte), folio: f.folio.trim(), orden_id: f.orden_id || null,
-              fecha_emision: f.fecha_emision || null, monto_total_clp: f.monto_total_clp === '' ? null : num(f.monto_total_clp),
+              fecha_emision: f.fecha_emision || null, fecha_vencimiento: f.fecha_vencimiento || null, monto_total_clp: f.monto_total_clp === '' ? null : num(f.monto_total_clp),
               lineas: cuerpoLineas(lineas) }
             const ok = await hacer(`factura:${intento.current}`, `${BASE}/facturas`, cuerpo, (d) => (d.repetida
               ? 'Esa factura ya estaba registrada; no se duplicó.'
               : d.diferencias.length ? { tipo: 'error', texto: `Factura registrada con ${d.diferencias.length} diferencia(s) para revisar en «Por aprobar».` }
                 : 'Factura registrada sin diferencias.'))
-            if (ok) { intento.current = crypto.randomUUID(); setLineas([lineaNueva()]); setF((x) => ({ ...x, folio: '', monto_total_clp: '' })) }
+            if (ok) { intento.current = crypto.randomUUID(); setLineas([lineaNueva()]); setF((x) => ({ ...x, folio: '', fecha_vencimiento: '', monto_total_clp: '' })) }
           }}>Registrar factura</button>
       </div>
     </section>

@@ -35,8 +35,8 @@ export function Reclamos({ roles, ejecutar, version }) {
   return (
     <>
       <section className="panel bloque">
-        <h2>Facturas y saldo con proveedores</h2>
-        <p className="chico">El saldo es el total de la factura menos las notas de crédito del proveedor. Si una factura llegó con cobros de más o mercadería en mal estado, abre un reclamo: queda pendiente hasta que llegue la nota de crédito.</p>
+        <h2>Facturas y notas de crédito</h2>
+        <p className="chico">El saldo es el total de la factura menos las notas de crédito del proveedor; lo ya pagado se ve en «Pagar a proveedores». Si una factura llegó con cobros de más o mercadería en mal estado, abre un reclamo: queda pendiente hasta que llegue la nota de crédito.</p>
         {facturas.length === 0 && <p className="chico">Todavía no hay facturas registradas.</p>}
         {facturas.length > 0 && (
           <table className="tabla">

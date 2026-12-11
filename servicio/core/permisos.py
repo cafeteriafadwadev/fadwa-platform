@@ -37,9 +37,11 @@ PERMISOS: dict[str, frozenset[str]] = {
         "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno", "cerrar_dia",
         "ver_custodia", "custodiar_efectivo",
         "sacar_de_bodega", "contar_bodega",
+        # RF-034 (ADR-0013): anota los pagos hechos a proveedores.
+        "pagar_proveedores",
     }),
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
-                           "reclamar_proveedor", "ver_compras", "ver_custodia"}),
+                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores"}),
     "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia"}),

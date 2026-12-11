@@ -834,3 +834,145 @@ def test_migracion_0114_se_revierte_y_se_vuelve_a_aplicar():
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+# ------------------------------------------------------------------ cuentas por pagar y pagos a proveedores (RF-034)
+def _factura_de(a, c, prv, total, vence=None, **extra):
+    return a.registrar_factura(actor(c, "u-fin"), EMP, prv, 33, f"P-{k()[:8]}",
+                               [{"insumo_id": "pan", "cantidad": 1, "precio_unitario_clp": total or 1}],
+                               monto_total_clp=total, fecha_emision=lotes.hoy(), fecha_vencimiento=vence, **extra)["factura_id"]
+
+
+def _de(resumen, factura_id):
+    return next((f for f in resumen["facturas"] if f["factura_id"] == factura_id), None)
+
+
+@pytest.mark.rf("RF-034", "RF-004", "RF-060")
+def test_pago_parcial_anticipo_y_anulacion_cuadran_con_lo_que_se_debe(a, c, sucursal):
+    from servicio.core.permisos import NoEncontrado
+    from servicio.cafeteria.pagos_proveedores import CuentasPorPagar
+
+    p, fin = CuentasPorPagar(c), actor(c, "u-fin")
+    prv = proveedor(a, c, rut_nuevo())
+    ayer, hoy = lotes.hoy() - timedelta(days=1), lotes.hoy()
+    f1, f2 = _factura_de(a, c, prv, 10000, ayer), _factura_de(a, c, prv, 5000, hoy)
+    antes = p.resumen(fin, EMP)["totales"]
+    assert _de(p.resumen(fin, EMP), f1)["estado"] == "vencida" and _de(p.resumen(fin, EMP), f2)["estado"] == "pendiente"
+    for uid in ("u-bodega", "u-caja", "u-ger", "u-compras"):  # gerencia y compras miran, no pagan
+        with pytest.raises((Denegado, NoEncontrado)):
+            p.registrar_pago(actor(c, uid), EMP, prv, fecha=hoy, medio="transferencia", comprobante="T-0", monto_clp=1)
+    datos = dict(fecha=hoy, medio="transferencia", comprobante="T-100", monto_clp=12000,
+                 aplicaciones=[{"factura_id": f1, "monto_clp": 4000}, {"factura_id": f2, "monto_clp": 5000}])
+    clave = k()
+    pago = p.registrar_pago(fin, EMP, prv, **datos, clave=clave)
+    assert p.registrar_pago(fin, EMP, prv, **datos, clave=clave) == pago  # reintento: no se paga dos veces
+    assert (pago["aplicado_clp"], pago["anticipo_clp"]) == (9000, 3000)
+    r = p.resumen(fin, EMP)
+    assert _de(r, f1)["saldo_clp"] == 6000 and _de(r, f2) is None  # f2 quedó pagada
+    assert r["totales"]["por_pagar_clp"] == antes["por_pagar_clp"] - 9000
+    assert r["totales"]["anticipos_clp"] == antes["anticipos_clp"] + 3000
+    with pytest.raises(TransicionInvalida):  # mismo comprobante
+        p.registrar_pago(fin, EMP, prv, **{**datos, "comprobante": "t-100", "aplicaciones": []})
+    with pytest.raises(TransicionInvalida):  # más que lo que se debe
+        p.registrar_pago(fin, EMP, prv, **{**datos, "comprobante": "T-101", "aplicaciones": [{"factura_id": f1, "monto_clp": 6001}]})
+    otro = proveedor(a, c, rut_nuevo())
+    with pytest.raises(NoEncontrado):  # la factura es de otro proveedor
+        p.registrar_pago(fin, EMP, otro, **{**datos, "comprobante": "T-102", "aplicaciones": [{"factura_id": f1, "monto_clp": 1}]})
+    with pytest.raises(TransicionInvalida):
+        p.aplicar_anticipo(fin, EMP, pago["pago_id"], [{"factura_id": f1, "monto_clp": 3001}])
+    assert p.aplicar_anticipo(fin, EMP, pago["pago_id"], [{"factura_id": f1, "monto_clp": 3000}])["anticipo_clp"] == 0
+    assert _de(p.resumen(fin, EMP), f1)["saldo_clp"] == 3000
+    anulado = p.anular_pago(fin, EMP, pago["pago_id"], "comprobante equivocado")
+    assert anulado["anulado"] and anulado["anticipo_clp"] == 0
+    r = p.resumen(fin, EMP)
+    assert r["totales"] == antes and _de(r, f2)["saldo_clp"] == 5000  # todo vuelve a deberse
+    for accion in (lambda: p.anular_pago(fin, EMP, pago["pago_id"], "otra vez el mismo"),
+                   lambda: p.aplicar_anticipo(fin, EMP, pago["pago_id"], [{"factura_id": f1, "monto_clp": 1}])):
+        with pytest.raises(TransicionInvalida):
+            accion()
+    # El comprobante de un pago anulado se puede volver a anotar bien.
+    p.registrar_pago(fin, EMP, prv, **{**datos, "monto_clp": 10000, "aplicaciones": [{"factura_id": f1, "monto_clp": 10000}]})
+    assert _de(p.resumen(fin, EMP), f1) is None
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("DELETE FROM pagos_proveedor WHERE id = %s", (pago["pago_id"],))
+
+
+@pytest.mark.rf("RF-034", "RF-033")
+def test_lo_excepcional_de_las_cuentas_por_pagar_queda_a_la_vista(a, c, sucursal):
+    from servicio.cafeteria.caja import DatoInvalido
+    from servicio.cafeteria.pagos_proveedores import CuentasPorPagar
+
+    p, fin, hoy = CuentasPorPagar(c), actor(c, "u-fin"), lotes.hoy()
+    prv = proveedor(a, c, rut_nuevo())
+    sin_total, pagada = _factura_de(a, c, prv, None), _factura_de(a, c, prv, 8000, hoy)
+    f = _de(p.resumen(fin, EMP), sin_total)
+    assert f["saldo_clp"] is None and {"sin_total", "sin_vencimiento"} <= set(f["alertas"])  # desconocido nunca es cero
+    base = dict(fecha=hoy, medio="cheque", monto_clp=8000)
+    with pytest.raises(TransicionInvalida):
+        p.registrar_pago(fin, EMP, prv, **base, comprobante="C-01", aplicaciones=[{"factura_id": sin_total, "monto_clp": 1}])
+    p.completar_factura(fin, EMP, sin_total, fecha_vencimiento=hoy, monto_total_clp=3000)
+    assert _de(p.resumen(fin, EMP), sin_total)["saldo_clp"] == 3000
+    with pytest.raises(TransicionInvalida):  # un total conocido no cambia
+        p.completar_factura(fin, EMP, sin_total, monto_total_clp=1)
+    with pytest.raises(DatoInvalido):
+        p.registrar_pago(fin, EMP, prv, **{**base, "fecha": hoy + timedelta(days=1)}, comprobante="C-02")
+    with pytest.raises(DatoInvalido):
+        p.registrar_pago(fin, EMP, prv, **base, comprobante="C-03", aplicaciones=[{"factura_id": pagada, "monto_clp": 8001}])
+    folio = _de(p.resumen(fin, EMP), pagada)["folio"]
+    p.registrar_pago(fin, EMP, prv, **base, comprobante="C-04", aplicaciones=[{"factura_id": pagada, "monto_clp": 8000}])
+    a.registrar_nota_credito(fin, EMP, prv, f"NC-{k()[:6]}", 2000, factura_id=pagada, motivo="llegó malo")
+    favor = _de(p.resumen(fin, EMP), pagada)
+    assert (favor["estado"], favor["saldo_clp"]) == ("a_favor", -2000)  # el proveedor quedó debiendo
+    libro = [m for m in p.movimientos(fin, EMP, hoy, hoy) if m["documento"] in (folio, "C-04")]
+    assert [(m["cargo_clp"], m["abono_clp"]) for m in libro] == [(8000, None), (None, 8000)]
+    with pytest.raises((Denegado, LookupError)):
+        p.movimientos(actor(c, "u-bodega"), EMP, hoy, hoy)
+
+
+@pytest.mark.rf("RF-034", "RF-003")
+def test_dos_pagos_simultaneos_no_pagan_dos_veces_la_misma_factura(a, c, url, sucursal):
+    from servicio.cafeteria.pagos_proveedores import CuentasPorPagar
+
+    prv = proveedor(a, c, rut_nuevo())
+    f = _factura_de(a, c, prv, 10000)
+    barrera, resultados = threading.Barrier(2), []
+
+    def pagar(n):
+        with psycopg.connect(url[0], autocommit=True) as conexion:
+            barrera.wait()
+            try:
+                CuentasPorPagar(conexion).registrar_pago(actor(conexion, "u-fin"), EMP, prv, fecha=lotes.hoy(), medio="transferencia",
+                                                         comprobante=f"SIM-{n}", monto_clp=10000,
+                                                         aplicaciones=[{"factura_id": f, "monto_clp": 10000}])
+                resultados.append("ok")
+            except TransicionInvalida:
+                resultados.append("rechazado")
+
+    hilos = [threading.Thread(target=pagar, args=(n,)) for n in range(2)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert sorted(resultados) == ["ok", "rechazado"]
+
+
+@pytest.mark.rf("RF-034")
+def test_migracion_0115_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0115_cafeteria_pagos_proveedores.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('pagos_proveedor'), to_regclass('facturas_compra')::text").fetchone() == (None, "facturas_compra")
+        assert aplicar_migraciones(_url(nombre)) == ["0115_cafeteria_pagos_proveedores"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
