@@ -19,6 +19,7 @@ from fastapi.responses import Response
 
 from ..rutas import comun
 from .abastecimiento import Abastecimiento
+from .lista_compras import ListaCompras
 from .rutas import _nucleo
 
 router = APIRouter(prefix="/cafeteria/abastecimiento")
@@ -395,6 +396,40 @@ def autorizar_sugerencia(sucursal_id: str, datos: dict = Body(...), idempotency_
     clave = _clave(idempotency_key)
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.autorizar_sugerencia(actor, empresa, sucursal_id, datos.get("lineas", []), clave=clave)
+
+
+@router.get("/{sucursal_id}/lista-semanal")
+def lista_semanal(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion, ListaCompras) as (a, actor, empresa):
+        return a.estado(actor, empresa, sucursal_id)
+
+
+@router.post("/{sucursal_id}/lista-semanal")
+def preparar_lista_semanal(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion, ListaCompras) as (a, actor, empresa):
+        return a.preparar(actor, empresa, sucursal_id)
+
+
+ESTADO_LISTA = {"agotado": "Agotado", "bajo_minimo": "En su mínimo o menos", "justo": "Justo con las cuentas abiertas"}
+
+
+@router.get("/{sucursal_id}/lista-compras.csv")
+def lista_compras_csv(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> Response:
+    """Planilla para Excel: la lista guardada de la semana o, si no hay, lo que falta en este momento."""
+    with _nucleo(sesion, conexion, ListaCompras) as (a, actor, empresa):
+        e = a.estado(actor, empresa, sucursal_id)
+    salida = io.StringIO()
+    w = csv.writer(salida, delimiter=";", lineterminator=FIN_LINEA)
+    w.writerow(["Insumo", "Estado", "Queda", "Unidad", "En cuentas abiertas", "Mínimo", "Ideal", "Ya pedido", "Pedir", "Camino", "Proveedor"])
+    for l in (e["guardada"] or e["ahora"])["lineas"]:
+        numeros = {k: None if l[k] is None else format(Decimal(str(l[k])).normalize(), "f").replace(".", ",")
+                   for k in ("disponible", "en_cuentas_abiertas", "minimo", "objetivo", "en_camino", "sugerido")}
+        camino = {"directo": "Directo al proveedor", "compras": "Encargado de compras"}.get(l["canal"], "Sin mínimo configurado")
+        w.writerow([_celda(x) if isinstance(x, str) and not x.lstrip("-").replace(",", "").isdigit() else x for x in (
+            l["nombre"], ESTADO_LISTA[l["estado"]], numeros["disponible"], l["unidad"], numeros["en_cuentas_abiertas"], numeros["minimo"],
+            numeros["objetivo"], numeros["en_camino"], numeros["sugerido"], camino, l["proveedor"])])
+    return Response(content=BOM + salida.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="lista_compras_{e["semana"]}.csv"'})
 
 
 @router.get("/pedidos-contabilidad")

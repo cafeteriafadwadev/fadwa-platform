@@ -210,14 +210,9 @@ class Abastecimiento(Nucleo):
         return [dict(zip(("insumo_id", "nombre", "unidad", "minimo", "objetivo", "factor_compra", "canal", "proveedor_id",
                           "proveedor"), f)) for f in filas]
 
-    def sugerencia_compra(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
-        """Lo que conviene pedir: por cada insumo configurado que quedó en su mínimo o bajo él, lo que falta
-        para llegar al nivel ideal descontando lo ya pedido y no recibido, en unidades de compra
-        (redondeado hacia arriba). El saldo es lo que llegó menos lo que se usó (kardex), sin lo vencido.
-        Solo sugiere: nunca bloquea ventas ni pedidos (RF-073 retirado)."""
-        actor.exigir("ver", empresa_id, sucursal_id)
-        saldos = {e["insumo_id"]: e for e in self.existencias(actor, empresa_id, sucursal_id)}
-        en_camino = dict(self.c.execute(
+    def _en_camino(self, empresa_id: str, sucursal_id: str) -> dict:
+        """Lo ya pedido y no recibido, en unidades de compra."""
+        return dict(self.c.execute(
             "SELECT x.insumo_id, sum(x.q) FROM ("
             " SELECT ol.insumo_id, GREATEST(ol.cantidad - COALESCE((SELECT sum(rl.cantidad_conforme + rl.cantidad_cuarentena) "
             "   FROM recepciones r JOIN recepcion_lineas rl ON rl.empresa_id = r.empresa_id AND rl.recepcion_id = r.id "
@@ -229,6 +224,15 @@ class Abastecimiento(Nucleo):
             " WHERE s.empresa_id = %s AND s.sucursal_id = %s AND s.estado IN ('pendiente', 'autorizada') "
             " AND NOT EXISTS (SELECT 1 FROM pedidos_compras_recibidos pr WHERE pr.empresa_id = s.empresa_id AND pr.solicitud_id = s.id)) x GROUP BY x.insumo_id",
             (empresa_id, sucursal_id, empresa_id, sucursal_id)).fetchall())
+
+    def sugerencia_compra(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Lo que conviene pedir: por cada insumo configurado que quedó en su mínimo o bajo él, lo que falta
+        para llegar al nivel ideal descontando lo ya pedido y no recibido, en unidades de compra
+        (redondeado hacia arriba). El saldo es lo que llegó menos lo que se usó (kardex), sin lo vencido.
+        Solo sugiere: nunca bloquea ventas ni pedidos (RF-073 retirado)."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        saldos = {e["insumo_id"]: e for e in self.existencias(actor, empresa_id, sucursal_id)}
+        en_camino = self._en_camino(empresa_id, sucursal_id)
         sugerencias = []
         for r in self.reposicion(actor, empresa_id, sucursal_id):
             e = saldos.get(r["insumo_id"])

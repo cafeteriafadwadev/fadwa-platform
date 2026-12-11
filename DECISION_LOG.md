@@ -141,3 +141,12 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - No reutiliza `cuentas_por_pagar` ni `cxp_movimientos` de Herencia: son tablas del hotel.
 - Permisos: `pagar_proveedores` (finanzas y administración); gerencia y auditoría ven. Revisión humana: confirmar quién anota los pagos.
 - Reversión: `servicio/migraciones/reversiones/0115_cafeteria_pagos_proveedores.sql`, probada.
+
+## ADR-0014 · Aviso de insumo agotado y lista de compras semanal
+
+- Estado: PROPUESTO con el Incremento 2 (RF-072 / D-03, RF-030, CP-03.04, CP-C01.01).
+- Aviso de agotado: cuando un consumo (venta, entrega, merma o ajuste) deja un insumo en cero, sin contar lo vencido, se avisa dentro de la aplicación a Administración y al encargado de compras. Solo al cruzar a cero: no se repite hasta que vuelva a llegar y a agotarse. No bloquea ventas (RF-073 retirado).
+- Límite conocido: un lote que pasa a vencido de un día para otro no genera aviso; se ve como agotado en existencias y en la lista.
+- Lista semanal: lo agotado, lo que está en su mínimo y lo que llegará a él al cerrar las cuentas abiertas. Lo entregado ya se descontó, así que no se cuenta dos veces. Administración la prepara una vez por semana (lunes a domingo), con el último día de caja cerrado; queda guardada y no cambia. Es informativa: se pide desde la compra sugerida (ADR-0009).
+- D-09 sigue abierto: el aviso al llegar al mínimo no se emite. La planilla para Excel se descarga a pedido, como propone RF-072. Falta que Gerencia confirme ambas cosas y qué día se prepara la lista.
+- Reversión: `servicio/migraciones/reversiones/0116_cafeteria_lista_semanal.sql`, probada.

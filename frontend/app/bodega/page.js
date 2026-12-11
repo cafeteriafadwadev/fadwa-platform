@@ -10,6 +10,7 @@ import { RegistroBodega } from './registro.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
 import { Pagar } from './pagar.js'
+import { ListaSemanal } from './lista.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
 import { ConfigReposicion, PedidosRecibidos, Sugerencia } from './reposicion.js'
 
@@ -97,6 +98,7 @@ export default function Bodega() {
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
         {existencias !== null && pestana === 'pedir' && (pide || configura) && (
           <div className="bloque">
+            <ListaSemanal sucursal={sucursal} prepara={administra} ejecutar={ejecutar} version={versionReposicion} />
             <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion} />
             {configura && <ConfigReposicion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} alGuardar={() => setVersionReposicion((v) => v + 1)} />}
             {pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
@@ -140,6 +142,7 @@ function Existencias({ sucursal, existencias }) {
                 <tr key={x.insumo_id} className={x.insumo_id === elegido ? 'elegida' : ''} onClick={() => setElegido(x.insumo_id)} style={{ cursor: 'pointer' }}>
                   <td>
                     {x.nombre}
+                    {Number(x.saldo) - Number(x.vencido_con_saldo) <= 0 && <div className="alerta chico">Agotado</div>}
                     {Number(x.en_cuarentena) > 0 && <div className="chico">En cuarentena: {cantidad(x.en_cuarentena, x.unidad)}</div>}
                     {Number(x.sin_lote) > 0 && <div className="alerta chico">Usado sin lote registrado: {cantidad(x.sin_lote, x.unidad)}</div>}
                     {Number(x.vencido_con_saldo) > 0 && <div className="alerta chico">Vencido en bodega: {cantidad(x.vencido_con_saldo, x.unidad)}</div>}

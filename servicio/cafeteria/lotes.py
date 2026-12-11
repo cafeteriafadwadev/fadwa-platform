@@ -19,6 +19,8 @@ ZONA = ZoneInfo("America/Santiago")
 def hoy() -> date:
     """Fecha de negocio en Chile (no la del servidor ni la de la base)."""
     return datetime.now(ZONA).date()
+
+
 ESTADO_LOTE = ("COALESCE((SELECT e.estado FROM lote_eventos e WHERE e.empresa_id = l.empresa_id AND e.lote_id = l.id "
                "ORDER BY e.id DESC LIMIT 1), 'disponible')")
 
@@ -103,4 +105,28 @@ def consumir(c, empresa_id, sucursal_id, insumo_id, cantidad: Decimal, causa: st
             (empresa_id, sucursal_id, insumo_id, -parte["cantidad"], causa, salida_id, ajuste_id, parte["lote_id"],
              parte["lote_id"] is None, parte["costo"], actor_id),
         )
+    _avisar_si_se_agoto(c, empresa_id, sucursal_id, insumo_id, Decimal(cantidad))
     return reparto
+
+
+def _avisar_si_se_agoto(c, empresa_id, sucursal_id, insumo_id, consumido: Decimal) -> None:
+    """D-03 (RF-072): aviso dentro de la aplicación cuando un consumo deja el insumo en cero. Solo al cruzar: no se
+    repite mientras siga agotado. Informa; la venta sigue (RF-073 retirado)."""
+    (disponible,) = c.execute(
+        "SELECT COALESCE((SELECT sum(k.cantidad) FROM movimientos_kardex k WHERE k.empresa_id = %(e)s AND k.sucursal_id = %(s)s "
+        "AND k.insumo_id = %(i)s), 0) - COALESCE((SELECT sum(GREATEST(x.saldo, 0)) FROM (SELECT (SELECT COALESCE(sum(k.cantidad), 0) "
+        "FROM movimientos_kardex k WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id) AS saldo FROM lotes l "
+        "WHERE l.empresa_id = %(e)s AND l.sucursal_id = %(s)s AND l.insumo_id = %(i)s AND l.fecha_limite < %(hoy)s "
+        f"AND {ESTADO_LOTE} = 'disponible') x), 0)",
+        {"e": empresa_id, "s": sucursal_id, "i": insumo_id, "hoy": hoy()}).fetchone()
+    if disponible > 0 or disponible + consumido <= 0:
+        return
+    insumo, local = c.execute(
+        "SELECT i.nombre, s.nombre FROM insumos i JOIN sucursales s ON s.empresa_id = i.empresa_id AND s.id = %s "
+        "WHERE i.empresa_id = %s AND i.id = %s", (sucursal_id, empresa_id, insumo_id)).fetchone()
+    for rol in ("administracion", "compras"):
+        aviso = nuevo_id("NOT")
+        c.execute("INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, titulo, texto, enlace) "
+                  "VALUES (%s, %s, 'app', %s, %s, %s, %s, %s, '/bodega')",
+                  (empresa_id, aviso, rol, sucursal_id, f"agotado:{aviso}", f"Se agotó: {insumo}",
+                   f"{local}: no queda {insumo} en el sistema. Revisa si hay que comprar antes de la lista semanal."))
