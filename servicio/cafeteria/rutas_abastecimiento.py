@@ -218,7 +218,7 @@ def registrar_factura(datos: dict = Body(...), idempotency_key: str | None = Hea
         return a.registrar_factura(actor, empresa, datos.get("proveedor_id", ""), int(datos.get("tipo_dte", 33)),
                                    str(datos.get("folio", "")), datos.get("lineas", []), orden_id=datos.get("orden_id"),
                                    fecha_emision=datos.get("fecha_emision"), monto_total_clp=datos.get("monto_total_clp"),
-                                   clave=clave)
+                                   fecha_vencimiento=datos.get("fecha_vencimiento"), clave=clave)
 
 
 @router.post("/facturas/xml")

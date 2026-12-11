@@ -128,3 +128,16 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Corrección: bodega o administración anotan lo que realmente hay (conteo con motivo); sirve también de carga inicial. No toca el inventario.
 - Revisión humana: confirmar qué insumos no se guardan en bodega.
 - Reversión: `servicio/migraciones/reversiones/0114_cafeteria_registro_bodega.sql`, probada (antes que la de 0110).
+
+## ADR-0013 · Cuentas por pagar y pagos a proveedores
+
+- Estado: PROPUESTO con el Incremento 3 (RF-034).
+- Lo que se debe por una factura no se guarda: es su total menos las notas de crédito y menos los pagos aplicados y no anulados. Un total desconocido deja la deuda desconocida y avisada, nunca en cero.
+- Un pago puede cubrir varias facturas del mismo proveedor, por completo o en parte (abono). Lo que no cubre ninguna factura es un anticipo, que se aplica después. No se puede aplicar a una factura más de lo que se debe, ni repetir un comprobante vigente del mismo proveedor y medio.
+- Todo es de solo inserción: un pago mal anotado se anula con motivo de al menos 10 caracteres y lo que cubría vuelve a deberse.
+- El sistema solo registra pagos ya hechos: no transfiere dinero ni mueve la caja. Si el efectivo salió de una caja, el egreso se anota aparte en el turno.
+- Excepciones visibles: vencida, sin vencimiento, sin total, con reclamo o diferencias abiertas, y saldo a favor (nota de crédito llegada después del pago). Ninguna impide pagar, salvo la falta de total.
+- Planilla para contabilidad (CSV) con facturas, notas de crédito y pagos del período.
+- No reutiliza `cuentas_por_pagar` ni `cxp_movimientos` de Herencia: son tablas del hotel.
+- Permisos: `pagar_proveedores` (finanzas y administración); gerencia y auditoría ven. Revisión humana: confirmar quién anota los pagos.
+- Reversión: `servicio/migraciones/reversiones/0115_cafeteria_pagos_proveedores.sql`, probada.

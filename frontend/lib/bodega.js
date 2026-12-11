@@ -121,6 +121,17 @@ export function excedeSaldo(monto, saldo) {
   return monto !== null && saldo !== null && saldo !== undefined && monto > Number(saldo)
 }
 
+/** Qué falta para anotar un pago a un proveedor. `aplicaciones`: [{ monto_clp, maximo }] por factura. */
+export function problemasPago({ comprobante, monto, aplicaciones }) {
+  const p = []
+  if (comprobante.trim().length < 3) p.push('Escribe el número de comprobante.')
+  if (aplicaciones.some((a) => a.monto_clp === null)) p.push('Hay un monto de factura mal escrito.')
+  else if (aplicaciones.some((a) => a.monto_clp > a.maximo)) p.push('Una factura recibe más de lo que se debe.')
+  if (monto === null) p.push('Indica cuánto se pagó.')
+  else if (aplicaciones.reduce((s, a) => s + (a.monto_clp || 0), 0) > monto) p.push('Lo repartido entre las facturas supera lo pagado.')
+  return p
+}
+
 /** Factor de unidad de un ítem facturado (unidades de compra que trae una unidad facturada): número mayor que cero o null. */
 export function factorValido(texto) {
   const limpio = String(texto ?? '').trim().replace(',', '.')

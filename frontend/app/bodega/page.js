@@ -9,6 +9,7 @@ import { mensajeError } from '../../lib/mensajes.js'
 import { RegistroBodega } from './registro.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
+import { Pagar } from './pagar.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
 import { ConfigReposicion, PedidosRecibidos, Sugerencia } from './reposicion.js'
 
@@ -69,7 +70,7 @@ export default function Bodega() {
   const pestanas = [
     ['existencias', 'Existencias'], ['registro', 'Registro de bodega'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
-    ...(compras ? [['compras', 'Compras y facturas']] : []),
+    ...(compras ? [['compras', 'Compras y facturas'], ['pagar', 'Pagar a proveedores']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
     ...(encargaCompras ? [['recibidos', 'Pedidos recibidos']] : []),
   ]
@@ -102,6 +103,7 @@ export default function Bodega() {
           </div>
         )}
         {existencias !== null && pestana === 'compras' && compras && <Compras sucursal={sucursal} insumos={existencias} roles={ambito.roles} ejecutar={ejecutar} />}
+        {ambito && pestana === 'pagar' && compras && <Pagar sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'recibidos' && encargaCompras && <PedidosRecibidos />}
       </main>
