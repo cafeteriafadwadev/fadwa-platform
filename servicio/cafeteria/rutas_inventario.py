@@ -137,7 +137,8 @@ def configurar_guardado(insumo_id: str, datos: Guardado, sesion=Depends(comun.re
 # ---------------------------------------------------------------- planillas para Excel (INV §9)
 NOMBRE_CAUSA = {"inventario_inicial": "Inventario inicial", "recepcion": "Compra recibida", "liberacion_cuarentena": "Cuarentena liberada",
                 "traslado": "Traslado", "venta": "Venta", "entrega_virtual": "Entrega a cuenta virtual",
-                "guia_emitida": "Guía de crédito", "merma": "Merma o baja", "ajuste": "Ajuste por conteo", "reclamo": "Reclamo"}
+                "guia_emitida": "Guía de crédito", "merma": "Merma o baja", "ajuste": "Ajuste por conteo", "reclamo": "Reclamo",
+                "correccion": "Corrección de lo recibido"}
 
 
 def _num(v) -> str | None:

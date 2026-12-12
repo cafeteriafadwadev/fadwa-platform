@@ -61,6 +61,11 @@ def _fecha(valor) -> date | None:
     return valor if isinstance(valor, date) else date.fromisoformat(str(valor))
 
 
+# Lo recibido conforme de una línea de recepción `rl`, con las correcciones de supervisor (RF-071, ADR-0016).
+CONFORME_RL = ("(rl.cantidad_conforme + COALESCE((SELECT sum(cr.nueva - cr.anterior) FROM correcciones_recepcion cr "
+               "WHERE cr.empresa_id = rl.empresa_id AND cr.recepcion_id = rl.recepcion_id AND cr.linea = rl.linea), 0))")
+
+
 class Abastecimiento(Nucleo):
     # ------------------------------------------------------------------ proveedores e insumos
     def registrar_proveedor(self, actor: Actor, empresa_id: str, rut: str, razon_social: str) -> dict:
@@ -231,7 +236,7 @@ class Abastecimiento(Nucleo):
         """Lo ya pedido y no recibido, en unidades de compra."""
         return dict(self.c.execute(
             "SELECT x.insumo_id, sum(x.q) FROM ("
-            " SELECT ol.insumo_id, GREATEST(ol.cantidad - COALESCE((SELECT sum(rl.cantidad_conforme + rl.cantidad_cuarentena) "
+            f" SELECT ol.insumo_id, GREATEST(ol.cantidad - COALESCE((SELECT sum({CONFORME_RL} + rl.cantidad_cuarentena) "
             "   FROM recepciones r JOIN recepcion_lineas rl ON rl.empresa_id = r.empresa_id AND rl.recepcion_id = r.id "
             "   WHERE r.empresa_id = o.empresa_id AND r.orden_id = o.id AND rl.orden_linea = ol.linea), 0), 0) AS q "
             " FROM ordenes_compra o JOIN orden_lineas ol ON ol.empresa_id = o.empresa_id AND ol.orden_id = o.id "
@@ -494,7 +499,7 @@ class Abastecimiento(Nucleo):
         """Por línea: pedido, recibido conforme (en unidades de compra) y pendiente (RF-032)."""
         self._orden(actor, empresa_id, orden_id, "ver", bloquear=False)
         filas = self.c.execute(
-            "SELECT ol.linea, ol.insumo_id, ol.cantidad, COALESCE(sum(rl.cantidad_conforme + rl.cantidad_cuarentena), 0) "
+            f"SELECT ol.linea, ol.insumo_id, ol.cantidad, COALESCE(sum({CONFORME_RL} + rl.cantidad_cuarentena), 0) "
             "FROM orden_lineas ol LEFT JOIN recepciones r ON r.empresa_id = ol.empresa_id AND r.orden_id = ol.orden_id "
             "LEFT JOIN recepcion_lineas rl ON rl.empresa_id = r.empresa_id AND rl.recepcion_id = r.id AND rl.orden_linea = ol.linea "
             "WHERE ol.empresa_id = %s AND ol.orden_id = %s GROUP BY ol.linea, ol.insumo_id, ol.cantidad ORDER BY ol.linea",
@@ -966,7 +971,7 @@ class Abastecimiento(Nucleo):
                 continue
             # Recibido conforme (unidades de compra) del proveedor para esa orden o, sin orden, en total.
             recibido = self.c.execute(
-                "SELECT COALESCE(sum(rl.cantidad_conforme), 0) FROM recepcion_lineas rl JOIN recepciones r "
+                f"SELECT COALESCE(sum({CONFORME_RL}), 0) FROM recepcion_lineas rl JOIN recepciones r "
                 "ON r.empresa_id = rl.empresa_id AND r.id = rl.recepcion_id WHERE rl.empresa_id = %s AND rl.insumo_id = %s "
                 "AND r.proveedor_id = %s AND (%s::text IS NULL OR r.orden_id = %s)",
                 (empresa_id, insumo_id, proveedor_id, orden_id, orden_id)).fetchone()[0]
@@ -1265,14 +1270,18 @@ class Abastecimiento(Nucleo):
             "SELECT f.id, f.proveedor_id, p.razon_social, f.tipo_dte, f.folio, f.fecha_emision, f.monto_total_clp, "
             "COALESCE((SELECT sum(n.monto_total_clp) FROM notas_credito_compra n WHERE n.empresa_id = f.empresa_id "
             "AND n.factura_id = f.id), 0), "
-            "(SELECT count(*) FROM reclamos_compra r WHERE r.empresa_id = f.empresa_id AND r.factura_id = f.id AND r.estado = 'abierto') "
+            "(SELECT count(*) FROM reclamos_compra r WHERE r.empresa_id = f.empresa_id AND r.factura_id = f.id AND r.estado = 'abierto'), "
+            "(SELECT c.nuevo_clp FROM correcciones_importe c WHERE c.empresa_id = f.empresa_id AND c.factura_id = f.id "
+            "ORDER BY c.creado_en DESC, c.id DESC LIMIT 1) "
             "FROM facturas_compra f JOIN proveedores p ON p.empresa_id = f.empresa_id AND p.id = f.proveedor_id "
             "WHERE f.empresa_id = %s AND (%s::text IS NULL OR f.proveedor_id = %s) ORDER BY f.creado_en DESC LIMIT 100",
             (empresa_id, proveedor_id, proveedor_id)).fetchall()
         return [{"factura_id": i, "proveedor_id": pid, "proveedor": razon, "tipo_dte": tipo, "folio": folio, "fecha_emision": fecha,
                  "monto_total_clp": total, "notas_credito_clp": int(nc),
-                 "saldo_clp": None if total is None else total - int(nc), "reclamos_abiertos": int(abiertos)}
-                for i, pid, razon, tipo, folio, fecha, total, nc, abiertos in filas]
+                 "saldo_clp": None if total is None else total - int(nc), "reclamos_abiertos": int(abiertos),
+                 # RF-071: lo que la cafetería reconoce tras la rebaja del supervisor; la deuda sigue el documento.
+                 "reconocido_clp": total if reconocido is None else reconocido}
+                for i, pid, razon, tipo, folio, fecha, total, nc, abiertos, reconocido in filas]
 
     # ------------------------------------------------------------------ consultas para la pantalla de bodega
     def proveedores(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:

@@ -61,7 +61,28 @@ export function cantidadPositiva(v) {
 export const NOMBRE_MOVIMIENTO = {
   inventario_inicial: 'Inventario inicial', recepcion: 'Llegó una compra', liberacion_cuarentena: 'Cuarentena liberada',
   traslado: 'Traslado', venta: 'Venta', entrega_virtual: 'Entrega a cuenta virtual', guia_emitida: 'Guía de crédito',
-  merma: 'Merma o baja', ajuste: 'Ajuste por conteo', reclamo: 'Reclamo',
+  merma: 'Merma o baja', ajuste: 'Ajuste por conteo', reclamo: 'Reclamo', correccion: 'Corrección de lo recibido',
+}
+
+const MIN_MOTIVO = 10
+
+/** RF-071: por qué todavía no se puede corregir lo recibido (o null si se puede). */
+export function problemaCorreccionCantidad({ nueva, actual, motivo }) {
+  const n = numero(nueva)
+  if (String(nueva ?? '').trim() === '' || !Number.isFinite(n) || n < 0) return 'Escribe la cantidad correcta (puede ser 0).'
+  if (n === Number(actual)) return 'Esa ya es la cantidad anotada.'
+  if ((motivo || '').trim().length < MIN_MOTIVO) return `Escribe el motivo, con al menos ${MIN_MOTIVO} letras.`
+  return null
+}
+
+/** RF-071: el importe reconocido de una factura solo baja, en pesos enteros, con motivo. */
+export function problemaCorreccionImporte({ nuevo, reconocido, motivo }) {
+  const texto = String(nuevo ?? '').trim()
+  if (!/^\$?\s*[\d.]+$/.test(texto)) return 'Escribe el monto en pesos, sin decimales.'
+  const monto = Number(texto.replace(/\D/g, ''))
+  if (monto >= Number(reconocido)) return 'Solo se puede rebajar: escribe un monto menor al que se reconoce hoy.'
+  if ((motivo || '').trim().length < MIN_MOTIVO) return `Escribe el motivo, con al menos ${MIN_MOTIVO} letras.`
+  return null
 }
 
 /** Saldo de un insumo en sus ubicaciones de un tipo ('almacen' = bodega, 'operativa' = cocina), sumadas. */

@@ -51,7 +51,8 @@ def clientes():
             c.execute("UPDATE insumos SET se_guarda_en_bodega = false")
             ids = {}
             for usuario, sucursal, rol in (("bodega-a", "A", "bodega"), ("cajera-a", "A", "caja"),
-                                           ("bodega-b", "B", "bodega"), ("administra", None, "administracion")):
+                                           ("bodega-b", "B", "bodega"), ("administra", None, "administracion"),
+                                           ("supervisora-a", "A", "supervisor")):
                 ids[usuario] = seguridad.crear_usuario(c, EMP, usuario, "caja", "clave-de-prueba-larga-2")
                 c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, %s, %s)",
                           (ids[usuario], EMP, sucursal, rol))
@@ -63,7 +64,7 @@ def clientes():
             sesiones[usuario] = cliente
         # Administración opera solo con segundo factor activado (RF-060); se marca tras abrir la sesión de prueba.
         with psycopg.connect(_url(nombre), autocommit=True) as c:
-            c.execute("UPDATE usuarios SET totp_activado = true WHERE id = %s", (ids["administra"],))
+            c.execute("UPDATE usuarios SET totp_activado = true WHERE id = ANY(%s)", ([ids["administra"], ids["supervisora-a"]],))
         sesiones["url"] = _url(nombre)
         yield sesiones
     finally:
@@ -368,3 +369,36 @@ def test_lista_semanal_por_http(clientes):
     assert clientes["bodega-b"].post(ruta).status_code == 403
     planilla = adm.get(f"{BASE}/B/lista-compras.csv")
     assert planilla.status_code == 200 and "Leche;Agotado;0;0;0;ml;0;0;5000;12000;0;12;Encargado de compras" in planilla.text
+
+
+@pytest.mark.rf("RF-071", "CP-05.07", "RF-004")
+def test_correcciones_de_supervisor_por_http(clientes):
+    bod, adm, sup = clientes["bodega-a"], clientes["administra"], clientes["supervisora-a"]
+    ruta, prv = "/cafeteria/correcciones", _proveedor(clientes)
+    r = bod.post(f"{BASE}/A/recepciones", json={"proveedor_id": prv, "lineas": [{"insumo_id": "torta", "recibida": 8}]}, headers=h())
+    assert r.status_code == 200, r.text
+    rec = r.json()["recepcion_id"]
+    f = adm.post(f"{BASE}/facturas", json={"proveedor_id": prv, "tipo_dte": 33, "folio": f"C-{uuid.uuid4().hex[:6]}",
+                                           "monto_total_clp": 8000, "lineas": [{"insumo_id": "torta", "cantidad": 8,
+                                                                                "precio_unitario_clp": 1000}]}, headers=h())
+    assert f.status_code == 200, f.text
+    fac = f.json()["factura_id"]
+    cantidad, importe = {"nueva": 7, "motivo": "llegó una torta menos"}, {"nuevo_clp": 7000, "motivo": "una torta no llegó"}
+    assert sup.post(f"{ruta}/recepciones/{rec}/lineas/1", json=cantidad).status_code == 400  # sin Idempotency-Key
+    for cliente in (bod, adm):
+        assert cliente.post(f"{ruta}/recepciones/{rec}/lineas/1", json=cantidad, headers=h()).status_code == 403
+        assert cliente.post(f"{ruta}/facturas/{fac}", json=importe, headers=h()).status_code == 403
+    assert sup.post(f"{ruta}/facturas/{fac}", json={**importe, "nuevo_clp": 9000}, headers=h()).status_code == 409
+    assert sup.post(f"{ruta}/facturas/{fac}", json={**importe, "otro": 1}, headers=h()).status_code == 422
+    clave = h()
+    r1, r2 = (sup.post(f"{ruta}/recepciones/{rec}/lineas/1", json=cantidad, headers=clave) for _ in range(2))
+    assert r1.status_code == 200 and r1.json() == r2.json()
+    assert sup.post(f"{ruta}/facturas/{fac}", json=importe, headers=h()).status_code == 200
+    vista = sup.get(f"{ruta}/A").json()
+    assert next(x for x in vista["facturas"] if x["factura_id"] == fac)["reconocido_clp"] == 7000
+    assert sup.get(f"{ruta}/B").status_code in (403, 404)
+    hist = adm.get(f"{ruta}/A/historial")
+    assert hist.status_code == 200 and len(hist.json()) == 2
+    assert bod.get(f"{ruta}/A/historial").status_code == 403
+    planilla = adm.get(f"{ruta}/A/historial.csv")
+    assert planilla.status_code == 200 and "llegó una torta menos" in planilla.text and "Movimiento compensatorio" in planilla.text

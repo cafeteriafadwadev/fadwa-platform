@@ -8,6 +8,7 @@ test('producción entra a cocina; caja y otros a caja; bodega a bodega', () => {
   assert.equal(pantallaInicial(['gerencia']), '/caja')
   assert.equal(pantallaInicial(['bodega']), '/bodega')
   assert.equal(pantallaInicial(['compras']), '/bodega') // encargado de compras
+  assert.equal(pantallaInicial(['supervisor']), '/bodega') // corrige lo recibido y las facturas (RF-071)
   assert.equal(pantallaInicial(), '/caja')
 })
 

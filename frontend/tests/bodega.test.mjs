@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
+import { problemaCorreccionCantidad, problemaCorreccionImporte } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -119,4 +120,18 @@ test('pago a proveedor: comprobante, montos por factura y total', async () => {
   assert.equal(problemasPago({ ...base, monto: 7999 }).length, 1)
   assert.equal(problemasPago({ ...base, aplicaciones: [{ monto_clp: 8001, maximo: 8000 }] }).length, 1)
   assert.equal(problemasPago({ ...base, aplicaciones: [{ monto_clp: null, maximo: 8000 }] }).length, 1)
+})
+
+test('RF-071: la corrección de supervisor pide cantidad distinta, importe menor y motivo', () => {
+  const motivo = 'llegó una caja menos'
+  assert.equal(problemaCorreccionCantidad({ nueva: '7', actual: '8.000000', motivo }), null)
+  assert.equal(problemaCorreccionCantidad({ nueva: '0', actual: 8, motivo }), null)
+  assert.match(problemaCorreccionCantidad({ nueva: '8', actual: '8.000000', motivo }), /ya es/)
+  assert.match(problemaCorreccionCantidad({ nueva: '', actual: 8, motivo }), /cantidad/)
+  assert.match(problemaCorreccionCantidad({ nueva: '-1', actual: 8, motivo }), /cantidad/)
+  assert.match(problemaCorreccionCantidad({ nueva: '7', actual: 8, motivo: 'corto' }), /motivo/)
+  assert.equal(problemaCorreccionImporte({ nuevo: '$9.000', reconocido: 10000, motivo }), null)
+  assert.match(problemaCorreccionImporte({ nuevo: '10000', reconocido: 10000, motivo }), /rebajar/)
+  assert.match(problemaCorreccionImporte({ nuevo: '9000,5', reconocido: 10000, motivo }), /sin decimales/)
+  assert.match(problemaCorreccionImporte({ nuevo: '9000', reconocido: 10000, motivo: '' }), /motivo/)
 })
