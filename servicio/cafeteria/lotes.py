@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 
+from ..core.permisos import NoEncontrado
+
 ZONA = ZoneInfo("America/Santiago")
 
 
@@ -68,31 +70,79 @@ def estado_lote(c, empresa_id, lote_id, estado, motivo, actor_id) -> None:
               (empresa_id, lote_id, estado, motivo, actor_id))
 
 
-def saldo_lote(c, empresa_id, lote_id) -> Decimal:
-    return c.execute("SELECT COALESCE(sum(cantidad), 0) FROM movimientos_kardex WHERE empresa_id = %s AND lote_id = %s",
-                     (empresa_id, lote_id)).fetchone()[0]
+# ------------------------------------------------------------------ ubicaciones (INV, ADR-0015)
+def ubicacion_principal(c, empresa_id, sucursal_id, tipo: str = "operativa") -> str:
+    """Dónde se vende (`operativa`) o dónde se guarda lo comprado (`almacen`) en este local."""
+    fila = c.execute("SELECT id FROM ubicaciones WHERE empresa_id = %s AND sucursal_id = %s AND tipo = %s AND principal",
+                     (empresa_id, sucursal_id, tipo)).fetchone()
+    if fila is None:
+        raise NoEncontrado("recurso no encontrado")
+    return fila[0]
+
+
+def ubicacion_valida(c, empresa_id, sucursal_id, ubicacion_id, tipo: str = "operativa") -> str:
+    """La pedida, si existe y está activa; sin pedido, la principal de ese tipo."""
+    if not ubicacion_id:
+        return ubicacion_principal(c, empresa_id, sucursal_id, tipo)
+    if not c.execute("SELECT 1 FROM ubicaciones WHERE empresa_id = %s AND sucursal_id = %s AND id = %s AND activa",
+                     (empresa_id, sucursal_id, ubicacion_id)).fetchone():
+        raise NoEncontrado("recurso no encontrado")
+    return ubicacion_id
+
+
+def bloquear(c, empresa_id, sucursal_id, insumo_id) -> None:
+    """Lotes del insumo en orden fijo (id): dos salidas simultáneas no reparten el mismo saldo."""
+    c.execute("SELECT id FROM lotes WHERE empresa_id = %s AND sucursal_id = %s AND insumo_id = %s ORDER BY id FOR UPDATE",
+              (empresa_id, sucursal_id, insumo_id))
+
+
+def con_saldo(c, empresa_id, sucursal_id, insumo_id, ubicacion_id, *, aptos: bool = True, fecha: date | None = None) -> list[tuple]:
+    """[(lote_id, costo, saldo)] con saldo en la ubicación, lo primero en vencer primero. `aptos=False`: lo vencido o bloqueado."""
+    filas = c.execute(
+        "SELECT l.id, l.costo_unitario_clp, (SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k "
+        "  WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id AND k.ubicacion_id = %s) "
+        "FROM lotes l WHERE l.empresa_id = %s AND l.sucursal_id = %s AND l.insumo_id = %s "
+        f"AND ((l.fecha_limite IS NULL OR l.fecha_limite >= %s) AND {ESTADO_LOTE} = 'disponible') = %s "
+        "ORDER BY l.fecha_limite NULLS LAST, l.fecha_recepcion, l.id",
+        (ubicacion_id, empresa_id, sucursal_id, insumo_id, hoy() if fecha is None else fecha, aptos)).fetchall()
+    return [f for f in filas if f[2] > 0]
+
+
+def disponible_en(c, empresa_id, sucursal_id, insumo_id, ubicacion_id) -> Decimal:
+    """Lo que se puede usar o trasladar desde esa ubicación: su saldo sin lo vencido ni lo bloqueado."""
+    (saldo,) = c.execute("SELECT COALESCE(sum(cantidad), 0) FROM movimientos_kardex WHERE empresa_id = %s AND sucursal_id = %s "
+                         "AND insumo_id = %s AND ubicacion_id = %s", (empresa_id, sucursal_id, insumo_id, ubicacion_id)).fetchone()
+    return saldo - sum((s for _, _, s in con_saldo(c, empresa_id, sucursal_id, insumo_id, ubicacion_id, aptos=False)), Decimal(0))
+
+
+def regularizar(c, empresa_id, sucursal_id, insumo_id, ubicacion_id, actor_id) -> None:
+    """Lo que se vendió antes de anotar el traslado quedó sin lote: se imputa a los lotes que llegaron. El saldo no cambia."""
+    (debe,) = c.execute("SELECT COALESCE(-sum(cantidad), 0) FROM movimientos_kardex WHERE empresa_id = %s AND sucursal_id = %s "
+                        "AND insumo_id = %s AND ubicacion_id = %s AND sin_lote",
+                        (empresa_id, sucursal_id, insumo_id, ubicacion_id)).fetchone()
+    for lote_id, costo, saldo in con_saldo(c, empresa_id, sucursal_id, insumo_id, ubicacion_id):
+        if debe <= 0:
+            return
+        toma = min(saldo, debe)
+        debe -= toma
+        for cantidad, lote in ((-toma, lote_id), (toma, None)):
+            c.execute("INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, ubicacion_id, cantidad, causa, lote_id, "
+                      "sin_lote, costo_unitario_clp, actor) VALUES (%s, %s, %s, %s, %s, 'regularizacion', %s, %s, %s, %s)",
+                      (empresa_id, sucursal_id, insumo_id, ubicacion_id, cantidad, lote, lote is None, costo, actor_id))
 
 
 def consumir(c, empresa_id, sucursal_id, insumo_id, cantidad: Decimal, causa: str, actor_id: str, *,
-             salida_id=None, ajuste_id=None, fecha: date | None = None) -> list[dict]:
-    """Descuenta `cantidad` por FEFO. Devuelve el reparto [{lote_id, cantidad, costo}]."""
-    # Bloqueo de los lotes del insumo en orden fijo (id): dos consumos simultáneos no reparten el mismo saldo.
-    c.execute("SELECT id FROM lotes WHERE empresa_id = %s AND sucursal_id = %s AND insumo_id = %s ORDER BY id FOR UPDATE",
-              (empresa_id, sucursal_id, insumo_id))
-    lotes = c.execute(
-        "SELECT l.id, l.costo_unitario_clp, "
-        "  (SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id) "
-        f"FROM lotes l WHERE l.empresa_id = %s AND l.sucursal_id = %s AND l.insumo_id = %s "
-        f"AND (l.fecha_limite IS NULL OR l.fecha_limite >= %s) AND {ESTADO_LOTE} = 'disponible' "
-        "ORDER BY l.fecha_limite NULLS LAST, l.fecha_recepcion, l.id",
-        (empresa_id, sucursal_id, insumo_id, hoy() if fecha is None else fecha),
-    ).fetchall()
+             salida_id=None, ajuste_id=None, baja_id=None, ubicacion_id: str | None = None, aptos: bool = True,
+             fecha: date | None = None) -> list[dict]:
+    """Descuenta `cantidad` por FEFO de la ubicación (por defecto, donde se vende). Devuelve el reparto
+    [{lote_id, cantidad, costo}]. `aptos=False` descuenta de lo vencido o bloqueado (bajas)."""
+    ubicacion_id = ubicacion_id or ubicacion_principal(c, empresa_id, sucursal_id)
+    bloquear(c, empresa_id, sucursal_id, insumo_id)
+    lotes = con_saldo(c, empresa_id, sucursal_id, insumo_id, ubicacion_id, aptos=aptos, fecha=fecha)
     restante, reparto = Decimal(cantidad), []
     for lote_id, costo, saldo in lotes:
         if restante <= 0:
             break
-        if saldo <= 0:
-            continue
         toma = min(saldo, restante)
         reparto.append({"lote_id": lote_id, "cantidad": toma, "costo": costo})
         restante -= toma
@@ -100,30 +150,42 @@ def consumir(c, empresa_id, sucursal_id, insumo_id, cantidad: Decimal, causa: st
         reparto.append({"lote_id": None, "cantidad": restante, "costo": costo_vigente(c, empresa_id, insumo_id)})
     for parte in reparto:
         c.execute(
-            "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, salida_id, ajuste_id, "
-            "lote_id, sin_lote, costo_unitario_clp, actor) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (empresa_id, sucursal_id, insumo_id, -parte["cantidad"], causa, salida_id, ajuste_id, parte["lote_id"],
-             parte["lote_id"] is None, parte["costo"], actor_id),
+            "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, ubicacion_id, cantidad, causa, salida_id, "
+            "ajuste_id, baja_id, lote_id, sin_lote, costo_unitario_clp, actor) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (empresa_id, sucursal_id, insumo_id, ubicacion_id, -parte["cantidad"], causa, salida_id, ajuste_id, baja_id,
+             parte["lote_id"], parte["lote_id"] is None, parte["costo"], actor_id),
         )
-    _avisar_si_falta(c, empresa_id, sucursal_id, insumo_id, Decimal(cantidad))
+    if aptos:  # dar de baja lo vencido no quita nada disponible
+        _avisar_si_falta(c, empresa_id, sucursal_id, insumo_id, Decimal(cantidad), ubicacion_id)
     return reparto
 
 
-def _avisar_si_falta(c, empresa_id, sucursal_id, insumo_id, consumido: Decimal) -> None:
+def _avisar_si_falta(c, empresa_id, sucursal_id, insumo_id, consumido: Decimal, ubicacion_id: str) -> None:
     """D-03 y D-09 (RF-072): aviso dentro de la aplicación cuando un consumo deja el insumo en su mínimo o en cero.
-    Solo al cruzar: no se repite hasta que vuelva a subir. Informa; la venta sigue (RF-073 retirado)."""
+    Solo al cruzar: no se repite hasta que vuelva a subir. Informa; la venta sigue (RF-073 retirado).
+    Cuenta bodega y cocina juntas; si falta en la cocina y queda en la bodega, el aviso es traerlo, no comprar (INV)."""
     (disponible,) = c.execute(
         "SELECT COALESCE((SELECT sum(k.cantidad) FROM movimientos_kardex k WHERE k.empresa_id = %(e)s AND k.sucursal_id = %(s)s "
         "AND k.insumo_id = %(i)s), 0) - COALESCE((SELECT sum(GREATEST(x.saldo, 0)) FROM (SELECT (SELECT COALESCE(sum(k.cantidad), 0) "
         "FROM movimientos_kardex k WHERE k.empresa_id = l.empresa_id AND k.lote_id = l.id) AS saldo FROM lotes l "
-        "WHERE l.empresa_id = %(e)s AND l.sucursal_id = %(s)s AND l.insumo_id = %(i)s AND l.fecha_limite < %(hoy)s "
-        f"AND {ESTADO_LOTE} = 'disponible') x), 0)",
+        "WHERE l.empresa_id = %(e)s AND l.sucursal_id = %(s)s AND l.insumo_id = %(i)s "
+        f"AND (l.fecha_limite < %(hoy)s OR {ESTADO_LOTE} <> 'disponible')) x), 0)",
         {"e": empresa_id, "s": sucursal_id, "i": insumo_id, "hoy": hoy()}).fetchone()
     antes = disponible + consumido
-    insumo, unidad, local, minimo = c.execute(
-        "SELECT i.nombre, i.unidad, s.nombre, r.minimo FROM insumos i JOIN sucursales s ON s.empresa_id = i.empresa_id AND s.id = %s "
+    insumo, unidad, local, minimo, piso_cocina, ubicacion, tipo_ubicacion = c.execute(
+        "SELECT i.nombre, i.unidad, s.nombre, r.minimo, COALESCE(r.minimo_operativa, 0), ub.nombre, ub.tipo FROM insumos i JOIN sucursales s ON s.empresa_id = i.empresa_id AND s.id = %s "
+        "JOIN ubicaciones ub ON ub.empresa_id = s.empresa_id AND ub.sucursal_id = s.id AND ub.id = %s "
         "LEFT JOIN cafeteria_reposicion r ON r.empresa_id = i.empresa_id AND r.sucursal_id = s.id AND r.insumo_id = i.id "
-        "WHERE i.empresa_id = %s AND i.id = %s", (sucursal_id, empresa_id, insumo_id)).fetchone()
+        "WHERE i.empresa_id = %s AND i.id = %s", (sucursal_id, ubicacion_id, empresa_id, insumo_id)).fetchone()
+    if tipo_ubicacion == "operativa":
+        aqui = disponible_en(c, empresa_id, sucursal_id, insumo_id, ubicacion_id)
+        fuera = disponible - aqui
+        if aqui + consumido > piso_cocina >= aqui and fuera > 0:
+            queda = format(fuera.normalize(), "f").replace(".", ",")
+            notificar(c, empresa_id, sucursal_id, ("administracion", "bodega"), "traer", f"Trae de bodega: {insumo}",
+                      f"{local}: en {ubicacion.lower()} queda poco o nada de {insumo}, pero hay {queda} {unidad} guardados. "
+                      "No hace falta comprar.")
     if antes > 0 >= disponible:
         tipo, titulo, detalle = "agotado", f"Se agotó: {insumo}", f"no queda {insumo} en el inventario"
     elif minimo is not None and antes > minimo >= disponible > 0:
@@ -131,9 +193,13 @@ def _avisar_si_falta(c, empresa_id, sucursal_id, insumo_id, consumido: Decimal) 
         tipo, titulo, detalle = "minimo", f"Queda poco: {insumo}", f"quedan {queda} {unidad} de {insumo} y el mínimo es {piso}"
     else:
         return
-    for rol in ("administracion", "compras"):
+    notificar(c, empresa_id, sucursal_id, ("administracion", "compras"), tipo, titulo,
+              f"{local}: {detalle}. Revisa si hay que comprar antes de la lista del lunes.")
+
+
+def notificar(c, empresa_id, sucursal_id, roles, tipo, titulo, texto) -> None:
+    for rol in roles:
         aviso = nuevo_id("NOT")
         c.execute("INSERT INTO notificaciones (empresa_id, id, canal, destinatario_rol, sucursal_id, referencia, titulo, texto, enlace) "
                   "VALUES (%s, %s, 'app', %s, %s, %s, %s, %s, '/bodega')",
-                  (empresa_id, aviso, rol, sucursal_id, f"{tipo}:{aviso}", titulo,
-                   f"{local}: {detalle}. Revisa si hay que comprar antes de la lista del lunes."))
+                  (empresa_id, aviso, rol, sucursal_id, f"{tipo}:{aviso}", titulo, texto))

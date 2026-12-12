@@ -6,10 +6,11 @@ import { fechaChile } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
 
 const BASE = '/cafeteria/abastecimiento'
-const ESTADO = { agotado: 'Agotado', bajo_minimo: 'En su mínimo o menos', justo: 'Justo: quedará en su mínimo al cerrar las cuentas abiertas' }
+const ESTADO = { agotado: 'Agotado', bajo_minimo: 'En su mínimo o menos', justo: 'Justo: quedará en su mínimo al cerrar las cuentas abiertas', semana: 'No alcanza para lo que se usa en una semana' }
 const cifra = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 2 }))
 
-// Lista de compras de la semana (RF-030, ADR-0014): sale del inventario total y se guarda los lunes.
+// Lista de compras de la semana (RF-030, ADR-0014): sale del inventario total (bodega más cocina) y se guarda los lunes.
+// Lo que falta en la cocina pero está en la bodega se trae, no se compra (INV, ADR-0015).
 // Es informativa: lo que se pide se autoriza en «Compra sugerida».
 export function ListaSemanal({ sucursal, prepara, ejecutar }) {
   const [datos, setDatos] = useState(null)
@@ -46,13 +47,15 @@ export function ListaSemanal({ sucursal, prepara, ejecutar }) {
       {lista.lineas.length === 0 && <p className="chico">No falta nada.</p>}
       {lista.lineas.length > 0 && (
         <table className="tabla">
-          <thead><tr><th>Insumo</th><th>Queda</th><th>En cuentas abiertas</th><th>Mínimo / ideal</th><th>Ya pedido</th><th>Sugerido</th></tr></thead>
+          <thead><tr><th>Insumo</th><th>Queda en total</th><th>Bodega / cocina</th><th>Uso por semana</th><th>En cuentas abiertas</th><th>Mínimo / ideal</th><th>Ya pedido</th><th>Sugerido</th></tr></thead>
           <tbody>
             {lista.lineas.map((l) => (
               <tr key={l.insumo_id}>
                 <td>{l.nombre}<div className={`chico ${l.estado === 'agotado' ? 'alerta' : ''}`}>{ESTADO[l.estado]}</div>
                   {l.minimo === null && <div className="chico">Sin mínimo configurado</div>}</td>
                 <td>{cifra(l.disponible)} {l.unidad}</td>
+                <td>{l.en_bodega === undefined ? '—' : `${cifra(l.en_bodega)} / ${cifra(l.en_cocina)}`}</td>
+                <td>{Number(l.consumo_semanal) ? cifra(l.consumo_semanal) : '—'}</td>
                 <td>{Number(l.en_cuentas_abiertas) ? cifra(l.en_cuentas_abiertas) : '—'}</td>
                 <td>{cifra(l.minimo)} / {cifra(l.objetivo)}</td>
                 <td>{Number(l.en_camino) ? cifra(l.en_camino) : '—'}</td>
@@ -61,6 +64,20 @@ export function ListaSemanal({ sucursal, prepara, ejecutar }) {
             ))}
           </tbody>
         </table>
+      )}
+      {(lista.traslados || []).length > 0 && (
+        <>
+          <h3>Traer de la bodega (no comprar)</h3>
+          <p className="chico">En la cocina falta, pero hay guardado. Anótalo en «Bodega y traslados» cuando lo lleves.</p>
+          <table className="tabla">
+            <thead><tr><th>Insumo</th><th>En cocina</th><th>En bodega</th><th>Traer</th></tr></thead>
+            <tbody>
+              {lista.traslados.map((t) => (
+                <tr key={t.insumo_id}><td>{t.nombre}</td><td>{cifra(t.en_cocina)} {t.unidad}</td><td>{cifra(t.en_bodega)} {t.unidad}</td><td>{cifra(t.cantidad)} {t.unidad}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <div className="fila">
         {!g && prepara && <button className="primario" disabled={!!datos.impedimento} onClick={preparar}>Preparar la lista de esta semana</button>}

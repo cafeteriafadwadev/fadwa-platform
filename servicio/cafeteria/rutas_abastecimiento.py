@@ -98,7 +98,12 @@ def lotes(sucursal_id: str, insumo_id: str, sesion=Depends(comun.requerir_sesion
 def informe_ajustes(sucursal_id: str, anio: int, mes: int, sesion=Depends(comun.requerir_sesion),
                     conexion=Depends(comun.conexion)) -> list:
     with _abast(sesion, conexion) as (a, actor, empresa):
-        return a.informe_ajustes(actor, empresa, sucursal_id, anio, mes)
+        filas = a.informe_ajustes(actor, empresa, sucursal_id, anio, mes)
+        if not _ve_costos(actor, empresa):
+            for f in filas:
+                f.pop("costo_gerencial_clp", None)
+                f.pop("valor_clp", None)
+        return filas
 
 
 @router.get("/{sucursal_id}/temperaturas")
@@ -172,7 +177,7 @@ def registrar_conteo(sucursal_id: str, datos: dict = Body(...), idempotency_key:
     clave = _clave(idempotency_key)
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.registrar_conteo(actor, empresa, sucursal_id, datos.get("insumo_id", ""), datos.get("cantidad_fisica"),
-                                  datos.get("causa", ""), clave=clave)
+                                  datos.get("causa", ""), ubicacion_id=datos.get("ubicacion_id"), clave=clave)
 
 
 @router.post("/{sucursal_id}/temperaturas")
@@ -381,7 +386,8 @@ def configurar_reposicion(sucursal_id: str, insumo_id: str, datos: dict = Body(.
     with _abast(sesion, conexion) as (a, actor, empresa):
         return a.configurar_reposicion(actor, empresa, sucursal_id, insumo_id, minimo=datos.get("minimo"),
                                        objetivo=datos.get("objetivo"), canal=datos.get("canal", ""),
-                                       proveedor_id=datos.get("proveedor_id"), factor_compra=datos.get("factor_compra", 1))
+                                       proveedor_id=datos.get("proveedor_id"), factor_compra=datos.get("factor_compra", 1),
+                                       minimo_operativa=datos.get("minimo_operativa"))
 
 
 @router.get("/{sucursal_id}/sugerencia")
@@ -410,7 +416,8 @@ def preparar_lista_semanal(sucursal_id: str, sesion=Depends(comun.requerir_sesio
         return a.preparar(actor, empresa, sucursal_id)
 
 
-ESTADO_LISTA = {"agotado": "Agotado", "bajo_minimo": "En su mínimo o menos", "justo": "Justo con las cuentas abiertas"}
+ESTADO_LISTA = {"agotado": "Agotado", "bajo_minimo": "En su mínimo o menos", "justo": "Justo con las cuentas abiertas",
+                "semana": "No alcanza para la semana"}
 
 
 @router.get("/{sucursal_id}/lista-compras.csv")
@@ -420,13 +427,14 @@ def lista_compras_csv(sucursal_id: str, sesion=Depends(comun.requerir_sesion), c
         e = a.estado(actor, empresa, sucursal_id)
     salida = io.StringIO()
     w = csv.writer(salida, delimiter=";", lineterminator=FIN_LINEA)
-    w.writerow(["Insumo", "Estado", "Queda", "Unidad", "En cuentas abiertas", "Mínimo", "Ideal", "Ya pedido", "Pedir", "Camino", "Proveedor"])
+    w.writerow(["Insumo", "Estado", "Queda en total", "En bodega", "En cocina", "Unidad", "Uso por semana", "En cuentas abiertas", "Mínimo", "Ideal", "Ya pedido", "Pedir", "Camino", "Proveedor"])
     for l in (e["guardada"] or e["ahora"])["lineas"]:
-        numeros = {k: None if l[k] is None else format(Decimal(str(l[k])).normalize(), "f").replace(".", ",")
-                   for k in ("disponible", "en_cuentas_abiertas", "minimo", "objetivo", "en_camino", "sugerido")}
+        numeros = {k: None if l.get(k) is None else format(Decimal(str(l[k])).normalize(), "f").replace(".", ",")
+                   for k in ("disponible", "en_bodega", "en_cocina", "consumo_semanal", "en_cuentas_abiertas", "minimo", "objetivo", "en_camino", "sugerido")}
         camino = {"directo": "Directo al proveedor", "compras": "Encargado de compras"}.get(l["canal"], "Sin mínimo configurado")
         w.writerow([_celda(x) if isinstance(x, str) and not x.lstrip("-").replace(",", "").isdigit() else x for x in (
-            l["nombre"], ESTADO_LISTA[l["estado"]], numeros["disponible"], l["unidad"], numeros["en_cuentas_abiertas"], numeros["minimo"],
+            l["nombre"], ESTADO_LISTA[l["estado"]], numeros["disponible"], numeros["en_bodega"], numeros["en_cocina"],
+            l["unidad"], numeros["consumo_semanal"], numeros["en_cuentas_abiertas"], numeros["minimo"],
             numeros["objetivo"], numeros["en_camino"], numeros["sugerido"], camino, l["proveedor"])])
     return Response(content=BOM + salida.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="lista_compras_{e["semana"]}.csv"'})

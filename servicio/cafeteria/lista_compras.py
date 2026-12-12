@@ -1,14 +1,16 @@
 """Lista de compras semanal (RF-030, RF-072, ADR-0014).
 
 Muestra lo agotado y lo que está en su mínimo, con lo ya pedido y lo que falta descontar de las cuentas abiertas.
-Sale del inventario total (kardex), que incluye lo de bodega; el registro interno de bodega no interviene. Los lunes,
-con la caja anterior cerrada, Administración la deja guardada. Solo informa: pedir se autoriza en la compra sugerida (ADR-0009) y nada aquí bloquea ventas (RF-073 retirado).
+Sale del inventario total (kardex), que suma bodega y cocina; si un insumo falta en la
+cocina pero queda en la bodega, recomienda traerlo en vez de comprarlo (INV, ADR-0015). Los lunes, con la caja
+anterior cerrada, Administración la deja guardada. Solo informa: pedir se autoriza en la compra sugerida (ADR-0009)
+y nada aquí bloquea ventas (RF-073 retirado).
 """
 from __future__ import annotations
 
 import json
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 from psycopg.types.json import Json
 
@@ -40,29 +42,45 @@ class ListaCompras(Abastecimiento):
             "JOIN receta_lineas r ON r.empresa_id = l.empresa_id AND r.producto_id = l.producto_id AND r.version = l.producto_version "
             f"{donde} GROUP BY r.insumo_id", (empresa_id, sucursal_id)).fetchall())
         (cuentas,) = self.c.execute(f"SELECT count(DISTINCT c.id) {pendiente} {donde}", (empresa_id, sucursal_id)).fetchone()
-        lineas = []
+        consumo = self._consumo_semanal(empresa_id, sucursal_id)
+        envase = dict(self.c.execute(
+            "SELECT DISTINCT ON (insumo_id) insumo_id, factor_conversion FROM lotes WHERE empresa_id = %s AND sucursal_id = %s "
+            "ORDER BY insumo_id, creado_en DESC", (empresa_id, sucursal_id)).fetchall())
+        lineas, traslados = [], []
         for e in self.existencias(actor, empresa_id, sucursal_id):
             i = e["insumo_id"]
             r = config.get(i)
             if r is None and i not in usados:
                 continue  # nunca se ha tenido en este local
-            disponible = Decimal(e["saldo"]) - Decimal(e["vencido_con_saldo"])
+            disponible = Decimal(e["saldo"]) - Decimal(e["no_apto"])
             reservado = Decimal(en_cuentas.get(i) or 0)
+            semana = consumo.get(i, Decimal(0))
+            lugar = {t: sum((u["disponible"] for u in e["ubicaciones"] if u["tipo"] == t), Decimal(0)) for t in ("almacen", "operativa")}
+            piso = (r and r["minimo_operativa"]) or Decimal(0)
+            queda = lugar["operativa"] - reservado
+            if lugar["almacen"] > 0 and queda <= piso:  # falta en la cocina y hay guardado: se trae, no se compra
+                trae = (r and r["factor_compra"]) or envase.get(i) or Decimal(1)
+                envases = max((max(piso - queda, Decimal(0)) / trae).to_integral_value(rounding=ROUND_CEILING), 1)
+                traslados.append({"insumo_id": i, "nombre": e["nombre"], "unidad": e["unidad"], "en_bodega": lugar["almacen"],
+                                  "en_cocina": lugar["operativa"], "cantidad": min(envases * trae, lugar["almacen"])})
             if disponible <= 0:
                 estado = "agotado"
             elif r and disponible <= r["minimo"]:
                 estado = "bajo_minimo"
             elif r and disponible - reservado <= r["minimo"]:
                 estado = "justo"  # quedará en su mínimo al cerrar las cuentas abiertas
+            elif r and disponible - semana <= r["minimo"]:
+                estado = "semana"  # con lo que se usa en una semana llegará a su mínimo
             else:
                 continue
             lineas.append({"insumo_id": i, "nombre": e["nombre"], "unidad": e["unidad"], "estado": estado, "disponible": disponible,
+                           "en_bodega": lugar["almacen"], "en_cocina": lugar["operativa"], "consumo_semanal": round(semana, 2),
                            "en_cuentas_abiertas": reservado, "minimo": r and r["minimo"], "objetivo": r and r["objetivo"],
                            "en_camino": Decimal(en_camino.get(i) or 0), "sugerido": sugerido.get(i),
                            "canal": r and r["canal"], "proveedor": r and r["proveedor"]})
-        orden = ("agotado", "bajo_minimo", "justo")
+        orden = ("agotado", "bajo_minimo", "justo", "semana")
         lineas.sort(key=lambda l: (orden.index(l["estado"]), l["nombre"]))
-        return {"lineas": lineas, "cuentas_abiertas": cuentas}
+        return {"lineas": lineas, "traslados": traslados, "cuentas_abiertas": cuentas}
 
     def _guardada(self, empresa_id: str, sucursal_id: str, semana: date) -> dict | None:
         fila = self.c.execute("SELECT l.contenido, l.creado_en, u.nombre FROM listas_compra_semanales l LEFT JOIN usuarios u ON u.id = l.actor "

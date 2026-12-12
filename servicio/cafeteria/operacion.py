@@ -582,9 +582,11 @@ class Nucleo:
             return self._ejecutar(empresa_id, clave, "dar_de_baja", {"unidad": unidad_id, "motivo": motivo}, operacion)
 
     # ------------------------------------------------------------------ inventario
-    def inventario_inicial(self, actor: Actor, empresa_id: str, sucursal_id: str, cantidades: dict[str, Decimal | str]) -> None:
+    def inventario_inicial(self, actor: Actor, empresa_id: str, sucursal_id: str, cantidades: dict[str, Decimal | str],
+                           *, ubicacion_id: str | None = None) -> None:
         actor.exigir("inventario_inicial", empresa_id, sucursal_id)
         with self.c.transaction():
+            ubicacion_id = lotes.ubicacion_valida(self.c, empresa_id, sucursal_id, ubicacion_id)
             hoy = lotes.hoy()
             for insumo_id, cantidad in cantidades.items():
                 costo = self.c.execute("SELECT costo_referencia_clp FROM insumos WHERE empresa_id = %s AND id = %s",
@@ -596,8 +598,8 @@ class Nucleo:
                                               lote_proveedor="inventario inicial", costo_unitario=costo[0])
                 self.c.execute(
                     "INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, costo_unitario_clp, "
-                    "lote_id, actor) VALUES (%s, %s, %s, %s, 'inventario_inicial', %s, %s, %s)",
-                    (empresa_id, sucursal_id, insumo_id, Decimal(str(cantidad)), costo[0], lote_id, actor.usuario_id),
+                    "lote_id, actor, ubicacion_id) VALUES (%s, %s, %s, %s, 'inventario_inicial', %s, %s, %s, %s)",
+                    (empresa_id, sucursal_id, insumo_id, Decimal(str(cantidad)), costo[0], lote_id, actor.usuario_id, ubicacion_id),
                 )
             self._auditar(actor, empresa_id, sucursal_id, "inventario_inicial", "sucursal", sucursal_id,
                           datos={k: str(v) for k, v in cantidades.items()})

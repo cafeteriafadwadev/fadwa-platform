@@ -47,6 +47,8 @@ def clientes():
                       "(%s, 'A', 'CAFETERIA', 'Local A', true), (%s, 'B', 'CAFETERIA', 'Local B', true)", (EMP, EMP))
             c.execute("INSERT INTO insumos (empresa_id, id, nombre, unidad, costo_referencia_clp) VALUES "
                       "(%s, 'leche', 'Leche', 'ml', NULL), (%s, 'torta', 'Torta', 'porcion', NULL)", (EMP, EMP))
+            # Lo recibido entra donde se vende, salvo que la prueba indique la bodega (INV).
+            c.execute("UPDATE insumos SET se_guarda_en_bodega = false")
             ids = {}
             for usuario, sucursal, rol in (("bodega-a", "A", "bodega"), ("cajera-a", "A", "caja"),
                                            ("bodega-b", "B", "bodega"), ("administra", None, "administracion")):
@@ -274,28 +276,54 @@ def test_sugerencia_de_compra_por_http(clientes):
     assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403
 
 
-@pytest.mark.rf("RF-032", "RF-060", "RF-002")
-def test_registro_de_bodega_por_http(clientes):
+@pytest.mark.rf("INV", "RF-060", "RF-002")
+def test_inventario_por_ubicacion_por_http(clientes):
     bod, bod_b, caja, adm = clientes["bodega-a"], clientes["bodega-b"], clientes["cajera-a"], clientes["administra"]
-    ruta = "/cafeteria/bodega/A"
-    cuerpo = {"insumo_id": "leche", "cantidad": 2}
-    assert caja.get(ruta).status_code == 200
-    assert caja.post(f"{ruta}/salidas", json=cuerpo).status_code == 400  # sin Idempotency-Key
+    ruta, prv = "/cafeteria/inventario", _proveedor(clientes)
+
+    def en(cliente=bod):
+        r = cliente.get(f"{ruta}/A")
+        assert r.status_code == 200, r.text
+        return next(p for p in r.json()["productos"] if p["insumo_id"] == "torta")
+
+    antes = {u["ubicacion_id"]: float(u["saldo"]) for u in en()["ubicaciones"]}
+    linea = {"insumo_id": "torta", "recibida": 5, "costo_unitario_clp": 900, "ubicacion_id": "BODEGA"}
+    assert bod.post(f"{BASE}/A/recepciones", json={"proveedor_id": prv, "lineas": [{**linea, "ubicacion_id": "NO"}]}, headers=h()).status_code == 404
+    assert bod.post(f"{BASE}/A/recepciones", json={"proveedor_id": prv, "lineas": [linea]}, headers=h()).status_code == 200
+    cuerpo = {"insumo_id": "torta", "cantidad": 2}
+    assert caja.post(f"{ruta}/A/traslados", json=cuerpo).status_code == 400  # sin Idempotency-Key
     for malo in ({**cuerpo, "cantidad": 0}, {**cuerpo, "cantidad": "NaN"}, {**cuerpo, "otro": 1}):
-        assert caja.post(f"{ruta}/salidas", json=malo, headers=h()).status_code == 422
-    assert bod_b.post(f"{ruta}/salidas", json=cuerpo, headers=h()).status_code in (403, 404)
-    assert caja.post(f"{ruta}/salidas", json={**cuerpo, "insumo_id": "no-existe"}, headers=h()).status_code == 404
-    assert caja.post(f"{ruta}/conteos", json={"insumo_id": "leche", "hay": 5, "nota": "x"}, headers=h()).status_code == 403
-    r = bod.post(f"{ruta}/conteos", json={"insumo_id": "leche", "hay": 5, "nota": "carga inicial"}, headers=h())
-    assert r.status_code == 200, r.text
+        assert caja.post(f"{ruta}/A/traslados", json=malo, headers=h()).status_code == 422
+    assert bod_b.post(f"{ruta}/A/traslados", json=cuerpo, headers=h()).status_code in (403, 404)
+    assert bod_b.get(f"{ruta}/A").status_code in (403, 404)
+    assert caja.post(f"{ruta}/A/traslados", json={**cuerpo, "insumo_id": "no-existe"}, headers=h()).status_code == 404
+    assert caja.post(f"{ruta}/A/traslados", json={**cuerpo, "cantidad": 999999}, headers=h()).status_code == 409
     clave = h()
-    s1, s2 = (caja.post(f"{ruta}/salidas", json=cuerpo, headers=clave) for _ in range(2))
-    assert s1.status_code == 200 and s1.json() == s2.json() and float(s1.json()["saldo"]) == 3
-    config = "/cafeteria/bodega/insumos/leche/guardado"
-    assert bod.post(config, json={"guardado": False}).status_code == 403
-    assert adm.post(config, json={"guardado": True}).status_code == 200
-    assert bod.get(f"{BASE}/A/pedidos-por-recibir").status_code == 200
-    assert caja.get(f"{BASE}/A/pedidos-por-recibir").status_code == 403
+    t1, t2 = (caja.post(f"{ruta}/A/traslados", json=cuerpo, headers=clave) for _ in range(2))
+    assert t1.status_code == 200 and t1.json() == t2.json()
+    ahora = {u["ubicacion_id"]: float(u["saldo"]) for u in en()["ubicaciones"]}
+    assert ahora == {"BODEGA": antes["BODEGA"] + 3, "COCINA": antes["COCINA"] + 2}
+    # Los valores solo los ven administración, finanzas y gerencia.
+    assert "valor_clp" not in en() and "precio_clp" not in en()["ubicaciones"][0] and float(en(adm)["precio_clp"]) == 900
+    assert all("costo_unitario_clp" not in m for m in bod.get(f"{ruta}/A/movimientos").json())
+    traslado = t1.json()["traslado_id"]
+    assert bod.post(f"{ruta}/traslados/{traslado}/anulacion", json={"motivo": "me equivoqué de producto"}).status_code == 403
+    assert adm.post(f"{ruta}/traslados/{traslado}/anulacion", json={"motivo": "me equivoqué de producto"}).status_code == 200
+    baja = {"ubicacion_id": "BODEGA", "insumo_id": "torta", "cantidad": 1, "tipo": "danado", "motivo": "=se cayó"}
+    assert bod.post(f"{ruta}/A/bajas", json=baja, headers=h()).status_code == 403
+    assert adm.post(f"{ruta}/A/bajas", json=baja, headers=h()).status_code == 200
+    planillas = ("inventario.csv", "movimientos.csv", "movimientos.csv?tipo=traslados", "movimientos.csv?tipo=mermas", "diferencias/2026/12.csv")
+    textos = {}
+    for p in planillas:
+        r = adm.get(f"{ruta}/A/reportes/{p}")
+        assert r.status_code == 200 and r.content.startswith(b"\xef\xbb\xbf"), p
+        textos[p] = r.text
+    assert "Valor Bodega" in textos["inventario.csv"] and "Valor" not in bod.get(f"{ruta}/A/reportes/inventario.csv").text
+    assert "'=se cayó" in textos["movimientos.csv?tipo=mermas"]  # Excel no lo lee como fórmula
+    assert adm.get(f"{ruta}/A/diferencias/2026/13").status_code == 409
+    config = f"{ruta}/insumos/torta/guardado"
+    assert bod.post(config, json={"guardado": False}).status_code == 403 and adm.post(config, json={"guardado": False}).status_code == 200
+    assert bod.get(f"{BASE}/A/pedidos-por-recibir").status_code == 200 and caja.get(f"{BASE}/A/pedidos-por-recibir").status_code == 403
 
 
 @pytest.mark.rf("RF-034", "RF-060")
@@ -339,4 +367,4 @@ def test_lista_semanal_por_http(clientes):
     assert clientes["bodega-a"].get(ruta).status_code == 404  # otro local
     assert clientes["bodega-b"].post(ruta).status_code == 403
     planilla = adm.get(f"{BASE}/B/lista-compras.csv")
-    assert planilla.status_code == 200 and "Leche;Agotado;0;ml;0;5000;12000;0;12;Encargado de compras" in planilla.text
+    assert planilla.status_code == 200 and "Leche;Agotado;0;0;0;ml;0;0;5000;12000;0;12;Encargado de compras" in planilla.text

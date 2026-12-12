@@ -97,6 +97,18 @@ test('registro de bodega: cantidades con coma y pedido del encargado de compras 
   assert.equal(sinFactor.factor, '') // sin configurar: la persona lo escribe
 })
 
+test('inventario por ubicación: bodega y cocina por separado, recepción con destino y mes del informe', async () => {
+  const { enUbicacion, cuerpoLinea, lineaVacia, mesAnterior } = await import('../lib/bodega.js')
+  const p = { ubicaciones: [{ tipo: 'almacen', saldo: '25', disponible: '20' }, { tipo: 'operativa', saldo: '-2', disponible: '-2' }, { tipo: 'almacen', saldo: '5', disponible: '5' }] }
+  assert.deepEqual(enUbicacion(p, 'almacen'), { saldo: 30, disponible: 25 })
+  assert.deepEqual(enUbicacion(p, 'operativa'), { saldo: -2, disponible: -2 })
+  assert.deepEqual(enUbicacion({}, 'almacen'), { saldo: 0, disponible: 0 })
+  assert.equal(cuerpoLinea({ ...lineaVacia(), insumo_id: 'leche', recibida: '2', ubicacion_id: 'COCINA' }).ubicacion_id, 'COCINA')
+  assert.equal('ubicacion_id' in cuerpoLinea({ ...lineaVacia(), insumo_id: 'leche', recibida: '2' }), false) // el servicio decide
+  assert.deepEqual(mesAnterior(new Date(2026, 0, 15)), { anio: 2025, mes: 12 })
+  assert.deepEqual(mesAnterior(new Date(2026, 0, 15), true), { anio: 2026, mes: 1 })
+})
+
 test('pago a proveedor: comprobante, montos por factura y total', async () => {
   const { problemasPago } = await import('../lib/bodega.js')
   const base = { comprobante: 'T-123', monto: 10000, aplicaciones: [{ monto_clp: 8000, maximo: 8000 }] }
