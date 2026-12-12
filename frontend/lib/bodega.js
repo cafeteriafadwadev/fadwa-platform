@@ -36,13 +36,13 @@ export function problemasLinea(l) {
 export function cuerpoLinea(l) {
   const c = { insumo_id: l.insumo_id, recibida: numero(l.recibida) }
   for (const k of ['rechazada', 'cuarentena', 'factor']) if (l[k] !== '' && l[k] !== undefined) c[k] = numero(l[k])
-  for (const k of ['motivo', 'vencimiento', 'lote_proveedor']) if ((l[k] || '').trim()) c[k] = l[k].trim()
+  for (const k of ['motivo', 'vencimiento', 'lote_proveedor', 'ubicacion_id']) if ((l[k] || '').trim()) c[k] = l[k].trim()
   if (l.costo_unitario_clp !== '' && l.costo_unitario_clp !== undefined) c.costo_unitario_clp = numero(l.costo_unitario_clp)
   return c
 }
 
 export function lineaVacia() {
-  return { insumo_id: '', recibida: '', rechazada: '', cuarentena: '', factor: '', motivo: '', vencimiento: '', lote_proveedor: '', costo_unitario_clp: '' }
+  return { insumo_id: '', recibida: '', rechazada: '', cuarentena: '', factor: '', motivo: '', vencimiento: '', lote_proveedor: '', costo_unitario_clp: '', ubicacion_id: '' }
 }
 
 export function cantidad(v, unidad) {
@@ -57,8 +57,24 @@ export function cantidadPositiva(v) {
   return Number.isFinite(n) && n > 0 ? n : null
 }
 
-/** Nombre simple de cada movimiento del registro de bodega. */
-export const TIPO_BODEGA = { ingreso: 'Llegó una compra', salida: 'Se sacó para usar', conteo: 'Corrección por conteo' }
+/** Nombre simple de cada movimiento del inventario. */
+export const NOMBRE_MOVIMIENTO = {
+  inventario_inicial: 'Inventario inicial', recepcion: 'Llegó una compra', liberacion_cuarentena: 'Cuarentena liberada',
+  traslado: 'Traslado', venta: 'Venta', entrega_virtual: 'Entrega a cuenta virtual', guia_emitida: 'Guía de crédito',
+  merma: 'Merma o baja', ajuste: 'Ajuste por conteo', reclamo: 'Reclamo',
+}
+
+/** Saldo de un insumo en sus ubicaciones de un tipo ('almacen' = bodega, 'operativa' = cocina), sumadas. */
+export function enUbicacion(producto, tipo) {
+  const lugares = (producto.ubicaciones || []).filter((u) => u.tipo === tipo)
+  return { saldo: lugares.reduce((s, u) => s + Number(u.saldo), 0), disponible: lugares.reduce((s, u) => s + Number(u.disponible), 0) }
+}
+
+/** Mes del informe: el actual (o el anterior, si `actual` es falso). */
+export function mesAnterior(hoy = new Date(), actual = false) {
+  const d = new Date(hoy.getFullYear(), hoy.getMonth() - (actual ? 0 : 1), 1)
+  return { anio: d.getFullYear(), mes: d.getMonth() + 1 }
+}
 
 /** Líneas de recepción a partir de un pedido al encargado de compras. */
 export function lineasDePedido(pedido) {

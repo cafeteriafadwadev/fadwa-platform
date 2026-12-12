@@ -18,12 +18,12 @@ PERMISOS: dict[str, frozenset[str]] = {
                        "registrar_conteo",
                        # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
                        "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno",
-                       # Registro de bodega (ADR-0012): cualquier trabajador anota lo que saca.
-                       "sacar_de_bodega"}),
+                       # INV (ADR-0015): cualquier trabajador anota lo que lleva de la bodega a la cocina.
+                       "trasladar_inventario"}),
     "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura", "solicitar_compra",
-                             "sacar_de_bodega"}),
+                             "trasladar_inventario"}),
     "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura",
-                         "solicitar_compra", "sacar_de_bodega", "contar_bodega"}),
+                         "solicitar_compra", "trasladar_inventario"}),
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
@@ -36,7 +36,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         # Incremento 3 · caja y custodia: además cierra el turno de otra persona (relevo, ausencia).
         "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno", "cerrar_turno_ajeno", "cerrar_dia",
         "ver_custodia", "custodiar_efectivo",
-        "sacar_de_bodega", "contar_bodega",
+        # INV (ADR-0015): corregir traslados y dar de baja insumos queda reservado a Administración.
+        "trasladar_inventario", "corregir_traslado",
         # RF-034 (ADR-0013): anota los pagos hechos a proveedores.
         "pagar_proveedores",
     }),
@@ -47,7 +48,7 @@ PERMISOS: dict[str, frozenset[str]] = {
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
-                          "sacar_de_bodega"}),
+                          "trasladar_inventario"}),
 }
 
 

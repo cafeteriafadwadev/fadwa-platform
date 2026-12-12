@@ -48,6 +48,8 @@ def url():
                           (uid, EMP, uid))
             c.execute("INSERT INTO insumos VALUES (%s, 'pan', 'Pan', 'u', NULL), (%s, 'torta', 'Torta', 'porcion', NULL), "
                       "(%s, 'leche', 'Leche', 'ml', NULL)", (EMP,) * 3)
+            # Estos casos no distinguen ubicación: lo recibido entra donde se vende. Bodega y cocina: test_inventario.py.
+            c.execute("UPDATE insumos SET se_guarda_en_bodega = false")
             yield _url(nombre), usuarios
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
@@ -733,68 +735,6 @@ def _kardex(c, suc):
     return dict(c.execute("SELECT insumo_id, sum(cantidad) FROM movimientos_kardex WHERE sucursal_id = %s GROUP BY 1", (suc,)).fetchall())
 
 
-def _en_bodega(b, quien, suc, insumo):
-    return next(x for x in b.resumen(quien, EMP, suc)["insumos"] if x["insumo_id"] == insumo)
-
-
-@pytest.mark.rf("RF-032", "RF-004", "RF-060")
-def test_bodega_anota_lo_que_llega_y_lo_que_cualquiera_saca_sin_tocar_el_inventario(a, c, sucursal):
-    from servicio.cafeteria.bodega import Bodega
-
-    b, bod = Bodega(c), actor(c, "u-bodega")
-    rec = a.registrar_recepcion(bod, EMP, sucursal, proveedor(a, c, rut_nuevo()), [
-        {"insumo_id": "leche", "recibida": 6, "rechazada": 1, "cuarentena": 2, "motivo": "caja golpeada", "factor": 1000}])
-    leche = _en_bodega(b, bod, sucursal, "leche")
-    assert leche["saldo"] == 3000 and leche["contenido_envase"] == 1000  # ni lo rechazado ni la cuarentena entran
-    a.resolver_cuarentena(actor(c, "u-admin"), EMP, rec["lineas"][0]["lote_cuarentena_id"], "disponible", "revisada, está bien")
-    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 5000
-    antes = _kardex(c, sucursal)
-    clave = uuid.uuid4().hex
-    r = b.sacar(actor(c, "u-prod"), EMP, sucursal, "leche", 2, en_envases=True, clave=clave)
-    assert b.sacar(actor(c, "u-prod"), EMP, sucursal, "leche", 2, en_envases=True, clave=clave) == r  # reintento: no duplica
-    for uid in ("u-caja", "u-bodega", "u-admin", "u-compras"):  # cualquier trabajador
-        b.sacar(actor(c, uid), EMP, sucursal, "leche", 500)
-    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 1000
-    assert _kardex(c, sucursal) == antes  # el consumo se descuenta al vender, no aquí
-    with pytest.raises(Denegado):  # finanzas solo mira
-        b.sacar(actor(c, "u-fin"), EMP, sucursal, "leche", 1)
-    for mala in (0, -1, "abc", "NaN", "Infinity"):
-        with pytest.raises(TransicionInvalida):
-            b.sacar(bod, EMP, sucursal, "leche", mala)
-    # Sacar más de lo anotado no se rechaza: es un hecho; el saldo negativo avisa que faltó un ingreso.
-    assert Decimal(b.sacar(bod, EMP, sucursal, "leche", 1500, nota="para el desayuno")["saldo"]) == -500
-    with pytest.raises(Denegado):
-        b.contar(actor(c, "u-caja"), EMP, sucursal, "leche", 100, "conteo")
-    with pytest.raises(TransicionInvalida):
-        b.contar(bod, EMP, sucursal, "leche", 100, " ")
-    assert b.contar(bod, EMP, sucursal, "leche", 2000, "conteo de bodega")["saldo"] == "2000"
-    assert _en_bodega(b, bod, sucursal, "leche")["saldo"] == 2000
-    movs = b.resumen(bod, EMP, sucursal)["movimientos"]
-    assert [m["tipo"] for m in movs[:2]] == ["conteo", "salida"]
-    assert movs[1]["nota"] == "para el desayuno" and movs[1]["usuario"] == "u-bodega"
-    with pytest.raises(psycopg.errors.InsufficientPrivilege):
-        c.execute("DELETE FROM bodega_movimientos WHERE id = %s", (movs[0]["id"],))
-
-
-@pytest.mark.rf("RF-032")
-def test_lo_que_no_se_guarda_en_bodega_no_entra_al_registro(a, c, sucursal):
-    from servicio.cafeteria.bodega import Bodega
-
-    b, adm = Bodega(c), actor(c, "u-admin")
-    with pytest.raises(Denegado):
-        b.configurar(actor(c, "u-bodega"), EMP, "pan", False)
-    b.configurar(adm, EMP, "pan", False)  # como la fruta, la verdura o la masa
-    try:
-        a.registrar_recepcion(actor(c, "u-bodega"), EMP, sucursal, proveedor(a, c, rut_nuevo()), [{"insumo_id": "pan", "recibida": 5}])
-        pan = _en_bodega(b, adm, sucursal, "pan")
-        assert pan["guardado"] is False and pan["saldo"] == 0
-        assert _kardex(c, sucursal)["pan"] == 5  # al inventario sí entra
-        with pytest.raises(TransicionInvalida):
-            b.sacar(adm, EMP, sucursal, "pan", 1)
-    finally:
-        b.configurar(adm, EMP, "pan", True)
-
-
 @pytest.mark.rf("RF-031", "RF-032")
 def test_lo_que_trae_el_encargado_de_compras_cierra_su_pedido_y_vuelve_a_sugerirse(a, c, sucursal):
     adm, bod = actor(c, "u-admin"), actor(c, "u-bodega")
@@ -973,6 +913,140 @@ def test_migracion_0115_se_revierte_y_se_vuelve_a_aplicar():
             c.commit()
             assert c.execute("SELECT to_regclass('pagos_proveedor'), to_regclass('facturas_compra')::text").fetchone() == (None, "facturas_compra")
         assert aplicar_migraciones(_url(nombre)) == ["0115_cafeteria_pagos_proveedores"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+# ------------------------------------------------------------------ insumo agotado y lista semanal (RF-030, RF-072)
+def _avisos_agotado(c, suc):
+    return sorted(c.execute("SELECT destinatario_rol, titulo FROM notificaciones WHERE empresa_id = %s AND sucursal_id = %s "
+                            "AND referencia LIKE 'agotado:%%'", (EMP, suc)).fetchall())
+
+
+@pytest.mark.rf("RF-072")
+def test_aviso_cuando_un_insumo_se_agota_una_sola_vez_hasta_que_vuelve_a_llegar(a, c, sucursal):
+    prv = proveedor(a, c, rut_nuevo())
+    _recibir_leche(a, c, sucursal, prv, 1)  # 1000 ml
+
+    def gastar(q):
+        with c.transaction():
+            lotes.consumir(c, EMP, sucursal, "leche", Decimal(q), "merma", "u-bodega")
+
+    gastar(999)
+    assert _avisos_agotado(c, sucursal) == []
+    gastar(5)  # se vende igual, aunque falte (D-04)
+    esperado = [("administracion", "Se agotó: Leche"), ("compras", "Se agotó: Leche")]
+    assert saldo(c, sucursal, "leche") == -4 and _avisos_agotado(c, sucursal) == esperado
+    gastar(1)  # sigue agotado: no se repite
+    assert _avisos_agotado(c, sucursal) == esperado
+    _recibir_leche(a, c, sucursal, prv, 1)
+    gastar(995)
+    assert len(_avisos_agotado(c, sucursal)) == 4  # llegó y se volvió a agotar
+
+
+@pytest.mark.rf("RF-072")
+def test_aviso_al_llegar_al_minimo_una_sola_vez_y_antes_que_el_de_agotado(a, c, sucursal):
+    prv = proveedor(a, c, rut_nuevo())
+    _recibir_leche(a, c, sucursal, prv, 1)  # 1000 ml
+    a.configurar_reposicion(actor(c, "u-admin"), EMP, sucursal, "leche", minimo=400, objetivo=2000, canal="compras")
+
+    def titulos():
+        return [t for (t,) in c.execute("SELECT titulo FROM notificaciones WHERE empresa_id = %s AND sucursal_id = %s "
+                                        "AND destinatario_rol = 'compras' ORDER BY creado_en", (EMP, sucursal)).fetchall()]
+
+    vistos = []
+    for q in (599, 1, 100, 300):  # 401, 400 (llega al mínimo), 300, 0
+        with c.transaction():
+            lotes.consumir(c, EMP, sucursal, "leche", Decimal(q), "merma", "u-bodega")
+        vistos.append(titulos())
+    assert vistos == [[], ["Queda poco: Leche"], ["Queda poco: Leche"], ["Queda poco: Leche", "Se agotó: Leche"]]
+    _recibir_leche(a, c, sucursal, prv, 1)
+    with c.transaction():  # de una vez hasta cero: solo el de agotado
+        lotes.consumir(c, EMP, sucursal, "leche", Decimal(1000), "merma", "u-bodega")
+    assert titulos()[2:] == ["Se agotó: Leche"]
+
+
+@pytest.mark.rf("RF-072", "RF-023")
+def test_lo_vencido_no_cuenta_para_saber_si_se_agoto(a, c, sucursal):
+    ayer = lotes.hoy() - timedelta(days=1)
+    for limite, q in ((ayer, 500), (None, 100)):
+        lote, _ = lotes.crear_lote(c, EMP, sucursal, "leche", fecha_recepcion=ayer, vencimiento=limite)
+        c.execute("INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, lote_id, actor, ubicacion_id) "
+                  "VALUES (%s, %s, 'leche', %s, 'inventario_inicial', %s, 'u-bodega', 'COCINA')", (EMP, sucursal, q, lote))
+    with c.transaction():
+        lotes.consumir(c, EMP, sucursal, "leche", Decimal(100), "merma", "u-bodega")
+    assert len(_avisos_agotado(c, sucursal)) == 2
+
+
+@pytest.mark.rf("RF-030", "RF-072", "RF-020")
+def test_lista_semanal_una_vez_tras_el_cierre_con_cuentas_abiertas_y_sin_descontar_dos_veces(a, c, sucursal, monkeypatch):
+    from servicio.cafeteria.caja import Caja
+    from servicio.cafeteria.lista_compras import ListaCompras
+    from servicio.cafeteria.operacion import Nucleo
+
+    adm, caja, n, lista = actor(c, "u-admin"), actor(c, "u-caja"), Nucleo(c), ListaCompras(c)
+    prv = proveedor(a, c, rut_nuevo())
+    _recibir_leche(a, c, sucursal, prv, 10)
+    a.configurar_reposicion(adm, EMP, sucursal, "leche", minimo=9700, objetivo=12000, canal="compras", factor_compra=1000)
+    producto = f"cafe-{k()[:6]}"
+    n.publicar_producto(actor(c, "u-ger"), EMP, producto, "Café con leche", 2500, estacion="barra", receta={"leche": Decimal(200)}, sucursales=[sucursal])
+    cuenta = n.abrir_cuenta(adm, EMP, sucursal, "virtual", responsable="Gerencia")["cuenta_id"]
+    unidades = n.agregar_lineas(adm, EMP, cuenta, [{"producto_id": producto, "cantidad": 2}])["unidades"]
+    (l,) = lista.calcular(adm, EMP, sucursal)["lineas"]
+    assert (l["estado"], l["disponible"], l["en_cuentas_abiertas"]) == ("justo", 10000, 400)
+    # CP-03.04: lo entregado ya se descontó; deja de contarse como pendiente y el pago posterior no lo repite.
+    n.enviar_comanda(adm, EMP, cuenta)
+    n.marcar_preparada(actor(c, "u-prod"), EMP, unidades[0])
+    n.confirmar_entrega(actor(c, "u-prod"), EMP, unidades[0])
+    (l,) = lista.calcular(adm, EMP, sucursal)["lineas"]
+    assert (l["disponible"], l["en_cuentas_abiertas"]) == (9800, 200)
+
+    with pytest.raises(Denegado):
+        lista.preparar(caja, EMP, sucursal)
+    with pytest.raises(TransicionInvalida):  # sin cierre de caja no hay lista
+        lista.preparar(adm, EMP, sucursal)
+    turno = Caja(c).abrir_turno(caja, EMP, sucursal, 0)["turno_id"]
+    with pytest.raises(TransicionInvalida):
+        lista.preparar(adm, EMP, sucursal)
+    hoy = lotes.hoy()
+    with monkeypatch.context() as m:  # al día siguiente, con la caja de ayer sin cerrar
+        m.setattr(lotes, "hoy", lambda: hoy + timedelta(days=1))
+        with pytest.raises(TransicionInvalida, match="falta cerrar"):
+            lista.preparar(adm, EMP, sucursal)
+    Caja(c).cerrar_turno(caja, EMP, turno, {"1000": 0})
+    Caja(c).cerrar_dia(adm, EMP, sucursal, lotes.hoy(), observacion="queda una cuenta de Gerencia abierta")
+    guardada = lista.preparar(adm, EMP, sucursal)
+    assert guardada["cuentas_abiertas"] == 1 and [x["insumo_id"] for x in guardada["lineas"]] == ["leche"]
+    with pytest.raises(TransicionInvalida):  # una por semana
+        lista.preparar(adm, EMP, sucursal)
+    # La guardada no cambia aunque el inventario siga moviéndose.
+    n.marcar_preparada(actor(c, "u-prod"), EMP, unidades[1])
+    n.confirmar_entrega(actor(c, "u-prod"), EMP, unidades[1])
+    e = lista.estado(adm, EMP, sucursal)
+    assert Decimal(e["guardada"]["lineas"][0]["disponible"]) == 9800 and e["ahora"]["lineas"][0]["disponible"] == 9600
+    assert e["ahora"]["cuentas_abiertas"] == 0 and e["ahora"]["lineas"][0]["estado"] == "bajo_minimo"
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("DELETE FROM listas_compra_semanales WHERE sucursal_id = %s", (sucursal,))
+
+
+@pytest.mark.rf("RF-030")
+def test_migracion_0116_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0116_cafeteria_lista_semanal.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as c:
+            c.execute(reversion)
+            c.commit()
+            assert c.execute("SELECT to_regclass('listas_compra_semanales')").fetchone()[0] is None
+        assert aplicar_migraciones(_url(nombre)) == ["0116_cafeteria_lista_semanal"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

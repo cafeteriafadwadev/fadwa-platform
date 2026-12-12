@@ -78,7 +78,7 @@ export function Sugerencia({ sucursal, autoriza, ejecutar, version }) {
 export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
   const [config, setConfig] = useState([])
   const [proveedores, setProveedores] = useState([])
-  const [f, setF] = useState({ insumo_id: '', minimo: '', objetivo: '', factor_compra: '1', canal: 'compras', proveedor_id: '' })
+  const [f, setF] = useState({ insumo_id: '', minimo: '', objetivo: '', factor_compra: '1', canal: 'compras', proveedor_id: '', minimo_operativa: '' })
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -93,16 +93,17 @@ export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
   const n = (v) => Number(String(v).replace(',', '.'))
   const unidad = (insumos.find((x) => x.insumo_id === f.insumo_id) || {}).unidad || ''
   const valida = f.insumo_id && f.minimo !== '' && n(f.minimo) >= 0 && n(f.objetivo) > 0 && n(f.objetivo) >= n(f.minimo) &&
-    factorValido(f.factor_compra) !== null && (f.canal === 'compras' || f.proveedor_id)
+    factorValido(f.factor_compra) !== null && (f.minimo_operativa === '' || n(f.minimo_operativa) >= 0) && (f.canal === 'compras' || f.proveedor_id)
 
   function editar(x) {
     setF({ insumo_id: x.insumo_id, minimo: String(Number(x.minimo)), objetivo: String(Number(x.objetivo)),
-      factor_compra: String(Number(x.factor_compra)), canal: x.canal, proveedor_id: x.proveedor_id || '' })
+      factor_compra: String(Number(x.factor_compra)), canal: x.canal, proveedor_id: x.proveedor_id || '',
+      minimo_operativa: x.minimo_operativa === null || x.minimo_operativa === undefined ? '' : String(Number(x.minimo_operativa)) })
   }
 
   async function guardar() {
     const cuerpo = { minimo: n(f.minimo), objetivo: n(f.objetivo), factor_compra: factorValido(f.factor_compra), canal: f.canal,
-      proveedor_id: f.canal === 'directo' ? f.proveedor_id : null }
+      proveedor_id: f.canal === 'directo' ? f.proveedor_id : null, minimo_operativa: f.minimo_operativa === '' ? null : n(f.minimo_operativa) }
     const ok = await ejecutar(`reposicion:${f.insumo_id}`, `${BASE}/${sucursal}/reposicion/${f.insumo_id}`, cuerpo, 'Guardado.')
     if (ok) { setF((x) => ({ ...x, insumo_id: '', minimo: '', objetivo: '' })); await cargar(); if (alGuardar) alGuardar() }
   }
@@ -110,7 +111,7 @@ export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
   return (
     <section className="panel bloque">
       <h2>Mínimos y nivel ideal</h2>
-      <p className="chico">Cantidades en la unidad del insumo. «Cada unidad de compra trae» convierte el pedido: por ejemplo, una caja de leche trae 12000 ml.</p>
+      <p className="chico">Cantidades en la unidad del insumo. El mínimo y el nivel ideal cuentan bodega y cocina juntas; el mínimo en la cocina avisa cuándo traer de la bodega. «Cada unidad de compra trae» convierte el pedido: por ejemplo, una caja de leche trae 12000 ml.</p>
       <div className="campos">
         <label>Insumo
           <select value={f.insumo_id} onChange={set('insumo_id')}>
@@ -120,6 +121,7 @@ export function ConfigReposicion({ sucursal, insumos, ejecutar, alGuardar }) {
         </label>
         <label>Mínimo {unidad}<input inputMode="decimal" value={f.minimo} onChange={set('minimo')} /></label>
         <label>Nivel ideal {unidad}<input inputMode="decimal" value={f.objetivo} onChange={set('objetivo')} /></label>
+        <label>Mínimo en la cocina {unidad} (opcional)<input inputMode="decimal" value={f.minimo_operativa} onChange={set('minimo_operativa')} /></label>
         <label>Cada unidad de compra trae<input inputMode="decimal" value={f.factor_compra} onChange={set('factor_compra')} /></label>
         <label>Camino
           <select value={f.canal} onChange={set('canal')}>

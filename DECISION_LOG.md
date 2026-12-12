@@ -120,7 +120,7 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 
 ## ADR-0012 · Registro de bodega: ingresos y salidas, aparte del inventario
 
-- Estado: PROPUESTO (pedido de Gerencia del 2026-12-10; no estaba en los requerimientos originales).
+- Estado: REEMPLAZADO por ADR-0015 (2026-12-11). Gerencia aclaró que la bodega es una ubicación con saldo propio dentro del inventario (requisito INV) y no un registro aparte. La tabla `bodega_movimientos` queda solo como historial.
 - La bodega guarda los insumos envasados; no frutas, verduras ni masa de fajitas. Reutiliza el catálogo de insumos, con una marca por insumo (`se_guarda_en_bodega`, editable por Administración y Gerencia; todo nace marcado y hay que desmarcar lo que no va).
 - Sacar de bodega NO descuenta el inventario (kardex): el consumo ya se descuenta al vender, según la receta. Hacerlo también al sacar lo descontaría dos veces. Por eso es un registro aparte, de solo inserción (`bodega_movimientos`).
 - Ingreso: se anota solo al registrar la recepción, por lo conforme; lo que estaba en cuarentena, al liberarse. Al recibir se puede elegir el pedido hecho al encargado de compras: queda cerrado (`pedidos_compras_recibidos`), sale de su bandeja y deja de contar como «ya pedido». Si trajo menos, la compra sugerida vuelve a pedir la diferencia.
@@ -141,3 +141,30 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - No reutiliza `cuentas_por_pagar` ni `cxp_movimientos` de Herencia: son tablas del hotel.
 - Permisos: `pagar_proveedores` (finanzas y administración); gerencia y auditoría ven. Revisión humana: confirmar quién anota los pagos.
 - Reversión: `servicio/migraciones/reversiones/0115_cafeteria_pagos_proveedores.sql`, probada.
+
+## ADR-0014 · Aviso de insumo agotado y lista de compras semanal
+
+- Estado: PROPUESTO con el Incremento 2 (RF-072 / D-03, RF-030, CP-03.04, CP-C01.01).
+- Gerencia (2026-12-11): la lista sale del inventario total de todos los insumos, que incluye lo de bodega, y se muestra ahí; el registro de bodega es interno y no interviene. Se prepara los lunes. D-09 cerrado: también se avisa al llegar al mínimo.
+- Aviso de agotado: cuando un consumo (venta, entrega, merma o ajuste) deja un insumo en cero, sin contar lo vencido, se avisa dentro de la aplicación a Administración y al encargado de compras. Lo mismo al llegar a su mínimo configurado. Solo al cruzar: no se repite hasta que vuelva a subir. No bloquea ventas (RF-073 retirado).
+- Límite conocido: un lote que pasa a vencido de un día para otro no genera aviso; se ve como agotado en existencias y en la lista.
+- Lista semanal: lo agotado, lo que está en su mínimo y lo que llegará a él al cerrar las cuentas abiertas. Lo entregado ya se descontó, así que no se cuenta dos veces. Administración la prepara una vez por semana, los lunes, con la caja de los días anteriores cerrada; si el lunes se pasa, se puede preparar después en la misma semana; queda guardada y no cambia. Es informativa: se pide desde la compra sugerida (ADR-0009).
+- La planilla para Excel se descarga a pedido.
+- Reversión: `servicio/migraciones/reversiones/0116_cafeteria_lista_semanal.sql`, probada.
+- Ajustado por ADR-0015: la lista suma bodega y cocina, muestra cada una, considera lo que se usa en una semana y separa lo que hay que traer de la bodega de lo que hay que comprar.
+
+## ADR-0015 · Inventario por ubicación: bodega y cocina, traslados y consolidado (INV)
+
+- Estado: PROPUESTO con el Incremento 2, a pedido de Gerencia del 2026-12-11 (requisito INV, obligatorio en V1.0). El Diseño de Arquitectura y Datos ya definía el lote «por insumo, ubicación y recepción».
+- Ubicaciones por local (`ubicaciones`): nacen dos, Bodega (almacén) y Cocina (operativa), y se pueden agregar más sin cambiar la lógica. La principal de cada tipo recibe las compras o descuenta las ventas.
+- Cada movimiento del kardex tiene ubicación. El saldo de una ubicación es la suma de sus movimientos; el consolidado, la suma de todas. Lo registrado antes de la migración 0117 queda en la cocina; el primer conteo de bodega lo separa.
+- Recepción: lo conforme entra solo a la ubicación de destino indicada; sin indicarla, a la bodega o, si el insumo no se guarda ahí (frutas, verduras, masa de fajitas), a la cocina. La cuarentena liberada entra donde se recibió.
+- Traslado (`traslados_inventario`): producto, cantidad, origen, destino, fecha, usuario y nota; genera dos movimientos del mismo lote (sale y entra) y no cambia el total. Cualquier trabajador anota bodega → cocina; al revés, o por sobre lo disponible, solo Administración, como corrección con motivo de al menos 10 caracteres. Lo vencido o bloqueado no se traslada. Un traslado mal anotado se anula con el contrario, con motivo; ambos quedan.
+- Consumos: venta ordinaria al pagar, cuenta virtual al entregar y crédito al emitir la guía descuentan de la cocina, una sola vez (RF-020, RF-021). Si se vendió antes de anotar el traslado, la venta no se bloquea (RF-073 retirado): la cocina queda negativa a la vista y, al anotarlo, lo vendido se imputa a los lotes que llegaron (`regularizacion`, suma cero).
+- Bajas (`bajas_inventario`): Administración descarta lo vencido o dañado desde la ubicación donde estaba; queda como merma y no como venta.
+- Conteos por ubicación; la diferencia avisa a Administración, que aprueba o rechaza el ajuste. Informe mensual de diferencias con valor (último precio de compra; desconocido no vale cero).
+- Lista y compra sugerida: usan el consolidado sin lo vencido ni lo bloqueado y estiman lo que se usa en una semana (ventas de las últimas cuatro). Si falta en la cocina y hay en la bodega, recomiendan traerlo y no comprarlo; se puede fijar un mínimo para la cocina. Aviso «Trae de bodega» a Administración y bodega.
+- Reportes con planilla para Excel: inventario por ubicación y consolidado con valorización, movimientos con el saldo después de cada uno (ingresos, traslados, consumos, mermas, ajustes) y diferencias del mes.
+- Permisos: `trasladar_inventario` (caja, producción, bodega, administración, compras), `corregir_traslado` y `dar_de_baja` (administración). Se retiran `sacar_de_bodega` y `contar_bodega`.
+- Revisión humana: confirmar el primer conteo de bodega y cocina al empezar, y qué insumos entran a la bodega.
+- Reversión: `servicio/migraciones/reversiones/0117_cafeteria_inventario_por_ubicacion.sql`, probada (conserva el total por insumo).
