@@ -11,6 +11,7 @@ const MEDIOS = { transferencia: 'Transferencia', cheque: 'Cheque', efectivo: 'Ef
 const ALERTAS = {
   sin_total: 'Falta el total', sin_vencimiento: 'Sin fecha de vencimiento', vencida: 'Vencida', con_reclamo: 'Con reclamo abierto',
   con_diferencias: 'Con diferencias por aprobar', a_favor: 'El proveedor nos debe',
+  rebajada: 'Rebajada por supervisión: pedir nota de crédito',
 }
 const hoyChile = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' })
 
@@ -75,7 +76,7 @@ function FacturasPorPagar({ facturas, paga, hacer }) {
             {facturas.map((f) => (
               <tr key={f.factura_id}>
                 <td>{f.proveedor}<div className="chico">Folio {f.folio}</div>
-                  {f.alertas.map((a) => <div key={a} className="chico alerta">{ALERTAS[a] || a}</div>)}</td>
+                  {f.alertas.map((a) => <div key={a} className="chico alerta">{ALERTAS[a] || a}{a === 'rebajada' ? ` (${pesos(f.por_reclamar_clp)})` : ''}</div>)}</td>
                 <td>{f.fecha_vencimiento || '—'}</td>
                 <td>{pesos(f.monto_total_clp)}</td>
                 <td>{pesos(f.notas_credito_clp)} / {pesos(f.pagado_clp)}</td>

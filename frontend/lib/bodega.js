@@ -66,6 +66,17 @@ export const NOMBRE_MOVIMIENTO = {
 
 const MIN_MOTIVO = 10
 
+/** Período de un reporte: 'dia' con AAAA-MM-DD, 'mes' con AAAA-MM; si falta, los últimos 30 días (null). */
+export function rangoPeriodo(tipo, valor) {
+  if (tipo === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return { desde: valor, hasta: valor }
+  const m = /^(\d{4})-(\d{2})$/.exec(valor || '')
+  if (tipo === 'mes' && m) {
+    const ultimo = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate()
+    return { desde: `${valor}-01`, hasta: `${valor}-${String(ultimo).padStart(2, '0')}` }
+  }
+  return null
+}
+
 /** RF-071: por qué todavía no se puede corregir lo recibido (o null si se puede). */
 export function problemaCorreccionCantidad({ nueva, actual, motivo }) {
   const n = numero(nueva)

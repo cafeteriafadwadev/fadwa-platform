@@ -77,6 +77,23 @@ def test_cp_05_07_solo_el_supervisor_rebaja_el_importe_y_corrige_la_cantidad(cor
     assert {(h["tipo"], h["anterior"], h["nueva"], h["usuario"]) for h in hist} == {
         ("importe", 10000, 9000, "Supervisora"), ("cantidad", Decimal(8), Decimal(7), "Supervisora")}
     assert next(h for h in hist if h["tipo"] == "cantidad")["movimiento"] == -1
+    # Gerencia (2026-12-13): la rebaja avisa a contabilidad y queda la diferencia por reclamar; el reclamo es a mano.
+    avisos = c.execute("SELECT destinatario_rol, titulo, texto FROM notificaciones WHERE referencia LIKE 'rebaja:%%' "
+                       "AND titulo LIKE %s ORDER BY destinatario_rol", (f"%{f['folio']}",)).fetchall()
+    assert [a[0] for a in avisos] == ["administracion", "finanzas"] and "diferencia $1.000" in avisos[0][2]
+    assert c.execute("SELECT count(*) FROM reclamos_compra WHERE factura_id = %s", (fac,)).fetchone()[0] == 0
+    from servicio.cafeteria.pagos_proveedores import CuentasPorPagar
+    cxp = next(x for x in CuentasPorPagar(c)._facturas(EMP) if x["factura_id"] == fac)
+    assert "rebajada" in cxp["alertas"] and cxp["por_reclamar_clp"] == 1000 and cxp["saldo_clp"] == 10000
+    cor.registrar_nota_credito(actor(c, "u-admin"), EMP, prv, f"NC-{k()[:6]}", 1000, factura_id=fac)
+    cxp = next(x for x in CuentasPorPagar(c)._facturas(EMP) if x["factura_id"] == fac)
+    assert "rebajada" not in cxp["alertas"] and cxp["por_reclamar_clp"] == 0  # la nota de crédito cubrió la diferencia
+    # Reporte del mes (y del día, ya visto arriba).
+    hoy = lotes.hoy()
+    mes = cor.historial(actor(c, "u-fin"), EMP, sucursal, hoy.replace(day=1), hoy)
+    assert len([h for h in mes if h["referencia"] in (fac, rec)]) == 2
+    with pytest.raises(TransicionInvalida):
+        cor.historial(actor(c, "u-fin"), EMP, sucursal, hoy, hoy.replace(year=hoy.year - 2))
     with pytest.raises(psycopg.errors.InsufficientPrivilege):  # nada se edita ni se borra
         c.execute("UPDATE correcciones_importe SET nuevo_clp = 1 WHERE factura_id = %s", (fac,))
 

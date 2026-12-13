@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
-import { problemaCorreccionCantidad, problemaCorreccionImporte } from '../lib/bodega.js'
+import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -134,4 +134,13 @@ test('RF-071: la corrección de supervisor pide cantidad distinta, importe menor
   assert.match(problemaCorreccionImporte({ nuevo: '10000', reconocido: 10000, motivo }), /rebajar/)
   assert.match(problemaCorreccionImporte({ nuevo: '9000,5', reconocido: 10000, motivo }), /sin decimales/)
   assert.match(problemaCorreccionImporte({ nuevo: '9000', reconocido: 10000, motivo: '' }), /motivo/)
+})
+
+test('RF-071: reporte de correcciones del día o del mes', () => {
+  assert.deepEqual(rangoPeriodo('dia', '2026-12-13'), { desde: '2026-12-13', hasta: '2026-12-13' })
+  assert.deepEqual(rangoPeriodo('mes', '2026-02'), { desde: '2026-02-01', hasta: '2026-02-28' })
+  assert.deepEqual(rangoPeriodo('mes', '2028-02'), { desde: '2028-02-01', hasta: '2028-02-29' })
+  assert.deepEqual(rangoPeriodo('mes', '2026-12'), { desde: '2026-12-01', hasta: '2026-12-31' })
+  assert.equal(rangoPeriodo('dia', ''), null)
+  assert.equal(rangoPeriodo('mes', '2026-1'), null)
 })

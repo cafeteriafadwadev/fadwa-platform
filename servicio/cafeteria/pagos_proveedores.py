@@ -50,14 +50,18 @@ class CuentasPorPagar(Nucleo):
             "SELECT f.id, f.proveedor_id, p.razon_social, f.tipo_dte, f.folio, f.fecha_emision, f.fecha_vencimiento, f.monto_total_clp, "
             f"{_ACREDITADO}, {_PAGADO}, "
             "(SELECT count(*) FROM reclamos_compra r WHERE r.empresa_id = f.empresa_id AND r.factura_id = f.id AND r.estado = 'abierto'), "
-            "(SELECT count(*) FROM diferencias_abastecimiento d WHERE d.empresa_id = f.empresa_id AND d.factura_id = f.id AND d.estado = 'abierta') "
+            "(SELECT count(*) FROM diferencias_abastecimiento d WHERE d.empresa_id = f.empresa_id AND d.factura_id = f.id AND d.estado = 'abierta'), "
+            "(SELECT c.nuevo_clp FROM correcciones_importe c WHERE c.empresa_id = f.empresa_id AND c.factura_id = f.id "
+            "ORDER BY c.creado_en DESC, c.id DESC LIMIT 1) "
             "FROM facturas_compra f JOIN proveedores p ON p.empresa_id = f.empresa_id AND p.id = f.proveedor_id "
             "WHERE f.empresa_id = %s ORDER BY f.fecha_vencimiento NULLS LAST, f.fecha_emision NULLS LAST, f.creado_en",
             (empresa_id,)).fetchall()
         salida = []
-        for i, pid, razon, tipo, folio, emision, vence, total, nc, pagado, reclamos, diferencias in filas:
+        for i, pid, razon, tipo, folio, emision, vence, total, nc, pagado, reclamos, diferencias, reconocido in filas:
             saldo = None if total is None else total - int(nc) - int(pagado)
-            alertas = []
+            # RF-071: lo rebajado por supervisión y todavía no cubierto por notas de crédito.
+            por_reclamar = 0 if reconocido is None or total is None else max(total - int(nc) - reconocido, 0)
+            alertas = ["rebajada"] if por_reclamar else []
             if saldo is None:
                 estado = "sin_total"
                 alertas.append("sin_total")
@@ -80,7 +84,8 @@ class CuentasPorPagar(Nucleo):
             salida.append({"factura_id": i, "proveedor_id": pid, "proveedor": razon, "tipo_dte": tipo, "folio": folio,
                            "fecha_emision": _iso(emision), "fecha_vencimiento": _iso(vence), "monto_total_clp": total,
                            "notas_credito_clp": int(nc), "pagado_clp": int(pagado), "saldo_clp": saldo, "estado": estado,
-                           "alertas": alertas})
+                           "alertas": alertas, "reconocido_clp": total if reconocido is None else reconocido,
+                           "por_reclamar_clp": por_reclamar})
         return salida
 
     def resumen(self, actor: Actor, empresa_id: str) -> dict:

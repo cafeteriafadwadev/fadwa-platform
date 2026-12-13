@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { api, urlApi } from '../../lib/api.js'
-import { cantidad, problemaCorreccionCantidad, problemaCorreccionImporte } from '../../lib/bodega.js'
+import { cantidad, problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo } from '../../lib/bodega.js'
 import { pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
 
 const BASE = '/cafeteria/correcciones'
+const hoyChile = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' })
 const FECHA = new Intl.DateTimeFormat('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })
 
 // Correcciones de supervisor (RF-071, ADR-0016). Solo la supervisión autorizada rebaja lo que se reconoce de una
@@ -17,17 +18,23 @@ export function Correcciones({ sucursal, roles, ejecutar }) {
   const [datos, setDatos] = useState(null)
   const [historial, setHistorial] = useState([])
   const [error, setError] = useState('')
+  // Reporte diario o mensual de cada corrección (Gerencia, 2026-12-13).
+  const [tipo, setTipo] = useState('dia')
+  const [dia, setDia] = useState(hoyChile)
+  const [mes, setMes] = useState(() => hoyChile().slice(0, 7))
+  const rango = rangoPeriodo(tipo, tipo === 'dia' ? dia : mes)
+  const filtro = rango ? `?desde=${rango.desde}&hasta=${rango.hasta}` : ''
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
     try {
-      const [h, d] = await Promise.all([api(`${BASE}/${sucursal}/historial`), corrige ? api(`${BASE}/${sucursal}`) : null])
+      const [h, d] = await Promise.all([api(`${BASE}/${sucursal}/historial${filtro}`), corrige ? api(`${BASE}/${sucursal}`) : null])
       if (h.estado === 200) { setHistorial(h.datos); setError('') } else setError(mensajeError(h.estado, h.datos))
       if (d && d.estado === 200) setDatos(d.datos)
     } catch {
       setError('Sin conexión con el sistema.')
     }
-  }, [sucursal, corrige])
+  }, [sucursal, corrige, filtro])
   useEffect(() => { cargar() }, [cargar])
 
   async function hacer(...args) {
@@ -43,9 +50,21 @@ export function Correcciones({ sucursal, roles, ejecutar }) {
       {corrige && datos && <CorregirRecibido recepciones={datos.recepciones} hacer={hacer} />}
       {corrige && datos && <RebajarImporte facturas={datos.facturas} hacer={hacer} />}
       <section className="panel">
-        <h2>Correcciones de los últimos 30 días</h2>
+        <h2>Reporte de correcciones</h2>
         <p className="chico">Cada corrección queda con lo que decía antes, lo nuevo, el motivo, quién la hizo y cuándo. Nada se borra.</p>
-        {historial.length === 0 && <p className="chico">No hay correcciones.</p>}
+        <div className="fila">
+          <label>Reporte
+            <select value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="dia">Del día</option>
+              <option value="mes">Del mes</option>
+            </select>
+          </label>
+          {tipo === 'dia'
+            ? <label>Día<input type="date" value={dia} onChange={(e) => setDia(e.target.value)} /></label>
+            : <label>Mes<input type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label>}
+        </div>
+        {historial.length === 0 && <p className="chico">No hay correcciones en ese período.</p>}
+        {historial.length > 0 && <p className="chico">{historial.length} {historial.length === 1 ? 'corrección' : 'correcciones'}.</p>}
         {historial.length > 0 && (
           <table className="tabla">
             <thead><tr><th>Fecha</th><th>Qué</th><th>Antes</th><th>Después</th><th>Motivo</th><th>Quién</th></tr></thead>
@@ -65,7 +84,7 @@ export function Correcciones({ sucursal, roles, ejecutar }) {
             </tbody>
           </table>
         )}
-        <a href={urlApi(`${BASE}/${sucursal}/historial.csv`)} download>Descargar para Excel</a>
+        <a href={urlApi(`${BASE}/${sucursal}/historial.csv${filtro}`)} download>Descargar para Excel</a>
       </section>
     </div>
   )

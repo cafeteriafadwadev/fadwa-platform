@@ -148,6 +148,14 @@ class Correcciones(Abastecimiento):
                 self.c.execute("INSERT INTO correcciones_importe (empresa_id, id, factura_id, anterior_clp, nuevo_clp, motivo, actor) "
                                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                                (empresa_id, correccion_id, factura_id, anterior, nuevo, motivo, actor.usuario_id))
+                prov = self.c.execute("SELECT razon_social FROM proveedores WHERE empresa_id = %s AND id = %s",
+                                      (empresa_id, proveedor_id)).fetchone()[0]
+                monto = lambda v: f"${v:,}".replace(",", ".")  # noqa: E731
+                # Gerencia (2026-12-13): el reclamo al proveedor se hace a mano; el sistema avisa la diferencia a contabilidad.
+                lotes.notificar(self.c, empresa_id, sucursal_id, ("finanzas", "administracion"), "rebaja",
+                                f"Factura rebajada: {prov} {folio}",
+                                f"Se reconocen {monto(nuevo)} de {monto(total)} (diferencia {monto(total - nuevo)}). "
+                                f"Motivo: {motivo}. Hay que pedir la nota de crédito al proveedor.")
                 self._auditar(actor, empresa_id, sucursal_id, "corregir_importe", "factura", factura_id, motivo,
                               datos={"folio": folio, "documento": total, "anterior": anterior, "nuevo": nuevo,
                                      "correccion": correccion_id})
@@ -201,6 +209,8 @@ class Correcciones(Abastecimiento):
     def historial(self, actor: Actor, empresa_id: str, sucursal_id: str, desde: date, hasta: date) -> list[dict]:
         """Todas las correcciones del período, con valor anterior y nuevo, motivo, usuario y fecha (auditable)."""
         actor.exigir("ver_correcciones", empresa_id, sucursal_id)
+        if hasta < desde or (hasta - desde).days > 366:
+            raise TransicionInvalida("elige un período de hasta un año")
         inicio, fin = datetime.combine(desde, time()), datetime.combine(hasta + timedelta(days=1), time())
         filas = self.c.execute(
             "SELECT 'cantidad', c.id, c.creado_en, COALESCE(u.nombre, c.actor), c.motivo, i.nombre, i.unidad, c.anterior, c.nueva, "
@@ -221,7 +231,7 @@ class Correcciones(Abastecimiento):
             " f.orden_id IN (SELECT o.id FROM ordenes_compra o WHERE o.empresa_id = f.empresa_id AND o.sucursal_id = %(s)s) OR "
             " (f.orden_id IS NULL AND f.proveedor_id IN (SELECT r.proveedor_id FROM recepciones r WHERE r.empresa_id = f.empresa_id "
             "  AND r.sucursal_id = %(s)s))) "
-            "ORDER BY 3 DESC LIMIT 500",
+            "ORDER BY 3 DESC LIMIT 5000",
             {"e": empresa_id, "s": sucursal_id, "i": inicio, "f": fin}).fetchall()
         return [{"tipo": tipo, "correccion_id": cid, "creado_en": cuando, "usuario": quien, "motivo": motivo, "nombre": nombre,
                  "unidad": unidad, "anterior": anterior, "nueva": nueva, "movimiento": mov, "referencia": ref, "proveedor": prov,
