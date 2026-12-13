@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
-import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo } from '../lib/bodega.js'
+import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo, precioVisible, contenidoInsumo, problemaPrecio } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -143,4 +143,20 @@ test('RF-071: reporte de correcciones del día o del mes', () => {
   assert.deepEqual(rangoPeriodo('mes', '2026-12'), { desde: '2026-12-01', hasta: '2026-12-31' })
   assert.equal(rangoPeriodo('dia', ''), null)
   assert.equal(rangoPeriodo('mes', '2026-1'), null)
+})
+
+test('RF-075: precios por litro o kilo, como en el comercio', () => {
+  assert.deepEqual(precioVisible('1.250000', 'ml'), { valor: 1250, unidad: 'L' })
+  assert.deepEqual(precioVisible(8.76, 'g'), { valor: 8760, unidad: 'kg' })
+  assert.deepEqual(precioVisible(184, 'u'), { valor: 184, unidad: 'u' })
+  assert.equal(precioVisible(null, 'ml'), null)
+  assert.equal(contenidoInsumo('0,9', 'ml'), 900)
+  assert.equal(contenidoInsumo('30', 'u'), 30)
+  assert.equal(contenidoInsumo('0', 'g'), null)
+  const base = { insumo: 'leche', precio: '1190', contenido: '1', comercio: 'Unimarc', producto: 'Leche 1 L', fecha: '2026-12-02', hoy: '2026-12-13' }
+  assert.equal(problemaPrecio(base), '')
+  assert.match(problemaPrecio({ ...base, comercio: ' ' }), /comercio/)
+  assert.match(problemaPrecio({ ...base, precio: '0' }), /mayor que cero/)
+  assert.match(problemaPrecio({ ...base, fecha: '2027-01-01' }), /futura/)
+  assert.equal(problemaPrecio({ insumo: 'leche', precio: '900', contenido: '1', fecha: '2026-12-01' }), '')
 })

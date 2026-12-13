@@ -10,6 +10,7 @@ import { BodegaYTraslados, Reportes } from './inventario.js'
 import { Temperaturas } from './temperaturas.js'
 import { Compras } from './compras.js'
 import { Correcciones } from './correcciones.js'
+import { Precios } from './precios.js'
 import { Pagar } from './pagar.js'
 import { ListaSemanal } from './lista.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
@@ -79,6 +80,7 @@ export default function Bodega() {
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas'], ['pagar', 'Pagar a proveedores']] : []),
     ...(administra ? [['aprobar', 'Por aprobar']] : []),
+    ...(compras || encargaCompras ? [['precios', 'Precios']] : []),
     ...(veCorrecciones ? [['correcciones', 'Correcciones']] : []),
     ...(encargaCompras ? [['recibidos', 'Pedidos recibidos']] : []),
   ]
@@ -120,6 +122,7 @@ export default function Bodega() {
         {ambito && pestana === 'pagar' && compras && <Pagar sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
         {existencias !== null && pestana === 'aprobar' && administra && <PorAprobar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'recibidos' && encargaCompras && <PedidosRecibidos />}
+        {ambito && sucursal && pestana === 'precios' && (compras || encargaCompras) && <Precios sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
         {ambito && sucursal && pestana === 'correcciones' && veCorrecciones && <Correcciones sucursal={sucursal} roles={ambito.roles} ejecutar={ejecutar} />}
       </main>
     </>

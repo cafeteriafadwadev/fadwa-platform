@@ -126,6 +126,19 @@ def main() -> None:
                           (sup, EMP))
                 c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, sup))
             print("Usuario de supervisión cargado.")
+        if not c.execute("SELECT 1 FROM precios_mercado WHERE empresa_id = %s", (EMP,)).fetchone():
+            # RF-075: estudio de mercado de Chillán (precios públicos de góndola, specs/referencias), solo para los insumos de la demo.
+            import csv
+
+            from servicio.cafeteria.precios import Precios
+            equivalencias = {"leche entera": "leche", "cafe en grano": "cafe", "pechuga pollo deshuesada": "pollo", "palta hass": "palta"}
+            estudio = Path(__file__).resolve().parent.parent / "specs" / "referencias" / "precios-mercado-chillan-2026-12-02.csv"
+            with estudio.open(encoding="utf-8") as archivo:
+                filas = [{**f, "insumo_id": equivalencias[f["insumo"]]} for f in csv.DictReader(archivo) if f["insumo"] in equivalencias]
+            gerente = c.execute("SELECT id FROM usuarios WHERE empresa_id = %s AND nombre = 'gerente'", (EMP,)).fetchone()
+            if gerente:
+                r = Precios(c).importar_referencias(cargar_actor(c, gerente[0]), EMP, "CENTRO", filas)
+                print(f"Precios de mercado de Chillán cargados: {r['cargadas']}.")
     print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente, supervisora")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
