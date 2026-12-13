@@ -119,7 +119,14 @@ def main() -> None:
                           (gerente, EMP))
                 c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, gerente))
             print("Usuario de gerencia cargado.")
-    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente")
+        if not c.execute("SELECT 1 FROM usuarios WHERE empresa_id = %s AND nombre = 'supervisora'", (EMP,)).fetchone():
+            with c.transaction():  # supervisora ficticia del local (RF-071): corrige importes y cantidades, con dos pasos
+                sup = seguridad.crear_usuario(c, EMP, "supervisora", "caja", DEMO_CLAVE)
+                c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, 'CENTRO', 'supervisor')",
+                          (sup, EMP))
+                c.execute("UPDATE usuarios SET totp_secreto = %s, totp_activado = true WHERE id = %s", (DEMO_TOTP, sup))
+            print("Usuario de supervisión cargado.")
+    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente, supervisora")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 

@@ -40,20 +40,25 @@ PERMISOS: dict[str, frozenset[str]] = {
         "trasladar_inventario", "corregir_traslado",
         # RF-034 (ADR-0013): anota los pagos hechos a proveedores.
         "pagar_proveedores",
+        # RF-071: ve las correcciones de supervisor.
+        "ver_correcciones",
     }),
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
-                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores"}),
+                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones"}),
     "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
-                           "configurar_reposicion", "reabrir_dia", "ver_custodia"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia"}),
+                           "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario"}),
+    # RF-071 (D-02, ADR-0016): supervisor autorizado (Ximena, Jocelyn, Ricardo y Linda), por sucursal o empresa.
+    # Rebaja el importe reconocido de una factura y corrige cantidades ya recibidas.
+    "supervisor": frozenset({"ver", "ver_correcciones", "corregir_importe", "corregir_recepcion"}),
 }
 
 
 # RF-060: cuentas privilegiadas con autenticación reforzada (segundo factor TOTP de Herencia).
-ROLES_CON_DOBLE_FACTOR = frozenset({"administracion", "finanzas", "gerencia", "compras"})
+ROLES_CON_DOBLE_FACTOR = frozenset({"administracion", "finanzas", "gerencia", "compras", "supervisor"})
 
 
 class NoEncontrado(LookupError):

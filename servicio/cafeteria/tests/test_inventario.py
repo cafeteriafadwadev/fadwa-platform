@@ -316,6 +316,8 @@ def test_migracion_0117_conserva_los_saldos_y_se_revierte():
         aplicar_migraciones(_url(nombre))
         reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0117_cafeteria_inventario_por_ubicacion.sql").read_text(encoding="utf-8")
         with psycopg.connect(_url(nombre)) as c:  # noqa: F811
+            # Las posteriores se revierten antes, en orden inverso.
+            c.execute((Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0118_cafeteria_correcciones_supervisor.sql").read_text(encoding="utf-8"))
             c.execute(reversion)
             c.execute("INSERT INTO empresas (id, rut, razon_social) VALUES ('E', '76000001-1', 'E')")
             c.execute("INSERT INTO unidades_negocio VALUES ('E', 'CAFETERIA', 'Cafetería')")
@@ -324,7 +326,7 @@ def test_migracion_0117_conserva_los_saldos_y_se_revierte():
             c.execute("INSERT INTO movimientos_kardex (empresa_id, sucursal_id, insumo_id, cantidad, causa, actor) "
                       "VALUES ('E', 'S', 'leche', 10, 'inventario_inicial', 'u')")
             c.commit()
-        assert aplicar_migraciones(_url(nombre)) == ["0117_cafeteria_inventario_por_ubicacion"]
+        assert aplicar_migraciones(_url(nombre))[0] == "0117_cafeteria_inventario_por_ubicacion"
         with psycopg.connect(_url(nombre)) as c:
             assert c.execute("SELECT ubicacion_id, cantidad FROM movimientos_kardex").fetchall() == [("COCINA", 10)]
             assert c.execute("SELECT count(*) FROM ubicaciones WHERE sucursal_id = 'S'").fetchone()[0] == 2

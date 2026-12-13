@@ -23,7 +23,7 @@ TIPOS = {
     "traslados": ("traslado",),
     "consumos": ("venta", "entrega_virtual", "guia_emitida"),
     "mermas": ("merma",),
-    "ajustes": ("ajuste", "reclamo"),
+    "ajustes": ("ajuste", "reclamo", "correccion"),
 }
 
 
