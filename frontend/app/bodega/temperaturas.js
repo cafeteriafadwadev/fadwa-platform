@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, urlApi } from '../../lib/api.js'
-import { periodoInicial } from '../../lib/bodega.js'
+import { TIPOS_TEMPERATURA, periodoInicial, rangoTemperatura } from '../../lib/bodega.js'
 
 const BASE = '/cafeteria/abastecimiento'
 const num = (v) => Number(String(v).replace(',', '.'))
@@ -11,7 +11,7 @@ const num = (v) => Number(String(v).replace(',', '.'))
 // responsable; no se edita ni se borra. Un error se corrige con otra lectura enlazada y su
 // motivo. El período se puede imprimir o descargar como planilla para una fiscalización.
 export function Temperaturas({ sucursal, nombreSucursal, ejecutar }) {
-  const [f, setF] = useState({ equipo: '', temperatura_c: '', minimo_c: '0', maximo_c: '5', temporada: 'verano', alimento: '', accion_correctiva: '' })
+  const [f, setF] = useState({ tipo: 'refrigerado', equipo: '', temperatura_c: '', minimo_c: '0', maximo_c: '5', temporada: 'verano', alimento: '', accion_correctiva: '' })
   const intento = useRef(crypto.randomUUID())
   const [periodo, setPeriodo] = useState(periodoInicial)
   const [historial, setHistorial] = useState(null)
@@ -36,7 +36,7 @@ export function Temperaturas({ sucursal, nombreSucursal, ejecutar }) {
 
   async function registrar() {
     const ok = await ejecutar(`temperatura:${intento.current}`, `${BASE}/${sucursal}/temperaturas`,
-      { ...f, temperatura_c: num(f.temperatura_c), minimo_c: num(f.minimo_c), maximo_c: num(f.maximo_c),
+      { equipo: f.equipo, temporada: f.temporada, temperatura_c: num(f.temperatura_c), minimo_c: num(f.minimo_c), maximo_c: num(f.maximo_c),
         alimento: f.alimento || null, accion_correctiva: f.accion_correctiva || null },
       (d) => (d.excepcion_abierta ? { tipo: 'error', texto: 'Temperatura fuera de rango registrada SIN acción correctiva: queda como alerta abierta para administración.' }
         : d.fuera_de_rango ? 'Temperatura fuera de rango registrada con su acción correctiva.' : 'Temperatura registrada.'))
@@ -51,6 +51,12 @@ export function Temperaturas({ sucursal, nombreSucursal, ejecutar }) {
       <section className="panel bloque no-imprimir">
         <h2>Anotar temperatura</h2>
         <div className="campos">
+          <label>Tipo de alimento
+            <select value={f.tipo} onChange={(e) => { const tipo = e.target.value; setF((x) => ({ ...x, tipo, ...(rangoTemperatura(tipo) || {}) })) }}>
+              {TIPOS_TEMPERATURA.map((t) => <option key={t.id} value={t.id}>{t.nombre} ({t.minimo} a {t.maximo} °C)</option>)}
+              <option value="otro">Otro: escribe el mínimo y el máximo</option>
+            </select>
+          </label>
           {campo('equipo', 'Equipo (ej. refrigerador 1)')}
           {campo('temperatura_c', 'Temperatura °C', { inputMode: 'decimal' })}
           {campo('minimo_c', 'Mínimo °C', { inputMode: 'decimal' })}
@@ -65,6 +71,7 @@ export function Temperaturas({ sucursal, nombreSucursal, ejecutar }) {
           {campo('accion_correctiva', 'Acción correctiva')}
           <button className="primario" disabled={!valido} onClick={registrar}>Registrar</button>
         </div>
+        <p className="chico">Los rangos de cada tipo son una propuesta según el Reglamento Sanitario de los Alimentos y están por confirmar por Gerencia.</p>
         {fuera && <p className="alerta">Fuera de rango: anota la acción correctiva (por ejemplo, mover los productos a otro equipo).</p>}
       </section>
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
-import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo, precioVisible, contenidoInsumo, problemaPrecio } from '../lib/bodega.js'
+import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo, precioVisible, contenidoInsumo, problemaPrecio, TIPOS_TEMPERATURA, rangoTemperatura } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -159,4 +159,12 @@ test('RF-075: precios por litro o kilo, como en el comercio', () => {
   assert.match(problemaPrecio({ ...base, precio: '0' }), /mayor que cero/)
   assert.match(problemaPrecio({ ...base, fecha: '2027-01-01' }), /futura/)
   assert.equal(problemaPrecio({ insumo: 'leche', precio: '900', contenido: '1', fecha: '2026-12-01' }), '')
+})
+
+test('VT-07: rangos sugeridos por tipo de alimento (por confirmar)', () => {
+  assert.deepEqual(rangoTemperatura('refrigerado'), { minimo_c: '0', maximo_c: '5' })
+  assert.deepEqual(rangoTemperatura('congelado'), { minimo_c: '-30', maximo_c: '-18' })
+  assert.deepEqual(rangoTemperatura('caliente'), { minimo_c: '65', maximo_c: '100' })
+  assert.equal(rangoTemperatura('otro'), null)
+  for (const t of TIPOS_TEMPERATURA) assert.ok(t.minimo < t.maximo, t.id)
 })

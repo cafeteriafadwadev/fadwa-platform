@@ -45,6 +45,7 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Una corrección es otra lectura con `corrige_a` y motivo obligatorio; cada lectura se corrige una vez y la cadena queda visible. La alerta de una lectura fuera de rango se cierra al corregirla o al registrar acción correctiva.
 - La consulta y la planilla usan fecha y hora de Chile y entregan el dato original junto a su corrección y responsable.
 - Pendiente de validar con la autoridad o asesor sanitario: frecuencia mínima de registro por equipo, rangos por tipo de alimento y tiempo de conservación del registro (VT-07).
+- Gerencia (2026-12-14): se proponen rangos por tipo de alimento a partir de la carta y del DS 977/96 (`specs/referencias/temperaturas-por-tipo-2026-12-14.md`). Al anotar, se elige el tipo y el rango se llena solo; queda POR CONFIRMAR por Gerencia y se cambia en una sola tabla (`TIPOS_TEMPERATURA`). Cada lectura sigue guardando su propio mínimo y máximo.
 
 ## ADR-0006 · Caja por turno adaptada de Herencia, con el vínculo al pago en el movimiento
 
