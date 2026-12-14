@@ -78,6 +78,12 @@ class ListaCompras(Abastecimiento):
                            "en_cuentas_abiertas": reservado, "minimo": r and r["minimo"], "objetivo": r and r["objetivo"],
                            "en_camino": Decimal(en_camino.get(i) or 0), "sugerido": sugerido.get(i),
                            "canal": r and r["canal"], "proveedor": r and r["proveedor"]})
+        # RF-075: junto a lo que hay que comprar, el precio más bajo de la localidad y si hay que actualizarlo antes de comprar.
+        from .precios import Precios
+        mercado = Precios(self.c)._comparar(empresa_id, sucursal_id)
+        for l in lineas:
+            m = (mercado.get(l["insumo_id"]) or {}).get("mercado")
+            l["mercado"] = m and {k: m[k] for k in ("neto_por_unidad", "comercio", "producto", "fecha_consulta", "por_actualizar")}
         orden = ("agotado", "bajo_minimo", "justo", "semana")
         lineas.sort(key=lambda l: (orden.index(l["estado"]), l["nombre"]))
         return {"lineas": lineas, "traslados": traslados, "cuentas_abiertas": cuentas}

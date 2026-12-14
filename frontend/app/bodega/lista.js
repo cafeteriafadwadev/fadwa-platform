@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { api, urlApi } from '../../lib/api.js'
-import { fechaChile } from '../../lib/formato.js'
+import { fechaChile, pesos } from '../../lib/formato.js'
+import { precioVisible } from '../../lib/bodega.js'
 import { mensajeError } from '../../lib/mensajes.js'
 
 const BASE = '/cafeteria/abastecimiento'
 const ESTADO = { agotado: 'Agotado', bajo_minimo: 'En su mínimo o menos', justo: 'Justo: quedará en su mínimo al cerrar las cuentas abiertas', semana: 'No alcanza para lo que se usa en una semana' }
+const verMercado = (m, unidad) => { const p = precioVisible(m.neto_por_unidad, unidad); return p ? `${pesos(p.valor)} / ${p.unidad}` : '—' }
 const cifra = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CL', { maximumFractionDigits: 2 }))
 
 // Lista de compras de la semana (RF-030, ADR-0014): sale del inventario total (bodega más cocina) y se guarda los lunes.
@@ -47,7 +49,7 @@ export function ListaSemanal({ sucursal, prepara, ejecutar }) {
       {lista.lineas.length === 0 && <p className="chico">No falta nada.</p>}
       {lista.lineas.length > 0 && (
         <table className="tabla">
-          <thead><tr><th>Insumo</th><th>Queda en total</th><th>Bodega / cocina</th><th>Uso por semana</th><th>En cuentas abiertas</th><th>Mínimo / ideal</th><th>Ya pedido</th><th>Sugerido</th></tr></thead>
+          <thead><tr><th>Insumo</th><th>Queda en total</th><th>Bodega / cocina</th><th>Uso por semana</th><th>En cuentas abiertas</th><th>Mínimo / ideal</th><th>Ya pedido</th><th>Sugerido</th><th>Más barato en Chillán</th></tr></thead>
           <tbody>
             {lista.lineas.map((l) => (
               <tr key={l.insumo_id}>
@@ -60,6 +62,8 @@ export function ListaSemanal({ sucursal, prepara, ejecutar }) {
                 <td>{cifra(l.minimo)} / {cifra(l.objetivo)}</td>
                 <td>{Number(l.en_camino) ? cifra(l.en_camino) : '—'}</td>
                 <td>{cifra(l.sugerido)}</td>
+                <td>{l.mercado ? <>{verMercado(l.mercado, l.unidad)}<div className="chico">{l.mercado.comercio}</div>
+                  {l.mercado.por_actualizar && <div className="chico alerta">Actualizar precio</div>}</> : <span className="chico">Sin precio: anótalo en «Precios»</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -86,6 +90,7 @@ export function ListaSemanal({ sucursal, prepara, ejecutar }) {
       </div>
       {!g && prepara && datos.impedimento && <p className="chico">Todavía no se puede preparar: {datos.impedimento}.</p>}
       {lista.lineas.some((l) => l.sugerido !== null) && <p className="chico">Para pedir lo sugerido, ve a «Pedir compra».</p>}
+      {lista.lineas.some((l) => !l.mercado || l.mercado.por_actualizar) && <p className="chico">Antes de comprar, actualiza en «Precios» los precios de mercado marcados (sin IVA, Chillán).</p>}
     </section>
   )
 }

@@ -7,7 +7,7 @@ comparar todo se lleva a la unidad del insumo y sin IVA. Un precio desconocido n
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from ..core.permisos import Actor, NoEncontrado
@@ -189,9 +189,16 @@ class Precios(Abastecimiento):
             neto = _neto_por_unidad(precio, cont, iva)
             actual = mercado.setdefault(i, {"referencias": 0})
             actual["referencias"] += 1
+            actual["ultima_consulta"] = max(actual.get("ultima_consulta", fecha), fecha)
             if "neto_por_unidad" not in actual or neto < actual["neto_por_unidad"]:
                 actual.update(neto_por_unidad=round(neto, 4), comercio=comercio, producto=producto, precio_clp=precio, contenido=cont,
                               incluye_iva=iva, tipo_precio=tipo, fecha_consulta=fecha.isoformat())
+        # Gerencia (2026-12-14): los precios de mercado se actualizan cada vez que se va a comprar. Las compras se preparan
+        # cada semana (lista del lunes): una referencia consultada antes del lunes de esta semana está por actualizar.
+        semana = lotes.hoy() - timedelta(days=lotes.hoy().weekday())
+        for m in mercado.values():
+            m["por_actualizar"] = m["ultima_consulta"] < semana
+            m["ultima_consulta"] = m["ultima_consulta"].isoformat()
         resultado = {}
         for i in set(pagados) | set(mercado):
             p, m = pagados.get(i), mercado.get(i)

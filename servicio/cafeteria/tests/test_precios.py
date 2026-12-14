@@ -66,6 +66,7 @@ def test_cp_c01_02_menor_precio_de_chillan_con_comercio_fecha_y_diferencia(pre, 
     assert m["neto_por_unidad"] * 1000 == 1000  # 1.190 con IVA = 1.000 neto por litro
     assert f["diferencia_por_unidad"] * 1000 == 250 and f["diferencia_pct"] == 25
     assert f["localidad"] == "Chillán"
+    assert m["ultima_consulta"] == hoy.isoformat() and m["por_actualizar"] is False
     # Una consulta más nueva del mismo comercio reemplaza a la anterior al comparar; la anterior queda en el historial.
     pre.registrar_referencia(adm, EMP, sucursal, leche, comercio="Unimarc", producto="Leche 1 L", precio_clp=1666,
                              contenido=1000, tipo_precio="regular", fecha_consulta=hoy, clave=k())
@@ -140,3 +141,19 @@ def test_migracion_0119_se_revierte():
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+@pytest.mark.rf("RF-075")
+def test_precio_de_mercado_por_actualizar_si_es_de_antes_de_esta_semana_de_compras(pre, c, sucursal, leche):  # noqa: F811
+    """Gerencia (2026-12-14): los precios de mercado se actualizan cada vez que se va a comprar (lista del lunes)."""
+    from datetime import timedelta
+    hoy = lotes.hoy()
+    lunes = hoy - timedelta(days=hoy.weekday())
+    adm = actor(c, "u-admin")
+    pre.registrar_referencia(adm, EMP, sucursal, leche, comercio="Alvi", producto="Leche 1 L", precio_clp=1190, contenido=1000,
+                             tipo_precio="regular", fecha_consulta=lunes - timedelta(days=1), clave=k())
+    assert _fila(pre, sucursal, leche)["mercado"]["por_actualizar"] is True
+    pre.registrar_referencia(adm, EMP, sucursal, leche, comercio="Unimarc", producto="Leche 1 L", precio_clp=1290, contenido=1000,
+                             tipo_precio="vigente", fecha_consulta=lunes, clave=k())
+    m = _fila(pre, sucursal, leche)["mercado"]
+    assert m["por_actualizar"] is False and m["comercio"] == "Alvi"  # el más bajo sigue siendo el de Alvi

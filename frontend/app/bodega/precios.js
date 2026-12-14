@@ -63,6 +63,7 @@ export function Precios({ sucursal, roles, ejecutar }) {
       <section className="panel">
         <h2>Lo que pagamos contra el mercado de {localidad}</h2>
         <p className="chico">El último precio recibido junto al más barato de los comercios de {localidad}, los dos sin IVA. Es solo una referencia: no cambia costos ni precios de venta.</p>
+        <p className="chico">Cada vez que se va a comprar, anota los precios del comercio: lo consultado antes del lunes de esta semana aparece como «Actualizar antes de comprar».</p>
         <label className="fila chico"><input type="checkbox" style={{ width: 'auto' }} checked={soloComparables} onChange={(e) => setSoloComparables(e.target.checked)} /> Solo insumos con precios</label>
         {vista.length === 0 && <p className="chico">Todavía no hay precios anotados.</p>}
         {vista.length > 0 && (
@@ -75,7 +76,8 @@ export function Precios({ sucursal, roles, ejecutar }) {
                   <tr key={f.insumo_id}>
                     <td>{f.nombre}</td>
                     <td>{f.pagado ? <>{verPrecio(f.pagado.neto_por_unidad, f.unidad)}<div className="chico">{f.pagado.proveedor || '—'} · {fecha(f.pagado.fecha)}</div></> : 'sin compras'}</td>
-                    <td>{f.mercado ? <>{verPrecio(f.mercado.neto_por_unidad, f.unidad)}<div className="chico">{f.mercado.comercio} · {f.mercado.producto}{f.mercado.tipo_precio === 'oferta' ? ' (oferta)' : ''} · consultado el {fecha(f.mercado.fecha_consulta)}</div></> : 'sin referencia'}</td>
+                    <td>{f.mercado ? <>{verPrecio(f.mercado.neto_por_unidad, f.unidad)}<div className="chico">{f.mercado.comercio} · {f.mercado.producto}{f.mercado.tipo_precio === 'oferta' ? ' (oferta)' : ''} · consultado el {fecha(f.mercado.fecha_consulta)}</div>
+                      {f.mercado.por_actualizar && <div className="chico alerta">Actualizar antes de comprar (última consulta {fecha(f.mercado.ultima_consulta)})</div>}</> : 'sin referencia'}</td>
                     <td className={caro ? 'alerta' : ''}>{f.diferencia_pct === null ? '—'
                       : `${caro ? 'Pagamos ' : 'Ahorramos '}${verPrecio(Math.abs(Number(f.diferencia_por_unidad)), f.unidad)} (${Math.abs(Number(f.diferencia_pct)).toLocaleString('es-CL')}%)`}</td>
                     <td><button onClick={() => setAbierto(abierto === f.insumo_id ? '' : f.insumo_id)}>{abierto === f.insumo_id ? 'Cerrar' : 'Historial'}</button></td>

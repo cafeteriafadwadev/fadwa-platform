@@ -364,6 +364,7 @@ def test_lista_semanal_por_http(clientes):
     e = adm.get(ruta).json()
     assert e["guardada"] is None and e["impedimento"]
     assert next(l for l in e["ahora"]["lineas"] if l["insumo_id"] == "leche")["estado"] == "agotado"
+    assert all("mercado" in l for l in e["ahora"]["lineas"])  # RF-075: precio de Chillán junto a lo que hay que comprar
     assert adm.post(ruta).status_code == 409  # sin cierre de caja
     assert clientes["bodega-a"].get(ruta).status_code == 404  # otro local
     assert clientes["bodega-b"].post(ruta).status_code == 403
