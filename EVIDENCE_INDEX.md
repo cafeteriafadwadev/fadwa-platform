@@ -4,6 +4,7 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-14 15:34 | a7aba7f precios de mercado por actualizar antes de comprar, RF-075 (rama inc2/precios-mercado) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 48 PASS y compilación | 204 PASS, 0 FAIL | `evidence/runs/20261214T183417Z_a7aba7f4.json` |
 | 2026-12-13 20:36 | 418e8f5 precio pagado contra mercado de Chillán y cotizaciones, RF-075 (rama inc2/precios-mercado) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 48 PASS y compilación | 203 PASS, 0 FAIL | `evidence/runs/20261213T233600Z_418e8f5b.json` |
 | 2026-12-13 19:47 | be13868 correcciones: aviso a contabilidad y reporte diario y mensual (rama inc2/correcciones-supervisor) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 47 PASS y compilación | 197 PASS, 0 FAIL | `evidence/runs/20261213T224701Z_be138689.json` |
 | 2026-12-12 17:27 | 5613193 correcciones de supervisor (rama inc2/correcciones-supervisor) | local, PostgreSQL 16, Python 3.12 | suite completa con CP-05.07; frontend 46 PASS y compilación; recorrido en navegador: supervisora corrige 8 → 7 cajas de leche y rebaja la factura de $10.472 a $9.163 | 197 PASS, 0 FAIL | `evidence/runs/20261212T202722Z_56131939.json`; `evidence/capturas/20261212_inc2_correcciones_supervisor.jpg` |
