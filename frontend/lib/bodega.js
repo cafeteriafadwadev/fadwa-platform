@@ -224,3 +224,19 @@ export function problemaPrecio({ insumo, precio, contenido, comercio, producto, 
   if (hoy && fecha > hoy) return 'La fecha no puede ser futura.'
   return ''
 }
+
+// VT-07 (Gerencia, 2026-12-14): rangos sugeridos por tipo de alimento, sacados de la carta y del Reglamento Sanitario de
+// los Alimentos (DS 977/96). Están POR CONFIRMAR por Gerencia: al confirmarlos se cambia solo esta tabla.
+export const TIPOS_TEMPERATURA = [
+  { id: 'refrigerado', nombre: 'Refrigerados: lácteos, quesos, jamón, pollo, hummus, salsas, ensaladas y sándwiches armados', minimo: 0, maximo: 5 },
+  { id: 'pasteleria', nombre: 'Pastelería con crema o relleno: cheesecake, tortas, pies, dulces con crema árabe', minimo: 0, maximo: 5 },
+  { id: 'crudos', nombre: 'Carnes, pollo y huevos crudos', minimo: 0, maximo: 5 },
+  { id: 'congelado', nombre: 'Congelados: helados, carnes y croquetas congeladas', minimo: -30, maximo: -18 },
+  { id: 'caliente', nombre: 'Comida caliente en espera: shakshuka, carne, falafel', minimo: 65, maximo: 100 },
+]
+
+/** Rango sugerido para un tipo de alimento, o null si no se eligió. */
+export function rangoTemperatura(tipo) {
+  const t = TIPOS_TEMPERATURA.find((x) => x.id === tipo)
+  return t ? { minimo_c: String(t.minimo), maximo_c: String(t.maximo) } : null
+}
