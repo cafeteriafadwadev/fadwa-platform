@@ -71,7 +71,7 @@ export function Temperaturas({ sucursal, nombreSucursal, ejecutar }) {
           {campo('accion_correctiva', 'Acción correctiva')}
           <button className="primario" disabled={!valido} onClick={registrar}>Registrar</button>
         </div>
-        <p className="chico">Los rangos de cada tipo son una propuesta según el Reglamento Sanitario de los Alimentos y están por confirmar por Gerencia.</p>
+        <p className="chico">Rangos de cada tipo según el Reglamento Sanitario de los Alimentos, confirmados por Gerencia el 14-12-2026. Con «Otro» se escribe el rango a mano.</p>
         {fuera && <p className="alerta">Fuera de rango: anota la acción correctiva (por ejemplo, mover los productos a otro equipo).</p>}
       </section>
 

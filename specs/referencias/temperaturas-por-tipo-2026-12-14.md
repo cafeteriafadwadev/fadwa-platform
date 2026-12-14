@@ -2,7 +2,7 @@
 
 Gerencia, 2026-12-14: «velos por internet de acuerdo al tipo de alimentos (puedes sacar de la carta las cosas que requieren refrigeración). Esa temperatura después yo te la confirmo.»
 
-Estado: **POR CONFIRMAR por Gerencia.** Los valores viven en `frontend/lib/bodega.js` (`TIPOS_TEMPERATURA`). Para cambiarlos, se edita esa tabla. Cada lectura guarda su mínimo y su máximo, así que un cambio no altera lo ya registrado.
+Estado: **CONFIRMADO por Gerencia el 2026-12-14, «por el momento»** (puede ajustarse). Los valores viven en `frontend/lib/bodega.js` (`TIPOS_TEMPERATURA`). Para cambiarlos, se edita esa tabla. Cada lectura guarda su mínimo y su máximo, así que un cambio no altera lo ya registrado.
 
 ## Rangos propuestos
 
