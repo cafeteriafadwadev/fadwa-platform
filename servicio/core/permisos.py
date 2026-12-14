@@ -42,15 +42,21 @@ PERMISOS: dict[str, frozenset[str]] = {
         "pagar_proveedores",
         # RF-071: ve las correcciones de supervisor.
         "ver_correcciones",
+        # RF-075 (ADR-0017): precios de mercado y cotizaciones.
+        "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
     }),
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
-                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones"}),
+                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
+                           "ver_precios"}),
     "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
-                           "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones"}),
+                           "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
+                           "ver_precios", "registrar_precio_mercado"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
-                          "trasladar_inventario"}),
+                          "trasladar_inventario",
+                          # RF-075: Enrique anota precios vistos en el comercio y cotizaciones de proveedores.
+                          "ver_precios", "registrar_precio_mercado", "registrar_cotizacion"}),
     # RF-071 (D-02, ADR-0016): supervisor autorizado (Ximena, Jocelyn, Ricardo y Linda), por sucursal o empresa.
     # Rebaja el importe reconocido de una factura y corrige cantidades ya recibidas.
     "supervisor": frozenset({"ver", "ver_correcciones", "corregir_importe", "corregir_recepcion"}),

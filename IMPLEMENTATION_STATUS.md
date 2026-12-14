@@ -78,6 +78,8 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 
 - Correcciones de supervisor (RF-071, D-02, ADR-0016): rol `supervisor` por sucursal; rebaja del importe reconocido de una factura (solo a la baja; la factura y la deuda no cambian) y corrección de lo ya recibido con movimiento compensatorio vinculado. Pestaña «Correcciones» en `/bodega` con historial y planilla para Excel. CP-05.07 en `servicio/cafeteria/tests/test_correcciones.py`. Migración `0118` reversible y probada. Evidencia: `evidence/runs/20261212T202722Z_56131939.json` (197 PASS); recorrido el 2026-12-12 (`evidence/capturas/20261212_inc2_correcciones_supervisor.jpg`).
 
+- Precio pagado contra precio de mercado (RF-075, D-06, ADR-0017): pestaña «Precios» en `/bodega` con el último costo recibido junto a la referencia más baja de Chillán (comercio, producto, fecha y diferencia), historial por insumo, cotizaciones por proveedor y planilla para Excel. Todo sin IVA y por litro, kilo o unidad. CP-C01.02 en `servicio/cafeteria/tests/test_precios.py`. Migración `0119` reversible y probada. Evidencia: `evidence/runs/20261214T183417Z_a7aba7f4.json` (204 PASS); recorrido el 2026-12-13 (`evidence/capturas/20261213_inc2_precios_mercado.jpg`).
+
 Pendiente del Incremento 2: plazos sanitarios definitivos (VT-07, decisión de Gerencia).
 
 ## Incremento 3 · caja y custodia (RF-040)

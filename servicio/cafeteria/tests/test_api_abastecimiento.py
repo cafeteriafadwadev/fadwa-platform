@@ -364,6 +364,7 @@ def test_lista_semanal_por_http(clientes):
     e = adm.get(ruta).json()
     assert e["guardada"] is None and e["impedimento"]
     assert next(l for l in e["ahora"]["lineas"] if l["insumo_id"] == "leche")["estado"] == "agotado"
+    assert all("mercado" in l for l in e["ahora"]["lineas"])  # RF-075: precio de Chillán junto a lo que hay que comprar
     assert adm.post(ruta).status_code == 409  # sin cierre de caja
     assert clientes["bodega-a"].get(ruta).status_code == 404  # otro local
     assert clientes["bodega-b"].post(ruta).status_code == 403
@@ -402,3 +403,26 @@ def test_correcciones_de_supervisor_por_http(clientes):
     assert bod.get(f"{ruta}/A/historial").status_code == 403
     planilla = adm.get(f"{ruta}/A/historial.csv")
     assert planilla.status_code == 200 and "llegó una torta menos" in planilla.text and "Movimiento compensatorio" in planilla.text
+
+
+@pytest.mark.rf("RF-075", "CP-C01.02", "RF-004")
+def test_precios_de_mercado_por_http(clientes):
+    bod, adm = clientes["bodega-a"], clientes["administra"]
+    ruta, prv = "/cafeteria/precios", _proveedor(clientes)
+    ref = {"insumo_id": "torta", "comercio": "Unimarc", "producto": "Torta sintética", "precio_clp": 1190, "contenido": 1,
+           "tipo_precio": "oferta", "fecha_consulta": "2026-12-02"}
+    assert adm.post(f"{ruta}/A/referencias", json=ref).status_code == 400  # sin Idempotency-Key
+    assert bod.post(f"{ruta}/A/referencias", json=ref, headers=h()).status_code == 403
+    assert adm.post(f"{ruta}/A/referencias", json={**ref, "otro": 1}, headers=h()).status_code == 422
+    clave = h()
+    r1, r2 = (adm.post(f"{ruta}/A/referencias", json=ref, headers=clave) for _ in range(2))
+    assert r1.status_code == 200 and r1.json() == r2.json() and r1.json()["neto_por_unidad"] == "1000.0000"
+    cot = {"proveedor_id": prv, "insumo_id": "torta", "precio_clp": 900, "contenido": 1, "fecha": "2026-12-01"}
+    assert adm.post(f"{ruta}/A/cotizaciones", json=cot, headers=h()).status_code == 200
+    fila = next(x for x in adm.get(f"{ruta}/A").json() if x["insumo_id"] == "torta")
+    assert fila["mercado"]["comercio"] == "Unimarc" and fila["mercado"]["referencias"] >= 1
+    detalle = adm.get(f"{ruta}/A/insumos/torta").json()
+    assert detalle["cotizaciones"][0]["proveedor_id"] == prv and detalle["referencias"]
+    assert bod.get(f"{ruta}/A").status_code == 403
+    planilla = adm.get(f"{ruta}/A/comparacion.csv")
+    assert planilla.status_code == 200 and "Mercado más bajo" in planilla.text

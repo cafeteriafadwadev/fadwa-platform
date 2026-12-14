@@ -195,3 +195,32 @@ export function lineasSolicitudValidas(lineas) {
   if (new Set(ids).size !== ids.length) return false
   return lineas.every((l) => l.insumo_id && Number(String(l.cantidad).replace(',', '.')) > 0)
 }
+
+// RF-075: precios por litro, kilo o unidad, que es como se miran en el comercio (el insumo se lleva en ml y g).
+const ESCALA = { ml: [1000, 'L'], g: [1000, 'kg'] }
+
+/** Precio neto por unidad del insumo (ml, g, u) llevado a la unidad de góndola: 1,25 por ml → { valor: 1250, unidad: 'L' }. */
+export function precioVisible(neto, unidad) {
+  if (neto === null || neto === undefined || neto === '') return null
+  const [veces, nombre] = ESCALA[unidad] || [1, UNIDADES[unidad] || unidad]
+  return { valor: Math.round(Number(neto) * veces), unidad: nombre }
+}
+
+/** Contenido escrito en L, kg o unidades, llevado a la unidad del insumo (1,5 L → 1500 ml). */
+export function contenidoInsumo(texto, unidad) {
+  const n = numero(texto)
+  if (!(n > 0)) return null
+  return (ESCALA[unidad] ? n * ESCALA[unidad][0] : n)
+}
+
+/** Problemas de una referencia de mercado o cotización antes de enviarla. */
+export function problemaPrecio({ insumo, precio, contenido, comercio, producto, fecha, hoy }) {
+  if (!insumo) return 'Elige el insumo.'
+  if (comercio !== undefined && !(comercio || '').trim()) return 'Escribe el comercio.'
+  if (producto !== undefined && !(producto || '').trim()) return 'Escribe el producto, con su marca y formato.'
+  if (!(numero(precio) > 0)) return 'El precio debe ser mayor que cero.'
+  if (!(numero(contenido) > 0)) return 'Indica cuánto trae (por ejemplo 1 L o 0,9 L).'
+  if (!fecha) return 'Indica la fecha.'
+  if (hoy && fecha > hoy) return 'La fecha no puede ser futura.'
+  return ''
+}

@@ -182,3 +182,17 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Cada corrección registra motivo (al menos 10 letras), valor anterior y nuevo, usuario y fecha, en su tabla y en la auditoría. Pestaña «Correcciones» en `/bodega`, con reporte del día y del mes de cada corrección (quién, cuándo, antes, después y motivo) y planilla para Excel (Gerencia, 2026-12-13); administración, finanzas, gerencia y auditoría ven el historial (`ver_correcciones`).
 - Una factura sin orden pertenece a las sucursales que recibieron de ese proveedor: ahí puede corregirla un supervisor de sucursal.
 - Reversión: `servicio/migraciones/reversiones/0118_cafeteria_correcciones_supervisor.sql`, probada (los movimientos compensatorios quedan como ajustes; el saldo no cambia).
+
+## ADR-0017 · Precio pagado contra precio de mercado y cotizaciones
+
+- Estado: PROPUESTO (RF-075, D-06, CP-C01.02; decisión de Gerencia del 2026-12-02).
+- Cada sucursal tiene una localidad (`sucursales.localidad`, Chillán al empezar). La comparación usa solo referencias de esa localidad; una de otra localidad no cuenta.
+- Tres cosas separadas: lo pagado (`precios_compra` de recepciones, por unidad del insumo y neto), las referencias de mercado (`precios_mercado`) y las cotizaciones de proveedores (`cotizaciones_proveedor`). Las dos últimas son de solo inserción y nunca cambian costos, inventario ni precios de venta.
+- Normalización: cada referencia guarda el precio, lo que trae en la unidad del insumo (1 L = 1000 ml) y si incluye IVA (19 %). Se compara el neto por unidad; en pantalla se muestra por litro, kilo o unidad.
+- Por comercio vale su consulta más reciente; el «más bajo» es el menor neto entre comercios. Se muestran comercio, producto, tipo de precio (normal, oferta o mayorista), fecha de consulta y la diferencia con lo pagado, en pesos y porcentaje.
+- Las cotizaciones de un mismo proveedor se comparan entre sí con la unidad normalizada (variación contra la anterior).
+- Lo pagado de facturas no entra en la comparación porque el precio de factura va por unidad de compra, no por unidad del insumo.
+- Permisos: ven `administracion`, `finanzas`, `gerencia`, `auditoria` y `compras` (`ver_precios`). Anotan precios de comercio `administracion`, `gerencia` y `compras`. Anotan cotizaciones `administracion` y `compras`.
+- Carga inicial: el estudio de mercado de `specs/referencias/precios-mercado-chillan-2026-12-02.csv` (Unimarc, Eltit, Santa Isabel y Alvi) se importa sin duplicar. Lo que no se puede llevar a la unidad del insumo se informa y no se carga.
+- Gerencia (2026-12-14): los precios de mercado se actualizan cada vez que se va a comprar. La consulta es manual. Como las compras se preparan cada semana (lista del lunes), una referencia consultada antes del lunes de la semana queda marcada «Actualizar antes de comprar» en «Precios» y en la lista de compras, que también muestra el precio más bajo de Chillán junto a cada insumo por comprar. Suk, Bidfood y Capricho se agregan cuando entreguen cotización.
+- Reversión: `servicio/migraciones/reversiones/0119_cafeteria_precios_mercado.sql`, probada.
