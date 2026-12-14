@@ -15,17 +15,28 @@ export function useAmbito() {
   const [error, setError] = useState('')
 
   useEffect(() => {
+    // RF-062 (ADR-0018): sin internet, la pantalla sigue con el último usuario y sucursales conocidos en este equipo.
+    const memo = 'fadwa-ambito'
+    const usar = (datos) => {
+      setAmbito(datos)
+      if (datos.sucursales.length) setSucursal(datos.sucursales[0].sucursal_id)
+    }
     api('/cafeteria/yo')
       .then((r) => {
-        if (r.estado === 401) return router.replace('/')
+        if (r.estado === 401) { window.localStorage.removeItem(memo); return router.replace('/') }
         if (r.estado !== 200) return setError(mensajeError(r.estado, r.datos))
-        setAmbito(r.datos)
-        if (r.datos.sucursales.length) setSucursal(r.datos.sucursales[0].sucursal_id)
+        window.localStorage.setItem(memo, JSON.stringify(r.datos))
+        usar(r.datos)
       })
-      .catch((e) => setError(e instanceof ApiCaida ? 'No hay conexión con el sistema.' : 'Error inesperado.'))
+      .catch((e) => {
+        const copia = e instanceof ApiCaida ? JSON.parse(window.localStorage.getItem(memo) || 'null') : null
+        if (copia) return usar(copia)
+        setError(e instanceof ApiCaida ? 'No hay conexión con el sistema.' : 'Error inesperado.')
+      })
   }, [router])
 
   async function salir() {
+    window.localStorage.removeItem('fadwa-ambito')
     await api('/sesion', { metodo: 'DELETE' }).catch(() => {})
     router.replace('/')
   }

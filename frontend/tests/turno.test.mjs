@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   montoEntero, cuerpoArqueo, totalConteo, problemasApertura, problemasMovimiento, cuerpoMovimiento,
-  problemasCierre, cuerpoCierre, nombreMovimiento, DENOMINACIONES,
+  problemasCierre, cuerpoCierre, nombreMovimiento, DENOMINACIONES, turnoSinConexion,
 } from '../lib/turno.js'
 
 test('montos en pesos: enteros, con puntos de miles, vacío o mal escrito', () => {
@@ -55,4 +55,25 @@ test('cuerpo del cierre: solo lo declarado y el retiro con receptor', () => {
   const c = cuerpoCierre({ conteo: { 10000: '1' }, tarjeta: '4.000', transferencia: '', justificacion: '', retiro: '5000', receptor: 'Enrique', respaldo: 'sobre 8' })
   assert.deepEqual(c, { arqueo: { 10000: 1 }, declarado: { tarjeta: 4000 }, retiro_al_cierre: { monto_clp: 5000, custodio_receptor: 'Enrique', respaldo: 'sobre 8' } })
   assert.equal(nombreMovimiento('reversa_cobro'), 'Devolución')
+})
+
+test('RF-062: turno sin conexión, abierto en el equipo, con cobros y retiros guardados (estimado)', () => {
+  const items = [
+    { tipo: 'turno_abrir', sucursal: 'CENTRO', cuentaRef: 'turno-local:1', cuerpo: { fondo_inicial_clp: 20000 }, creado: '2026-12-15T02:00:00.000Z' },
+    { tipo: 'pago', cuentaRef: 'local:1', cuerpo: { medio: 'efectivo', monto_clp: 10000 }, aplicado: 4400 },
+    { tipo: 'pago', cuentaRef: 'CTA-1', cuerpo: { medio: 'tarjeta', monto_clp: 3300 } },
+    { id: 'm1', tipo: 'movimiento', cuentaRef: 'turno-local:1', cuerpo: { tipo: 'retiro', monto_clp: 5000, motivo: 'Depósito' } },
+  ]
+  const t = turnoSinConexion(null, items, 'CENTRO')
+  assert.equal(t.local, true)
+  assert.equal(t.fecha_negocio, '2026-12-14') // día en Chile, no en UTC
+  assert.equal(t.estimado, true)
+  assert.deepEqual(t.totales.por_medio_clp, { efectivo: 4400, tarjeta: 3300, transferencia: 0 })
+  assert.equal(t.totales.efectivo_esperado_clp, 20000 + 4400 - 5000)
+  assert.equal(t.movimientos.length, 1)
+  // Con el cierre guardado, ya no hay turno abierto; sin nada guardado, queda lo último del servicio.
+  assert.equal(turnoSinConexion(null, [...items, { tipo: 'turno_cierre', cuentaRef: 'turno-local:1', cuerpo: {} }], 'CENTRO'), null)
+  const base = { turno_id: 'TUR-1', fondo_inicial_clp: 1000, movimientos: [], totales: { por_medio_clp: { efectivo: 0 }, ingresos_clp: 0, egresos_clp: 0, retiros_clp: 0, efectivo_esperado_clp: 1000 } }
+  assert.deepEqual(turnoSinConexion(base, [], 'CENTRO'), base)
+  assert.equal(turnoSinConexion(null, [], 'CENTRO'), null)
 })

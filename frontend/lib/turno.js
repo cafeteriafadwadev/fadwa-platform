@@ -107,3 +107,39 @@ const MEDIOS = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Trans
 export function nombreMedio(medio) {
   return MEDIOS[medio] || medio
 }
+
+/**
+ * Turno visto sin conexión (RF-062, ADR-0018): el último estado que dio el servicio, o el turno abierto en este equipo,
+ * más los cobros y movimientos guardados. Lo que se ve es una estimación: el cuadre real lo calcula el servicio al recibir
+ * todo. Devuelve null si no hay turno abierto (o si su cierre ya quedó guardado).
+ */
+export function turnoSinConexion(base, items, sucursal, ahora = new Date()) {
+  let turno = base ? { ...base, totales: { ...base.totales, por_medio_clp: { ...base.totales.por_medio_clp } }, movimientos: [...(base.movimientos || [])] } : null
+  for (const i of items) {
+    if (i.tipo === 'turno_abrir' && i.sucursal === sucursal) {
+      const fondo = i.cuerpo.fondo_inicial_clp
+      turno = { turno_id: i.cuentaRef, local: true, abierto_por: 'este equipo (sin conexión)', abierto_en: i.creado || ahora.toISOString(),
+        fecha_negocio: new Date(i.creado || ahora).toLocaleDateString('sv-SE', { timeZone: 'America/Santiago' }), fondo_inicial_clp: fondo, movimientos: [],
+        totales: { por_medio_clp: { efectivo: 0, tarjeta: 0, transferencia: 0 }, ingresos_clp: 0, egresos_clp: 0, retiros_clp: 0,
+          efectivo_esperado_clp: fondo, recibido_sin_turno_clp: 0 } }
+    } else if (!turno) {
+      continue
+    } else if (i.tipo === 'turno_cierre' && i.cuentaRef === turno.turno_id) {
+      turno = null
+    } else if (i.tipo === 'pago') {
+      const m = i.cuerpo.medio
+      const aplicado = typeof i.aplicado === 'number' ? i.aplicado : i.cuerpo.monto_clp // sin el vuelto, si se conocía
+      turno.totales.por_medio_clp[m] = (turno.totales.por_medio_clp[m] || 0) + aplicado
+      if (m === 'efectivo') turno.totales.efectivo_esperado_clp += aplicado
+    } else if (i.tipo === 'movimiento' && i.cuentaRef === turno.turno_id) {
+      const { tipo, monto_clp: monto } = i.cuerpo
+      const campo = { ingreso: 'ingresos_clp', egreso: 'egresos_clp', retiro: 'retiros_clp' }[tipo]
+      turno.totales[campo] += monto
+      turno.totales.efectivo_esperado_clp += tipo === 'ingreso' ? monto : -monto
+      turno.movimientos.push({ movimiento_id: i.id, tipo, medio: 'efectivo', motivo: `${i.cuerpo.motivo} (guardado sin conexión)`,
+        custodio_receptor: i.cuerpo.custodio_receptor, registrado_en: i.creado, actor: 'este equipo', monto_clp: tipo === 'ingreso' ? monto : -monto })
+    }
+  }
+  if (turno && items.some((i) => ['pago', 'movimiento', 'turno_abrir'].includes(i.tipo))) turno.estimado = true
+  return turno
+}
