@@ -194,7 +194,7 @@ class Correcciones(Abastecimiento):
             " f.orden_id IN (SELECT o.id FROM ordenes_compra o WHERE o.empresa_id = f.empresa_id AND o.sucursal_id = %s) OR "
             " (f.orden_id IS NULL AND f.proveedor_id IN (SELECT r.proveedor_id FROM recepciones r WHERE r.empresa_id = f.empresa_id "
             "  AND r.sucursal_id = %s))) ORDER BY f.creado_en DESC LIMIT 100",
-            (empresa_id, datetime.combine(desde, time()), sucursal_id, sucursal_id)).fetchall()
+            (empresa_id, datetime.combine(desde, time(), lotes.ZONA), sucursal_id, sucursal_id)).fetchall()
         return {
             "recepciones": [{"recepcion_id": rid, "fecha": fecha, "proveedor": prov, "documento": guia, "linea": n,
                              "insumo_id": ins, "nombre": nom, "unidad": uni, "original": orig, "actual": act,
@@ -211,7 +211,7 @@ class Correcciones(Abastecimiento):
         actor.exigir("ver_correcciones", empresa_id, sucursal_id)
         if hasta < desde or (hasta - desde).days > 366:
             raise TransicionInvalida("elige un período de hasta un año")
-        inicio, fin = datetime.combine(desde, time()), datetime.combine(hasta + timedelta(days=1), time())
+        inicio, fin = datetime.combine(desde, time(), lotes.ZONA), datetime.combine(hasta + timedelta(days=1), time(), lotes.ZONA)
         filas = self.c.execute(
             "SELECT 'cantidad', c.id, c.creado_en, COALESCE(u.nombre, c.actor), c.motivo, i.nombre, i.unidad, c.anterior, c.nueva, "
             " (SELECT COALESCE(sum(k.cantidad), 0) FROM movimientos_kardex k WHERE k.empresa_id = c.empresa_id AND k.correccion_id = c.id), "
