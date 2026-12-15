@@ -187,3 +187,49 @@ def test_suscripcion_al_telefono_por_http(clientes):
                                                              "expirationTime": None})
     assert r.status_code == 200 and r.json() == {"activo": True}
     assert caja.post("/cafeteria/avisos/push/baja", json={"endpoint": "https://fcm.googleapis.com/fcm/send/z"}).json() == {"activo": False}
+
+
+@pytest.mark.rf("RF-062", "CP-06.03", "RF-040")
+def test_caja_sin_internet_llega_despues_con_su_hora_y_su_dia(clientes):
+    """Gerencia (2026-12-14): todo en la caja se puede hacer sin internet. Lo guardado llega después con la hora en que se hizo."""
+    from datetime import datetime, timedelta
+
+    from servicio.cafeteria import lotes
+
+    caja = clientes["cajera-b"]
+    with psycopg.connect(clientes["url"], autocommit=True) as c:  # local propio de este caso: sin turnos de otras pruebas
+        c.execute("INSERT INTO sucursales (empresa_id, id, unidad_id, nombre, pos_habilitado) VALUES (%s, 'C', 'CAFETERIA', 'Local C', true)", (EMP,))
+        c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) SELECT id, %s, 'C', 'caja' FROM usuarios WHERE nombre = 'cajera-b'", (EMP,))
+        c.execute("INSERT INTO carta_sucursal SELECT empresa_id, 'C', producto_id, version, disponible FROM carta_sucursal WHERE sucursal_id = 'B'")
+    ayer = datetime.combine(lotes.hoy() - timedelta(days=1), datetime.min.time(), lotes.ZONA).replace(hour=21)
+    abrir = {"fondo_inicial_clp": 10000}
+    # Hora inválida, sin zona, adelantada o de hace más de 72 horas: 422 y nada queda registrado.
+    for malo in ("ayer", "2026-12-14T10:00:00", (datetime.now(lotes.ZONA) + timedelta(hours=1)).isoformat(),
+                 (datetime.now(lotes.ZONA) - timedelta(days=4)).isoformat()):
+        r = caja.post("/cafeteria/caja/C/turnos", json=abrir, headers={**h(), "X-Ocurrido-En": malo})
+        assert r.status_code == 422 and r.json()["detail"]["codigo"] == "hora_sin_conexion", (malo, r.text)
+    assert caja.get("/cafeteria/caja/C/estado").json()["turno"] is None
+    # Turno abierto anoche sin internet: queda en el día de ayer aunque llegue hoy; el reintento no duplica.
+    clave = h()
+    r1, r2 = (caja.post("/cafeteria/caja/C/turnos", json=abrir, headers={**clave, "X-Ocurrido-En": ayer.isoformat()}) for _ in range(2))
+    assert r1.status_code == 200 and r1.json() == r2.json(), r1.text
+    turno = r1.json()["turno_id"]
+    assert r1.json()["fecha_negocio"] == ayer.date().isoformat()
+    # El cobro y el cierre hechos sin internet también llegan con su hora.
+    cuenta = caja.post("/cafeteria/cuentas", json={"sucursal_id": "C", "modalidad": "ordinaria", "responsable": "Ana"},
+                       headers={**h(), "X-Ocurrido-En": (ayer + timedelta(minutes=5)).isoformat()}).json()["cuenta_id"]
+    caja.post(f"/cafeteria/cuentas/{cuenta}/lineas", json={"items": [{"producto_id": "cafe", "cantidad": 1}]},
+              headers={**h(), "X-Ocurrido-En": (ayer + timedelta(minutes=6)).isoformat()})
+    pago = caja.post(f"/cafeteria/cuentas/{cuenta}/pagos", json={"medio": "efectivo", "monto_clp": 4000, "referencia_externa": "EF-sin-red"},
+                     headers={**h(), "X-Ocurrido-En": (ayer + timedelta(minutes=7)).isoformat()})
+    assert pago.status_code == 200, pago.text
+    cierre = caja.post(f"/cafeteria/caja/turnos/{turno}/cierre", json={"arqueo": {"10000": 1, "2000": 2}},
+                       headers={**h(), "X-Ocurrido-En": (ayer + timedelta(hours=1)).isoformat()})
+    assert cierre.status_code == 200 and cierre.json()["diferencia_clp"] == 0, cierre.text
+    with psycopg.connect(clientes["url"]) as c:
+        marcas = c.execute("SELECT accion, datos->>'sin_conexion', datos->>'ocurrido_en' FROM auditoria_operaciones "
+                           "WHERE sucursal_id = 'C' ORDER BY id").fetchall()
+    assert {m[0] for m in marcas} >= {"abrir_turno", "pago_confirmado", "cerrar_turno"}
+    assert all(m[1] == "true" and m[2] for m in marcas if m[0] in ("abrir_turno", "pago_confirmado", "cerrar_turno"))
+    est = caja.get("/cafeteria/caja/C/estado").json()
+    assert est["turno"] is None, (turno, est["turno"], cierre.json().get("estado"))

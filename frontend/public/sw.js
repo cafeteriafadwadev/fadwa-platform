@@ -1,7 +1,40 @@
-// Service worker de Fadwa: solo muestra los avisos que llegan al teléfono y abre su pantalla al tocarlos.
-// No guarda páginas ni datos (sin modo sin conexión): la información siempre viene del sistema.
+// Service worker de Fadwa: muestra los avisos que llegan al teléfono y abre su pantalla al tocarlos, y guarda la
+// «cáscara» de las pantallas (código y estilos, nunca datos) para que la caja abra aunque no haya internet (RF-062, ADR-0018).
+// Lo que viene del sistema (/api) nunca se guarda aquí: los datos sin conexión los maneja la pantalla, en el equipo.
+const CASCARA = 'fadwa-cascara-v1'
+
 self.addEventListener('install', () => self.skipWaiting())
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const nombre of await caches.keys()) if (nombre.startsWith('fadwa-cascara-') && nombre !== CASCARA) await caches.delete(nombre)
+  await self.clients.claim()
+})()))
+
+self.addEventListener('fetch', (evento) => {
+  const pedido = evento.request
+  if (pedido.method !== 'GET') return
+  const url = new URL(pedido.url)
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return
+  if (url.pathname.startsWith('/_next/static/')) {
+    // Archivos con nombre único por versión: si ya está guardado, sirve; si no, se pide y se guarda.
+    evento.respondWith(caches.open(CASCARA).then(async (c) => (await c.match(pedido)) || guardar(c, pedido, await fetch(pedido))))
+  } else if (pedido.mode === 'navigate') {
+    // Pantallas: siempre del sistema si hay red; sin red, la última copia guardada de esa pantalla.
+    evento.respondWith(caches.open(CASCARA).then(async (c) => {
+      try {
+        return guardar(c, url.pathname, await fetch(pedido))
+      } catch (e) {
+        const copia = await c.match(url.pathname)
+        if (copia) return copia
+        throw e
+      }
+    }))
+  }
+})
+
+function guardar(cache, clave, respuesta) {
+  if (respuesta.ok && respuesta.type === 'basic' && !respuesta.redirected) cache.put(clave, respuesta.clone())
+  return respuesta
+}
 
 function enlaceInterno(enlace) {
   return typeof enlace === 'string' && /^\/[a-z0-9/_-]*$/i.test(enlace) ? enlace : '/'

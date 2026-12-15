@@ -6,38 +6,60 @@ import { pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
 import {
   DENOMINACIONES, cuerpoCierre, cuerpoMovimiento, montoEntero, nombreMedio, nombreMovimiento,
-  problemasApertura, problemasCierre, problemasMovimiento, totalConteo,
+  problemasApertura, problemasCierre, problemasMovimiento, totalConteo, turnoSinConexion,
 } from '../../lib/turno.js'
 
 const BASE = '/cafeteria/caja'
 
 // Pestaña «Turno» de la caja (Incremento 3, RF-040): apertura con fondo, movimientos,
 // arqueo y cierre con cuadratura. Lo esperado y las diferencias los calcula el servicio.
-export function Turno({ sucursal, roles }) {
+// Sin internet (RF-062, ADR-0018) todo sigue: abrir, movimientos y cierre quedan guardados en el equipo y se
+// envían al volver la conexión; mientras tanto se ve una estimación y el cuadre real lo hace el servicio al recibirlos.
+export function Turno({ sucursal, roles, cola, enCola, refrescarCola }) {
   const [estado, setEstado] = useState(null)
   const [cerrado, setCerrado] = useState(null)
   const [aviso, setAviso] = useState({ tipo: '', texto: '' })
+  const [sinRed, setSinRed] = useState(false)
   const opera = roles.includes('caja') || roles.includes('administracion')
+  const memo = `fadwa-turno:${sucursal}`
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
     try {
       const r = await api(`${BASE}/${sucursal}/estado`)
-      if (r.estado === 200) setEstado(r.datos)
+      if (r.estado === 200) { setEstado(r.datos); setSinRed(false); window.localStorage.setItem(memo, JSON.stringify(r.datos)) }
       else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
     } catch (e) {
-      if (e instanceof ApiCaida) setAviso({ tipo: 'error', texto: 'Sin conexión: la caja no se puede abrir ni cerrar sin internet.' })
+      if (!(e instanceof ApiCaida)) return
+      setSinRed(true)
+      const copia = JSON.parse(window.localStorage.getItem(memo) || 'null')
+      setEstado(copia || { turno: null, denominaciones: DENOMINACIONES, dia_cerrado: false })
     }
-  }, [sucursal])
+  }, [sucursal, memo])
 
   useEffect(() => { cargar() }, [cargar])
+  // Cuando lo guardado termina de enviarse, se vuelve a pedir el estado real.
+  const pendientes = enCola ? enCola.pendientes.length : 0
+  useEffect(() => {
+    if (pendientes > 0) return
+    cargar()
+    setAviso((a) => (a.texto.includes('guardado') ? { tipo: '', texto: '' } : a))
+  }, [pendientes, cargar])
 
-  /** Envía un comando idempotente; recarga y devuelve los datos si el servicio lo aceptó. */
-  async function ejecutar(intencion, ruta, cuerpo, exito) {
+  /** Envía un comando idempotente; recarga y devuelve los datos si el servicio lo aceptó.
+   *  guardar(clave): si no hay conexión, guarda la acción en el equipo con la misma clave (no se duplica). */
+  async function ejecutar(intencion, ruta, cuerpo, exito, guardar) {
     let r
     try {
       r = await accion(intencion, ruta, cuerpo)
-    } catch {
+    } catch (e) {
+      if (guardar && cola && e instanceof ApiCaida) {
+        guardar(e.clave)
+        refrescarCola()
+        setSinRed(true)
+        setAviso({ tipo: 'ok', texto: `${exito.replace(/\.$/, '')} sin conexión: quedó guardado en este equipo y se enviará al volver internet.` })
+        return { guardado: true }
+      }
       setAviso({ tipo: 'error', texto: 'Sin conexión: no se registró. Reintenta; no se duplicará.' })
       return null
     }
@@ -51,15 +73,34 @@ export function Turno({ sucursal, roles }) {
   }
 
   if (!estado) return aviso.texto ? <div className={`aviso ${aviso.tipo}`} role="alert">{aviso.texto}</div> : <p className="chico">Cargando…</p>
-  const turno = estado.turno
+  const guardado = enCola ? enCola.pendientes : []
+  const turno = turnoSinConexion(estado.turno, guardado, sucursal)
+  // Turno a usar en lo que se guarde: el del servicio o la referencia local del abierto sin conexión.
+  const ref = turno && turno.turno_id
+
+  /** Con turno abierto sin conexión (o con algo ya guardado antes), se guarda directo para respetar el orden. */
+  function guardarOEnviar(intencion, ruta, cuerpo, exito, tipo) {
+    const guardar = (clave) => cola.encolar(tipo, ref, cuerpo, clave)
+    if (turno.local || guardado.length) {
+      guardar(undefined)
+      refrescarCola()
+      setAviso({ tipo: 'ok', texto: `${exito.replace(/\.$/, '')}: quedó guardado en este equipo y se enviará en orden al volver internet.` })
+      return Promise.resolve({ guardado: true })
+    }
+    return ejecutar(intencion, ruta, cuerpo, exito, guardar)
+  }
+
   return (
     <div className="bloque">
       {aviso.texto && <div className={`aviso ${aviso.tipo}`} role={aviso.tipo === 'error' ? 'alert' : 'status'}>{aviso.texto}</div>}
+      {sinRed && <p className="chico alerta">Sin conexión: puedes seguir trabajando. Lo que hagas queda guardado en este equipo y el sistema lo cuadra al volver internet.</p>}
+      {turno && turno.estimado && <p className="chico alerta">Montos estimados con lo guardado sin conexión; el sistema los confirma al recibirlo.</p>}
       {cerrado && <ResultadoCierre turno={cerrado} />}
       {!turno && estado.dia_cerrado && <p className="chico">El día de hoy está cerrado. Para abrir otro turno, Gerencia debe reabrirlo.</p>}
       {!turno && opera && !estado.dia_cerrado && (
         <Apertura estado={estado} onAbrir={async (cuerpo) => {
-          const d = await ejecutar(`turno:abrir:${sucursal}:${JSON.stringify(cuerpo)}`, `${BASE}/${sucursal}/turnos`, cuerpo, 'Caja abierta.')
+          const d = await ejecutar(`turno:abrir:${sucursal}:${JSON.stringify(cuerpo)}`, `${BASE}/${sucursal}/turnos`, cuerpo, 'Caja abierta.',
+            (clave) => cola.encolar('turno_abrir', cola.nuevoTurnoLocal(), cuerpo, clave, { sucursal }))
           if (d) setCerrado(null)
         }} />
       )}
@@ -68,12 +109,12 @@ export function Turno({ sucursal, roles }) {
         <div className="columnas">
           <Resumen turno={turno} />
           <section className="bloque">
-            {opera && <Movimiento turno={turno} onRegistrar={(cuerpo) => ejecutar(`turno:mov:${turno.turno_id}:${JSON.stringify(cuerpo)}`,
-              `${BASE}/turnos/${turno.turno_id}/movimientos`, cuerpo, `${nombreMovimiento(cuerpo.tipo)} registrado.`)} />}
+            {opera && <Movimiento turno={turno} onRegistrar={(cuerpo) => guardarOEnviar(`turno:mov:${ref}:${JSON.stringify(cuerpo)}`,
+              `${BASE}/turnos/${ref}/movimientos`, cuerpo, `${nombreMovimiento(cuerpo.tipo)} registrado.`, 'movimiento')} />}
             {opera && <Cierre turno={turno} denominaciones={estado.denominaciones || DENOMINACIONES} onCerrar={async (cuerpo) => {
-              const d = await ejecutar(`turno:cierre:${turno.turno_id}:${JSON.stringify(cuerpo)}`, `${BASE}/turnos/${turno.turno_id}/cierre`,
-                cuerpo, 'Turno cerrado.')
-              if (d) setCerrado(d)
+              const d = await guardarOEnviar(`turno:cierre:${ref}:${JSON.stringify(cuerpo)}`, `${BASE}/turnos/${ref}/cierre`,
+                cuerpo, 'Turno cerrado.', 'turno_cierre')
+              if (d && !d.guardado) setCerrado(d)
               return !!d
             }} />}
           </section>

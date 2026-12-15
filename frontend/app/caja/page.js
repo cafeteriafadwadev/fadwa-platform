@@ -6,7 +6,7 @@ import { Barra, useAmbito } from '../../lib/ambito.js'
 import { agregar, aItems, porEstacion, quitar, totalReferencia } from '../../lib/carrito.js'
 import { nombreEstacion, nombreEstado, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
-import { ColaSinConexion, esLocal } from '../../lib/cola.js'
+import { ColaSinConexion, NOMBRE_ACCION, esLocal, estimarCuenta } from '../../lib/cola.js'
 import { Turno } from './turno.js'
 
 // Caja: pestaña Venta (mesas, cuenta abierta, carta, envío a cocina y cobro) y pestaña Turno
@@ -28,11 +28,18 @@ export default function Caja() {
   const [pestana, setPestana] = useState('venta')
   const sincronizando = useRef(false)
 
-  // Cola local por usuario y sucursal (RF-062). Solo guarda productos y cantidades, nunca claves ni pagos.
+  // Cola local por usuario y sucursal (RF-062, ADR-0018). Guarda las acciones de caja hechas sin internet; nunca claves de acceso.
   useEffect(() => {
     if (!ambito || !sucursal || typeof window === 'undefined') return
     setCola(new ColaSinConexion(window.localStorage, `fadwa-cola:${ambito.usuario}:${sucursal}`))
   }, [ambito, sucursal])
+
+  // La pantalla de caja queda guardada en el equipo para abrir aunque se recargue sin internet (public/sw.js).
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {})
+    }
+  }, [])
 
   const refrescarCola = useCallback(() => {
     if (cola) setEnCola({ pendientes: cola.pendientes(), conflictos: cola.conflictos() })
@@ -66,12 +73,16 @@ export default function Caja() {
 
   const cargarCuenta = useCallback(async (id) => {
     if (!id || esLocal(id)) return setDetalle(id ? detalleLocal(id) : null)
+    const memo = `fadwa-cuenta:${id}`
     try {
       const r = await api(`/cafeteria/cuentas/${id}/detalle`)
-      if (r.estado === 200) setDetalle(r.datos)
+      if (r.estado === 200) { setDetalle(r.datos); window.localStorage.setItem(memo, JSON.stringify(r.datos)) }
       else setAviso({ tipo: 'error', texto: mensajeError(r.estado, r.datos) })
     } catch {
       setSinRed(true)
+      // Sin red: lo último que dijo el servicio de esta cuenta (ADR-0018).
+      const copia = JSON.parse(window.localStorage.getItem(memo) || 'null')
+      if (copia) setDetalle(copia)
     }
   }, [])
 
@@ -80,11 +91,12 @@ export default function Caja() {
     sincronizando.current = true // una sola sincronización a la vez en esta pestaña
     let r
     try {
-      r = await cola.sincronizar((ruta, cuerpo, clave) => api(ruta, { metodo: 'POST', cuerpo, clave }))
+      r = await cola.sincronizar((ruta, cuerpo, clave, ocurrido) => api(ruta, { metodo: 'POST', cuerpo, clave, ocurrido }))
     } finally {
       sincronizando.current = false
     }
     refrescarCola()
+    if (r.requiereIngreso) setAviso({ tipo: 'error', texto: 'Tu sesión venció: vuelve a ingresar para enviar lo guardado en este equipo. No se pierde nada.' })
     if (r.enviados) {
       setSinRed(r.pendientes > 0)
       setAviso({ tipo: r.conflictos ? 'error' : 'ok', texto: `Se enviaron ${r.enviados} acciones guardadas sin conexión.${r.conflictos ? ' Revisa los conflictos.' : ''}` })
@@ -107,6 +119,15 @@ export default function Caja() {
   async function hacer(intencion, ruta, cuerpo, exito, encolable) {
     setOcupado(true)
     setAviso(null)
+    // Si ya hay acciones guardadas sin conexión, esta se guarda detrás de ellas para que lleguen en el orden en que se hicieron.
+    if (encolable && cola && cola.pendientes().length) {
+      encolable(undefined)
+      refrescarCola()
+      setOcupado(false)
+      setAviso({ tipo: 'ok', texto: 'Quedó guardado en este equipo detrás de lo pendiente; se enviará en orden.' })
+      sincronizar().catch(() => {})
+      return { encolado: true }
+    }
     try {
       const r = await accion(intencion, ruta, cuerpo)
       if (r.estado === 200) {
@@ -139,7 +160,7 @@ export default function Caja() {
     const items = cola ? cola.pendientes().filter((i) => i.cuentaRef === ref) : []
     const unidades = items.flatMap((i, k) => i.tipo !== 'lineas' ? [] : i.cuerpo.items.map((x, n) => ({
       unidad_id: `${i.id}-${n}`, producto: (carta.find((p) => p.producto_id === x.producto_id) || {}).nombre || x.producto_id,
-      precio_clp: null, cantidad: x.cantidad,
+      precio_clp: (carta.find((p) => p.producto_id === x.producto_id) || {}).precio_clp ?? null, cantidad: x.cantidad,
       // Si después de agregarlo se pidió enviar a cocina, ya no se ofrece enviar de nuevo.
       estado: items.slice(k + 1).some((j) => j.tipo === 'comanda') ? 'guardada_envio' : 'guardada' })))
     return { id: ref, local: true, estado: 'abierta', modalidad: 'ordinaria', unidades, pagos: [], version: null,
@@ -184,17 +205,35 @@ export default function Caja() {
   async function cancelar(unidadId) {
     const motivo = window.prompt('Motivo de la cancelación')
     if (!motivo) return
-    await hacer(`cancelar:${unidadId}`, `/cafeteria/unidades/${unidadId}/cancelacion`, { motivo }, () => 'Producto cancelado.')
+    await hacer(`cancelar:${unidadId}`, `/cafeteria/unidades/${unidadId}/cancelacion`, { motivo }, () => 'Producto cancelado.',
+      (clave) => cola.encolar('cancelacion', cuentaId, { motivo }, clave, { unidad: unidadId }))
     await cargarCuenta(cuentaId)
   }
 
   async function cobrar(medio, monto, referencia) {
     const cuerpo = { medio, monto_clp: monto, referencia_externa: referencia }
+    const vuelto = vista && vista.saldo_clp !== null && medio === 'efectivo' && monto > vista.saldo_clp ? monto - vista.saldo_clp : 0
+    if (detalle.local) { // cuenta abierta sin conexión: el cobro espera junto a ella (ADR-0018)
+      cola.encolar('pago', cuentaId, cuerpo, undefined, { aplicado: monto - vuelto })
+      refrescarCola()
+      setAviso({ tipo: 'ok', texto: `Cobro guardado sin conexión.${vuelto ? ` Vuelto estimado: ${pesos(vuelto)}.` : ''} Se enviará al volver internet.` })
+      return true
+    }
     const r = await hacer(`pago:${cuentaId}:${medio}:${monto}:${referencia}`, `/cafeteria/cuentas/${cuentaId}/pagos`, cuerpo,
-      (d) => (d.cambio_clp ? `Pago registrado. Vuelto: ${pesos(d.cambio_clp)}` : 'Pago registrado.'))
+      (d) => (d.cambio_clp ? `Pago registrado. Vuelto: ${pesos(d.cambio_clp)}` : 'Pago registrado.'),
+      (clave) => cola.encolar('pago', cuentaId, cuerpo, clave, { aplicado: monto - vuelto }))
+    if (r && r.encolado && vuelto) setAviso({ tipo: 'ok', texto: `Sin conexión: el cobro quedó guardado. Vuelto estimado: ${pesos(vuelto)}.` })
     await cargarCuenta(cuentaId)
     return r !== null
   }
+
+  // Lo guardado sin conexión para esta cuenta cambia lo que se muestra: total y saldo estimados (ADR-0018).
+  const guardadoCuenta = enCola.pendientes.filter((i) => i.cuentaRef === cuentaId)
+  const vista = detalle && (detalle.local || guardadoCuenta.length)
+    ? { ...detalle, ...estimarCuenta(detalle, guardadoCuenta, carta), estimado: true,
+        pagos: [...detalle.pagos, ...guardadoCuenta.filter((i) => i.tipo === 'pago').map((i) => ({
+          pago_id: i.id, medio: i.cuerpo.medio, estado: 'guardado sin conexión', aplicado_clp: i.cuerpo.monto_clp, cambio_clp: 0 }))] }
+    : detalle
 
   // Mesa abierta sin conexión: se muestra ocupada y lleva a su cuenta local (evita abrirla dos veces).
   const localDeMesa = (m) => (enCola.pendientes.find((i) => i.tipo === 'abrir' && i.cuerpo.mesa_id === m.mesa_id) || {}).cuentaRef
@@ -219,7 +258,7 @@ export default function Caja() {
               onClick={() => { setPestana(id); setAviso(null) }}>{nombre}</button>
           ))}
         </div>
-        {pestana === 'turno' && ambito && <Turno sucursal={sucursal} roles={ambito.roles} />}
+        {pestana === 'turno' && ambito && <Turno sucursal={sucursal} roles={ambito.roles} cola={cola} enCola={enCola} refrescarCola={refrescarCola} />}
         {pestana === 'venta' && <div className="columnas">
           <section className="panel">
             <h2>Mesas</h2>
@@ -247,8 +286,8 @@ export default function Caja() {
             <NuevaSinMesa onAbrir={abrirCuenta} ocupado={ocupado} enLinea={!!ambito && ambito.roles.includes('administracion')} />
           </section>
 
-          {detalle ? (
-            <Cuenta detalle={detalle} carta={carta} carrito={carrito} ocupado={ocupado}
+          {vista ? (
+            <Cuenta detalle={vista} carta={carta} carrito={carrito} ocupado={ocupado}
               onSumar={(p) => setCarrito((c) => agregar(c, p))} onRestar={(id) => setCarrito((c) => quitar(c, id))}
               onAgregar={agregarALaCuenta} onEnviar={enviarACocina} onCancelar={cancelar} onCobrar={cobrar} />
           ) : (
@@ -282,9 +321,10 @@ function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar
     <section className="panel" style={{ display: 'grid', gap: '1rem' }}>
       <div className="fila" style={{ justifyContent: 'space-between' }}>
         <h2>Cuenta {detalle.modalidad === 'virtual' ? 'en línea' : ''}</h2>
-        <span className="total">Saldo {pesos(detalle.saldo_clp)}</span>
+        <span className="total">Saldo {pesos(detalle.saldo_clp)}{detalle.estimado ? ' (estimado)' : ''}</span>
       </div>
       <p className="chico">Total {pesos(detalle.total_clp)} · Pagado {pesos(detalle.pagado_clp)} · Estado: {detalle.estado}</p>
+      {detalle.estimado && <p className="chico alerta">Hay acciones guardadas sin conexión: los montos son una estimación con los últimos precios conocidos. Al volver internet, el sistema los confirma.</p>}
 
       <ul className="lista">
         {detalle.unidades.map((u) => (
@@ -330,9 +370,7 @@ function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar
               </div>
             </div>
           )}
-          {detalle.local
-            ? <p className="chico">Cuenta abierta sin conexión. Se podrá cobrar cuando vuelva internet y el sistema la confirme.</p>
-            : <Cobro saldo={detalle.saldo_clp} ocupado={ocupado} onCobrar={onCobrar} />}
+          <Cobro saldo={detalle.saldo_clp} ocupado={ocupado} onCobrar={onCobrar} />
         </>
       )}
 
@@ -359,8 +397,8 @@ function Cobro({ saldo, ocupado, onCobrar }) {
   const [referencia, setReferencia] = useState('')
   // Referencia del efectivo fija hasta que el pago se registre: un reintento no crea otro pago.
   const [refEfectivo, setRefEfectivo] = useState(() => `EF-${globalThis.crypto.randomUUID()}`)
-  if (saldo <= 0) return null
-  const valor = monto === '' ? saldo : Number(monto)
+  if (saldo !== null && saldo <= 0) return null
+  const valor = monto === '' ? saldo : Number(monto) // con saldo desconocido hay que escribir el monto
   const necesitaRef = medio !== 'efectivo'
   return (
     <form className="panel" style={{ display: 'grid', gap: '.6rem' }}
@@ -376,7 +414,7 @@ function Cobro({ saldo, ocupado, onCobrar }) {
           <button type="button" key={m} className={m === medio ? 'primario' : ''} onClick={() => setMedio(m)}>{m[0].toUpperCase() + m.slice(1)}</button>
         ))}
       </div>
-      <label>Monto recibido (vacío = saldo {pesos(saldo)})
+      <label>{saldo === null ? 'Monto recibido (el total no se conoce sin conexión: escríbelo)' : `Monto recibido (vacío = saldo ${pesos(saldo)})`}
         <input inputMode="numeric" value={monto} onChange={(e) => setMonto(e.target.value.replace(/\D/g, ''))} />
       </label>
       {necesitaRef && (
@@ -403,7 +441,7 @@ function EstadoConexion({ sinRed, enCola, onSincronizar, onDescartar }) {
           <ul className="lista">
             {enCola.conflictos.map((c) => (
               <li key={c.id}>
-                <span>{c.tipo === 'abrir' ? 'Abrir cuenta' : c.tipo === 'lineas' ? 'Agregar productos' : 'Enviar a cocina'}: {c.motivo || mensajeError(c.estado, c.datos)}</span>
+                <span>{NOMBRE_ACCION[c.tipo] || c.tipo}: {c.motivo || mensajeError(c.estado, c.datos)}</span>
                 <button onClick={() => onDescartar(c.id)}>Entendido</button>
               </li>
             ))}

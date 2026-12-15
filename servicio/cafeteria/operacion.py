@@ -25,7 +25,7 @@ from decimal import Decimal
 
 from .. import idempotencia
 from ..core.permisos import Actor, Denegado, NoEncontrado
-from . import asientos_caja, lotes
+from . import asientos_caja, lotes, sin_conexion
 
 MEDIOS = ("efectivo", "tarjeta", "transferencia")
 
@@ -62,7 +62,7 @@ class Nucleo:
             "INSERT INTO auditoria_operaciones (empresa_id, sucursal_id, actor, accion, entidad, entidad_id, motivo, datos) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
             (empresa_id, sucursal_id, actor.usuario_id, accion, entidad, entidad_id, motivo,
-             json.dumps(datos or {}, ensure_ascii=False, default=str)),
+             json.dumps(sin_conexion.anotar(datos), ensure_ascii=False, default=str)),
         )
 
     def _evento(self, empresa_id, tipo, agregado_id, correlacion, carga):

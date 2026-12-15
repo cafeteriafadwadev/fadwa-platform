@@ -12,10 +12,12 @@ export function urlApi(ruta) {
 
 const pendientes = new ClavesPendientes()
 
-export async function api(ruta, { metodo = 'GET', cuerpo, clave } = {}) {
+/** ocurrido: hora ISO en que se hizo la acción, si se guardó sin conexión y se envía después (RF-062, ADR-0018). */
+export async function api(ruta, { metodo = 'GET', cuerpo, clave, ocurrido } = {}) {
   const cabeceras = {}
   if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json'
   if (clave) cabeceras['Idempotency-Key'] = clave
+  if (ocurrido) cabeceras['X-Ocurrido-En'] = ocurrido
   let respuesta
   try {
     respuesta = await fetch(BASE + ruta, {

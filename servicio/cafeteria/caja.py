@@ -19,7 +19,7 @@ from datetime import date, datetime, time, timedelta
 from psycopg.types.json import Json
 
 from ..core.permisos import Actor, Denegado, NoEncontrado
-from . import asientos_caja, lotes
+from . import asientos_caja, lotes, sin_conexion
 from .operacion import Nucleo, TransicionInvalida
 
 # Billetes y monedas de curso legal en Chile (Banco Central). No es dato de operación del local.
@@ -209,7 +209,9 @@ class Caja(Nucleo):
                            (f"{empresa_id}|{sucursal_id}|{caja}",))
             if self._abierto(empresa_id, sucursal_id, caja) is not None:
                 raise TransicionInvalida("ya hay un turno abierto en esta caja: ciérralo antes de abrir otro")
-            if self._ultimo_dia(empresa_id, sucursal_id, lotes.hoy())["estado"] == "cerrado":
+            # RF-062: un turno abierto sin internet queda en el día en que se abrió, aunque llegue después.
+            dia = sin_conexion.fecha_operacion()
+            if self._ultimo_dia(empresa_id, sucursal_id, dia)["estado"] == "cerrado":
                 raise TransicionInvalida("el día de hoy ya se cerró en esta sucursal: Gerencia debe reabrirlo para abrir otro turno")
             pendiente = self._entrega_pendiente(empresa_id, sucursal_id, caja)
             diferencia = None
@@ -222,7 +224,7 @@ class Caja(Nucleo):
             self.c.execute(
                 "INSERT INTO caja_turnos (empresa_id, id, sucursal_id, caja, fecha_negocio, abierto_por, fondo_inicial_clp, "
                 "recibido_de_turno_id, diferencia_recepcion_clp, nota_apertura) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (empresa_id, turno_id, sucursal_id, caja, lotes.hoy(), actor.usuario_id, fondo,
+                (empresa_id, turno_id, sucursal_id, caja, dia, actor.usuario_id, fondo,
                  pendiente["turno_id"] if pendiente else None, diferencia, nota),
             )
             self._auditar(actor, empresa_id, sucursal_id, "abrir_turno", "caja_turno", turno_id, nota or "",

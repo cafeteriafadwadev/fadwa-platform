@@ -166,6 +166,24 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
         return await call_next(request)
 
     @app.middleware("http")
+    async def hora_sin_conexion(request, call_next):
+        """RF-062 (ADR-0018): una acción de caja hecha sin internet llega con la hora en que se hizo."""
+        from .cafeteria import sin_conexion
+
+        texto = request.headers.get(sin_conexion.CABECERA)
+        if not texto or request.method != "POST":
+            return await call_next(request)
+        try:
+            cuando = sin_conexion.leer(texto)
+        except sin_conexion.HoraInvalida as error:
+            return JSONResponse(status_code=422, content={"detail": {"codigo": "hora_sin_conexion", "detalle": str(error)}})
+        marca = sin_conexion.OCURRIDO.set(cuando)
+        try:
+            return await call_next(request)
+        finally:
+            sin_conexion.OCURRIDO.reset(marca)
+
+    @app.middleware("http")
     async def cabeceras_seguras(request, call_next):
         respuesta = await call_next(request)
         respuesta.headers["X-Content-Type-Options"] = "nosniff"
