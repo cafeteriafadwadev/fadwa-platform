@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
 import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo, precioVisible, contenidoInsumo, problemaPrecio, TIPOS_TEMPERATURA, rangoTemperatura } from '../lib/bodega.js'
+import { textoCambio, edicionEncargo, revisionEncargo } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -167,4 +168,19 @@ test('VT-07: rangos sugeridos por tipo de alimento (por confirmar)', () => {
   assert.deepEqual(rangoTemperatura('caliente'), { minimo_c: '65', maximo_c: '100' })
   assert.equal(rangoTemperatura('otro'), null)
   for (const t of TIPOS_TEMPERATURA) assert.ok(t.minimo < t.maximo, t.id)
+})
+
+test('RF-076: revisión de un encargo, solo cantidad y proveedor, con motivo y versión', () => {
+  const encargo = { version: 1, proveedor_id: null, lineas: [
+    { insumo_id: 'leche', insumo: 'Leche', cantidad: '10' }, { insumo_id: 'pan', insumo: 'Pan', cantidad: '20' }] }
+  const ed = edicionEncargo(encargo)
+  assert.deepEqual(ed, { leche: { cantidad: '10', destino: '' }, pan: { cantidad: '20', destino: '' } })
+  assert.deepEqual(revisionEncargo(encargo, ed, 'nada').problemas, ['No hay cambios: cambia una cantidad o un proveedor.', 'Explica el cambio (mínimo 5 caracteres).'])
+  const r = revisionEncargo(encargo, { ...ed, leche: { cantidad: '12', destino: '' }, pan: { cantidad: '20', destino: 'PRV-1' } }, ' más clientes ')
+  assert.deepEqual(r.problemas, [])
+  assert.deepEqual(r.cuerpo, { lineas: [{ insumo_id: 'leche', cantidad: 12 }, { insumo_id: 'pan', cantidad: 20, proveedor_id: 'PRV-1' }],
+    motivo: 'más clientes', version_esperada: 1 })
+  assert.match(revisionEncargo(encargo, { ...ed, leche: { cantidad: '0', destino: '' } }, 'motivo largo').problemas[0], /mayor que cero/)
+  assert.equal(textoCambio({ insumo: 'Leche', unidad: 'ml', cantidad: ['10', '12'], destino: ['Encargado de compras', 'Verdulería'] }),
+    'Leche: 10 → 12 · Encargado de compras → Verdulería')
 })

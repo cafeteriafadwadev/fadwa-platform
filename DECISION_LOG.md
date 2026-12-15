@@ -232,3 +232,13 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Estado: PROPUESTO, implementado en main (TESTED, sin ACCEPTED). Detalle en `docs/adr/ADR-0020-qr-mesa-firmado-y-pin.md`.
 - Decisión: la mesa solo entra con un token firmado (HMAC, caducidad, época rotable) más un PIN de 4 dígitos; 5 fallos bloquean la mesa 10 min; una mesa con cuenta abierta no recibe otra por QR; caja, administración y gerencia cierran el canal. El id de mesa en claro deja de existir. Delivery es un canal aparte.
 - Pendiente de Gerencia: parámetros (vigencia, bloqueo), sumar pedidos QR a la cuenta abierta y PIN con display que rote.
+
+## ADR-0021 · Encargos de compra versionados y perfil de Enrique
+
+- Estado: PROPUESTO (RF-076, D-07, D-08, CP-C01.03; decisión de Gerencia del 2026-12-02). D-11 (correo de compras) sigue abierto: el correo de Enrique queda en blanco hasta que Gerencia lo entregue (2026-12-14).
+- Una autorización del administrador del local reparte lo pedido en encargos vinculados (`autorizacion_id`): una orden directa por proveedor y un pedido al encargado de compras, que lo ve en su perfil («Pedidos recibidos»).
+- Desde la cafetería, con el permiso `revisar_encargo` (Administración del local), se cambia la cantidad y el proveedor de cada línea mientras el encargo no empieza a llegar. No pide otra aprobación. Agregar o quitar insumos, o cambiar precios, sigue el flujo vigente (un pedido nuevo).
+- Las líneas autorizadas no se editan: cada cambio crea la versión siguiente del encargo, que reemplaza a la anterior, y deja una revisión de solo inserción (`encargo_revisiones`: quién, cuándo, motivo y qué cambió). Una línea que cambia de proveedor pasa a la versión siguiente del encargo vigente de ese proveedor en la misma autorización, o a uno nuevo. Si un encargo queda sin líneas, la orden se cancela con el motivo. Al pasar a otro proveedor, el precio pactado no se copia.
+- La versión reemplazada ya no se puede recibir ni volver a cambiar; cambiar una versión exige su número (`version_esperada`), y el reintento con la misma clave no duplica nada.
+- Aviso al destinatario: Enrique recibe un aviso en la plataforma (y al teléfono, si lo activó) con lo que cambió; contabilidad (finanzas) también. Para el proveedor queda el evento `orden_revisada` en la bandeja de salida, marcado «pendiente: correo de compras por definir (D-11)»: el envío por correo es una integración futura.
+- Reversión: `servicio/migraciones/reversiones/0123_cafeteria_encargos_versionados.sql`, probada.

@@ -240,3 +240,32 @@ export function rangoTemperatura(tipo) {
   const t = TIPOS_TEMPERATURA.find((x) => x.id === tipo)
   return t ? { minimo_c: String(t.minimo), maximo_c: String(t.maximo) } : null
 }
+
+// ------------------------------------------------------------------ encargos versionados (RF-076, ADR-0021)
+/** «Leche: 10 → 12 · Encargado de compras → Verdulería», para mostrar una revisión. Las cantidades son unidades de compra. */
+export function textoCambio(c) {
+  const partes = []
+  if (c.cantidad) partes.push(`${c.cantidad[0]} → ${c.cantidad[1]}`)
+  if (c.destino) partes.push(`${c.destino[0]} → ${c.destino[1]}`)
+  return `${c.insumo}: ${partes.join(' · ')}`
+}
+
+/** Edición inicial de un encargo: cantidad y destino actuales de cada línea ('' = encargado de compras). */
+export function edicionEncargo(encargo) {
+  return Object.fromEntries(encargo.lineas.map((l) => [l.insumo_id, { cantidad: String(Number(l.cantidad)), destino: encargo.proveedor_id || '' }]))
+}
+
+/** Cuerpo para el servicio y lo que falta corregir antes de enviarlo. */
+export function revisionEncargo(encargo, edicion, motivo) {
+  const problemas = []
+  const lineas = encargo.lineas.map((l) => {
+    const e = edicion[l.insumo_id] || {}
+    const cantidad = Number(String(e.cantidad ?? '').replace(',', '.'))
+    if (!Number.isFinite(cantidad) || cantidad <= 0) problemas.push(`${l.insumo}: la cantidad debe ser mayor que cero.`)
+    return { insumo_id: l.insumo_id, cantidad, ...(e.destino ? { proveedor_id: e.destino } : {}) }
+  })
+  const cambia = encargo.lineas.some((l, n) => Number(l.cantidad) !== lineas[n].cantidad || (encargo.proveedor_id || '') !== (lineas[n].proveedor_id || ''))
+  if (!cambia) problemas.push('No hay cambios: cambia una cantidad o un proveedor.')
+  if ((motivo || '').trim().length < 5) problemas.push('Explica el cambio (mínimo 5 caracteres).')
+  return { cuerpo: { lineas, motivo: (motivo || '').trim(), version_esperada: encargo.version }, problemas }
+}
