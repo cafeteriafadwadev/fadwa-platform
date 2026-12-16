@@ -48,3 +48,16 @@ Hay un token compartido entre landing y platform. Un cambio incompatible del con
 - **Pendiente:** aprobación de dos personas para publicar (decisión de negocio, no inventada aquí), pantalla de pedido por QR/mesa,
   push de estado, y activación en staging (`PUBLIC_API_TOKEN`) por decisión explícita.
 - **CI:** `pytest.ini` no incluía `servicio/public/tests`; ahora sí.
+
+### Cumplido vs pendiente (2026-12-16)
+
+| Fase | Estado |
+|---|---|
+| 1 lectura `catalog/categories/availability` + ETag/304 | Cumplida, TESTED |
+| 2 revisión publicada inmutable + `publicar_catalogo_publico` | Cumplida, TESTED |
+| 3 `POST/GET /orders` en el núcleo real | Cumplida, TESTED; falta pantalla QR/mesa y push |
+| 4 contrato fijado en landing + fixtures | Cumplida (fixtures a mano) |
+| `promotions`, `events` | Pendiente, requieren aprobación de contenido |
+| Aprobación de dos personas para publicar | Pendiente, decisión de negocio |
+| Getnet, SII, Nubox, Previred (RF-041 a RF-045) | Fuera de alcance: BLOCKED por VT-01 a VT-05; no hay adapter real |
+| Activación en staging (`MENU_SOURCE=platform`, `ORDERS_ENABLED=1`) | Sin hacer; requiere decisión explícita |
