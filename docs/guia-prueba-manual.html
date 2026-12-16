@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fadwa · Cómo funciona y cómo probarlo a mano</title>
+<style>
+  body{font:16px/1.55 system-ui,Segoe UI,sans-serif;max-width:1180px;margin:0 auto;padding:24px;color:#362114;background:#f8f4eb}
+  h1{font-size:28px;margin:0 0 4px} h2{margin:34px 0 10px;border-top:1px solid #dfd8ca;padding-top:20px}
+  .sub{color:#746557;margin:0 0 20px}
+  .diagrama{background:#fffdf7;border:1px solid #dfd8ca;border-radius:6px;padding:14px;overflow-x:auto}
+  table{border-collapse:collapse;width:100%;background:#fffdf7} th,td{border:1px solid #dfd8ca;padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#e4eeea} code{background:#efe9dc;padding:1px 5px;border-radius:3px;font-size:.92em}
+  .ok{color:#1e6b46;font-weight:600} .no{color:#963e32;font-weight:600}
+  .caja{background:#fff;border-left:4px solid #307f80;padding:10px 14px;margin:10px 0}
+  ol li{margin:6px 0}
+</style>
+</head>
+<body>
+<h1>Fadwa · cómo funciona el pedido público</h1>
+<p class="sub">Un solo diagrama, de arriba hacia abajo: quién hace qué, en qué pantalla y en qué orden. Los números ① a ⑫ coinciden con la lista de pruebas de abajo.</p>
+
+<div class="diagrama">
+<pre class="mermaid">
+sequenceDiagram
+  actor C as CLIENTE<br/>landing :8080
+  participant P as PLATFORM<br/>api :8000
+  actor K as COCINA<br/>:3001/cocina
+  actor J as CAJA<br/>:3001/caja
+  actor G as GERENCIA<br/>comando (sin pantalla)
+
+  Note over G,P: Preparación de la carta
+  G->>P: ⑫ Cambia un precio. Caja y cocina lo usan al instante
+  G->>P: Publica la revisión. Recién ahí cambia lo que ve el cliente
+
+  Note over C,P: El cliente pide
+  C->>P: ①② Abre carta.html?mesa=M2 y pide la carta
+  P-->>C: Carta de la revisión publicada. Sin costos ni stock
+  C->>C: ③ Agrega productos y escribe su nombre
+  C->>P: ④ Enviar pedido con clave única
+  alt Pedido válido
+    P->>P: Precio de la revisión, mesa de la sucursal, crea cuenta y comanda
+    P-->>C: ⑤ Recibido. Total y código
+    P->>K: Ticket en Barra y Cocina con el nombre de la mesa
+  else Producto o mesa no válidos, clave repetida o platform caído
+    P-->>C: 422 no disponible, 409 clave usada con otro pedido, 503 no se guarda nada
+  end
+
+  Note over K,C: La cocina prepara y el cliente lo ve solo
+  K->>P: ⑦⑧ Pulsa Listo en cada línea
+  P-->>C: ⑥ En pantalla: Listo para retirar
+  K->>P: ⑨ Pulsa Entregado
+  P-->>C: ⑥ En pantalla: Entregado
+
+  Note over J,P: Se cobra en el local
+  J->>P: ⑩ Abre la ficha de la mesa y ve el saldo
+  J->>P: ⑪ Cobra en Efectivo
+  P-->>J: Cuenta liquidada y salida de inventario
+</pre>
+</div>
+
+<h2>Antes de empezar</h2>
+<div class="caja">
+Los tres servicios ya están corriendo. Compruébalo abriendo: <code>http://127.0.0.1:8080/api/config</code> debe decir <code>{"ordersEnabled": true}</code>.<br>
+Usuarios: <code>cajera</code>, <code>cocina</code>, <code>bodega</code>, <code>administra</code>, <code>compras</code>, <code>gerente</code>, <code>supervisora</code>. La clave es <code>DEMO_CLAVE</code> del archivo <code>.env</code> de la carpeta Fadwa.<br>
+Mesas libres para probar: <code>M2</code>, <code>M4</code> a <code>M8</code>. La mesa 3 tiene cuentas viejas de mis pruebas.
+</div>
+
+<h2>Prueba manual paso a paso</h2>
+<table>
+<tr><th>#</th><th>Qué haces</th><th>Dónde</th><th>Qué debes ver</th></tr>
+<tr><td>①②</td><td>Abre la carta con una mesa libre en la dirección</td><td><code>http://127.0.0.1:8080/carta.html?mesa=M2</code></td><td>La carta con 6 productos y un botón <b>Agregar</b> en cada uno.</td></tr>
+<tr><td>③</td><td>Agrega 2 Espresso y 1 Sándwich de pollo. Escribe un nombre.</td><td>Landing</td><td>Un panel «Tu pedido · 3 productos · mesa M2». <b>No muestra un total</b>: el total lo calcula el servidor.</td></tr>
+<tr><td>④⑤</td><td>Pulsa <b>Enviar pedido</b></td><td>Landing</td><td>«¡Recibimos tu pedido!», <b>Total $10.300</b>, «Pagas en el local» y un código. La dirección cambia a <code>#pedido=…</code>. Si recargas, sigue mostrando tu pedido.</td></tr>
+<tr><td>⑦</td><td>Entra como <b>cocina</b>. Elige <b>Barra</b> y luego <b>Cocina</b>.</td><td><code>http://127.0.0.1:3001</code></td><td>Un ticket «Mesa 2»: 2 Espresso en Barra y el Sándwich en Cocina.</td></tr>
+<tr><td>⑧⑥</td><td>Pulsa <b>Listo</b> en las 3 líneas. Mira la pantalla del cliente.</td><td>Cocina y landing</td><td>Las líneas pasan a «Lista para entregar». El cliente cambia solo a <b>Listo para retirar</b> (hasta 15 s, sin recargar).</td></tr>
+<tr><td>⑨</td><td>Pulsa <b>Entregado</b> en las 3 líneas.</td><td>Cocina</td><td>El ticket desaparece. El cliente pasa a <b>Entregado</b>.</td></tr>
+<tr><td>⑩⑪</td><td>Cierra sesión. Entra como <b>cajera</b>. Abre «Mesa 2». Elige <b>Efectivo</b> y pulsa <b>Registrar pago</b>.</td><td><code>/caja</code></td><td>Saldo $10.300 antes; «Pago registrado», estado <b>liquidada</b> y saldo $0 después.</td></tr>
+<tr><td>⑫</td><td>En una terminal, desde <code>fadwa-platform</code>:<br><code>python scripts/demo_cambiar_precio.py espresso 2500</code></td><td>Terminal</td><td>Caja y cocina ya usan $2.500. La carta del cliente <b>sigue en $2.200</b> (recarga la landing para comprobarlo).</td></tr>
+<tr><td>⑫</td><td>Ahora publica:<br><code>python scripts/demo_cambiar_precio.py espresso 2500 --publicar</code></td><td>Terminal</td><td>En máximo 30 s la landing muestra Espresso a <b>$2.500</b>. Un pedido nuevo se cobra a $2.500.</td></tr>
+</table>
+
+<h2>Pruebas de lo que NO debe pasar</h2>
+<table>
+<tr><th>Qué haces</th><th>Qué debes ver</th></tr>
+<tr><td>En la landing, envía un pedido, <b>apaga platform</b> (cierra su ventana) y vuelve a pulsar Enviar</td><td class="no">«No pudimos enviar el pedido ahora y no se guardó nada». No aparece código ni confirmación.</td></tr>
+<tr><td>Abre <code>carta.html?mesa=XYZ</code> (una mesa que no existe) y envía</td><td class="no">«Algún producto ya no está disponible…» o rechazo de la mesa; no se crea ninguna cuenta.</td></tr>
+<tr><td>Entra como <b>cocina</b> y abre <code>/caja</code>, intenta abrir una mesa</td><td class="no">El servicio lo rechaza: no se crea la cuenta.</td></tr>
+<tr><td>Entra como <b>bodega</b>: debe aterrizar en <code>/bodega</code>. Intenta abrir una cuenta en <code>/caja</code></td><td class="no">Rechazado, sin cuenta nueva.</td></tr>
+<tr><td>Entra como <b>administra</b> con un código TOTP equivocado (<code>000000</code>)</td><td class="no">No entra («Tu sesión terminó. Vuelve a ingresar»).</td></tr>
+<tr><td>Entra como <b>administra</b> con el código correcto. Para obtenerlo (cambia cada 30 s), desde <code>fadwa-platform</code>:<br><code>python -c "import sys;sys.path.insert(0,'.');sys.path.insert(0,'scripts');import demo_local;from servicio import totp;print(totp.codigo(demo_local.DEMO_TOTP))"</code></td><td class="ok">Entra y ve Caja, Cocina, Bodega y Efectivo.</td></tr>
+</table>
+
+<h2>Reglas que el diagrama no muestra</h2>
+<ul>
+<li><b>Dueña de los precios: platform.</b> La landing nunca guarda precios ni pedidos; solo los muestra y los reenvía.</li>
+<li><b>El cliente nunca ve:</b> costos, stock, recetas, correos ni teléfonos de nadie.</li>
+<li><b>Una venta cerrada conserva su precio</b> aunque después cambies el precio del producto.</li>
+<li><b>Pago:</b> siempre en el local. No hay pago en línea.</li>
+</ul>
+
+<h2>Lo que todavía no existe (para que no lo busques)</h2>
+<ul>
+<li>No hay pantalla para publicar la carta ni cambiar precios (por eso el paso ⑫ usa un comando).</li>
+<li>No hay notificación push al celular del cliente: solo la pantalla que se actualiza sola.</li>
+<li><span class="no">Decisión pendiente:</span> si escaneas el QR de una mesa que <b>ya tiene cuenta abierta</b>, hoy se crea una segunda cuenta en esa mesa (aparecen dos fichas «Mesa N» en caja). Falta decidir si debe sumarse a la existente o rechazarse.</li>
+</ul>
+
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "base", sequence: { mirrorActors: false, actorMargin: 60, messageMargin: 34, wrap: true, width: 190 },
+    themeVariables: { primaryColor: "#e4eeea", primaryBorderColor: "#307f80", lineColor: "#746557", fontFamily: "system-ui, Segoe UI, sans-serif" } });
+</script>
+<noscript>Activa JavaScript para ver el diagrama.</noscript>
+</body>
+</html>
