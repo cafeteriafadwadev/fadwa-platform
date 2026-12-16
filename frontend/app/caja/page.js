@@ -264,7 +264,7 @@ export default function Caja() {
             <h2>Mesas</h2>
             <div className="grilla">
               {mesas.map((m) => (
-                <button key={m.mesa_id} className={`mesa ${cuentaDeMesa(m) ? 'ocupada' : ''} ${cuentaDeMesa(m) && cuentaDeMesa(m) === cuentaId ? 'activa' : ''}`}
+                <button key={m.cuenta_id || m.mesa_id} className={`mesa ${cuentaDeMesa(m) ? 'ocupada' : ''} ${cuentaDeMesa(m) && cuentaDeMesa(m) === cuentaId ? 'activa' : ''}`}
                   disabled={ocupado}
                   onClick={() => (cuentaDeMesa(m) ? setCuentaId(cuentaDeMesa(m)) : abrirCuenta('ordinaria', m.mesa_id))}>
                   <strong>{m.nombre}</strong>

@@ -25,8 +25,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 EMP = "EMP-FADWA-DEMO"
 BASE = "fadwa_demo"
-DEMO_CLAVE = "demo-local-fadwa-sintetica"  # solo para la base local de demo
-DEMO_TOTP = "KRSXG5CEMVWW6RTBMR3WCVDFON2A2345"  # secreto sintético de la demo local, nunca real
+# Clave y secreto TOTP de la demo: salen del .env universal (DEMO_CLAVE, DEMO_TOTP); estos valores solo son el respaldo
+# sintético si el .env no los define. Son de la base local de demo, nunca reales.
+from servicio import entorno as _entorno  # noqa: E402
+
+_entorno.cargar(solo=("DEMO_CLAVE", "DEMO_TOTP"))
+DEMO_CLAVE = os.environ.get("DEMO_CLAVE") or "demo-local-fadwa-sintetica"
+DEMO_TOTP = os.environ.get("DEMO_TOTP") or "KRSXG5CEMVWW6RTBMR3WCVDFON2A2345"
 
 CARTA = [  # (id, nombre, precio, estación, receta en unidades del insumo)
     ("espresso", "Espresso", 2200, "barra", {"cafe": 9}),
@@ -143,6 +148,12 @@ def main() -> None:
             if gerente:
                 r = Precios(c).importar_referencias(cargar_actor(c, gerente[0]), EMP, "CENTRO", filas)
                 print(f"Precios de mercado de Chillán cargados: {r['cargadas']}.")
+    with psycopg.connect(_url(servidor, BASE), autocommit=True) as c:
+        # RF-010: la landing solo ve una revisión publicada. Idempotente: sin cambios devuelve la misma revisión.
+        gerente_carta = c.execute("SELECT id FROM usuarios WHERE empresa_id = %s AND nombre = 'carta-demo'", (EMP,)).fetchone()
+        if gerente_carta:
+            r = Nucleo(c).publicar_catalogo_publico(cargar_actor(c, gerente_carta[0]), EMP, "CENTRO", "demo local")
+            print(f"Carta pública: revisión {r['revision']} ({'nueva' if r['cambio'] else 'sin cambios'}).")
     print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente, supervisora")
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
