@@ -275,6 +275,20 @@ def test_sugerencia_de_compra_por_http(clientes):
     assert r.json()["ordenes"][0]["orden_id"] in [p["id"] for p in adm.get(f"{BASE}/pedidos-contabilidad").json()]
     assert adm.get(f"{BASE}/pedidos-compras").status_code == 200 and bod.get(f"{BASE}/pedidos-compras").status_code == 403
     assert bod.get(f"{BASE}/pedidos-contabilidad").status_code == 403
+    # RF-076 (CP-C01.03): la cafetería cambia la cantidad del encargo; queda la versión 2 y el reintento no duplica.
+    orden = r.json()["ordenes"][0]["orden_id"]
+    ruta = f"/cafeteria/encargos/orden/{orden}/revision"
+    cambio = {"lineas": [{"insumo_id": "torta", "cantidad": 7, "proveedor_id": prv}], "motivo": "más demanda", "version_esperada": 1}
+    assert adm.post(ruta, json=cambio).status_code == 400  # sin Idempotency-Key
+    assert bod.post(ruta, json=cambio, headers=h()).status_code == 403
+    assert adm.post(ruta, json={**cambio, "otro": 1}, headers=h()).status_code == 422
+    assert adm.post("/cafeteria/encargos/factura/x/revision", json=cambio, headers=h()).status_code == 422
+    clave = h()
+    r1, r2 = (adm.post(ruta, json=cambio, headers=clave) for _ in range(2))
+    assert r1.status_code == 200 and r1.json() == r2.json(), r1.text
+    vigentes = adm.get("/cafeteria/encargos/B").json()
+    assert [(e["version"], float(e["lineas"][0]["cantidad"])) for e in vigentes] == [(2, 7)]
+    assert bod.get("/cafeteria/encargos/B").status_code == 403
 
 
 @pytest.mark.rf("INV", "RF-060", "RF-002")

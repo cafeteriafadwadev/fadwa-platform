@@ -14,7 +14,7 @@ import { Precios } from './precios.js'
 import { Pagar } from './pagar.js'
 import { ListaSemanal } from './lista.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
-import { ConfigReposicion, PedidosRecibidos, Sugerencia } from './reposicion.js'
+import { ConfigReposicion, Encargos, PedidosRecibidos, Sugerencia } from './reposicion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -113,7 +113,9 @@ export default function Bodega() {
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
         {existencias !== null && pestana === 'pedir' && (pide || configura) && (
           <div className="bloque">
-            <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion} />
+            <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion}
+              alAutorizar={() => setVersionReposicion((v) => v + 1)} />
+            {administra && <Encargos sucursal={sucursal} puedeCambiar={administra} ejecutar={ejecutar} version={versionReposicion} />}
             {configura && <ConfigReposicion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} alGuardar={() => setVersionReposicion((v) => v + 1)} />}
             {pide && <Pedir sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
           </div>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
-import { factorValido } from '../../lib/bodega.js'
+import { edicionEncargo, factorValido, revisionEncargo, textoCambio } from '../../lib/bodega.js'
 import { fechaChile, pesos } from '../../lib/formato.js'
 
 const BASE = '/cafeteria/abastecimiento'
@@ -16,7 +16,7 @@ function leer(ruta) {
 // Compra sugerida: lo que bajó de su mínimo, hasta su nivel ideal, descontando lo ya pedido. El administrador
 // del local la valida, cambia o quita (0 = no pedir) y la autoriza: lo directo sale como orden aprobada al
 // proveedor (contabilidad la ve) y lo demás como solicitud al encargado de compras.
-export function Sugerencia({ sucursal, autoriza, ejecutar, version }) {
+export function Sugerencia({ sucursal, autoriza, ejecutar, version, alAutorizar }) {
   const [filas, setFilas] = useState(null)
   const [cantidades, setCantidades] = useState({})
   const intento = useRef(crypto.randomUUID())
@@ -36,7 +36,7 @@ export function Sugerencia({ sucursal, autoriza, ejecutar, version }) {
   async function autorizar() {
     const ok = await ejecutar(`sugerencia:${intento.current}`, `${BASE}/${sucursal}/sugerencia/autorizacion`, { lineas },
       (d) => `Autorizado: ${d.ordenes.length} pedido(s) directo(s) al proveedor${d.solicitud_id ? ' y un pedido al encargado de compras' : ''}. Contabilidad ya lo ve.`)
-    if (ok) intento.current = crypto.randomUUID()
+    if (ok) { intento.current = crypto.randomUUID(); if (alAutorizar) alAutorizar() }
     await cargar()
   }
 
@@ -192,6 +192,97 @@ export function PedidosContabilidad({ version }) {
   )
 }
 
+// Encargos autorizados que aún no llegan (RF-076, ADR-0021): la cafetería cambia la cantidad y el proveedor de cada línea
+// sin otra aprobación. Cada cambio crea una versión nueva, que reemplaza a la anterior y le llega a quien compra.
+export function Encargos({ sucursal, puedeCambiar, ejecutar, version }) {
+  const [filas, setFilas] = useState(null)
+  const [proveedores, setProveedores] = useState([])
+  const [editando, setEditando] = useState(null)
+  const [edicion, setEdicion] = useState({})
+  const [motivo, setMotivo] = useState('')
+  const [intentado, setIntentado] = useState(false)
+  const intento = useRef(crypto.randomUUID())
+
+  const cargar = useCallback(async () => {
+    if (!sucursal) return
+    const [e, p] = await Promise.all([leer(`/cafeteria/encargos/${sucursal}`), leer(`${BASE}/${sucursal}/proveedores`)])
+    setFilas(e)
+    setProveedores(p)
+  }, [sucursal])
+  useEffect(() => { cargar() }, [cargar, version])
+
+  function abrir(e) {
+    setEditando(e)
+    setEdicion(edicionEncargo(e))
+    setMotivo('')
+    setIntentado(false)
+    intento.current = crypto.randomUUID()
+  }
+
+  const revision = editando ? revisionEncargo(editando, edicion, motivo) : null
+  async function guardar() {
+    setIntentado(true)
+    if (revision.problemas.length) return
+    const ok = await ejecutar(`encargo:${editando.id}:${intento.current}`, `/cafeteria/encargos/${editando.tipo}/${editando.id}/revision`,
+      revision.cuerpo, (d) => `Cambio guardado: ${d.encargos.filter((x) => x.id).map((x) => `versión ${x.version}`).join(', ')}. Quien compra ya recibió la versión nueva.`)
+    if (ok) setEditando(null)
+    await cargar()
+  }
+
+  return (
+    <section className="panel bloque">
+      <h2>Pedidos autorizados por llegar</h2>
+      <p className="chico">Puedes cambiar la cantidad y el proveedor de cada línea. Queda una versión nueva con el motivo, y el encargado de compras o el proveedor reciben el cambio. Agregar o quitar insumos se hace con un pedido nuevo.</p>
+      {filas === null && <p className="chico">Cargando…</p>}
+      {filas && filas.length === 0 && <p className="chico">No hay pedidos autorizados por llegar.</p>}
+      {filas && filas.length > 0 && (
+        <table className="tabla">
+          <thead><tr><th>Quién compra</th><th>Qué</th><th>Versión</th><th></th></tr></thead>
+          <tbody>
+            {filas.map((e) => (
+              <tr key={e.id}>
+                <td>{e.destino}<div className="chico">{e.tipo === 'pedido' ? CAMINO.compras : CAMINO.directo} · {fechaChile(e.creado_en)}</div></td>
+                <td>{e.lineas.map((l) => `${l.insumo}: ${cifra(l.cantidad)}`).join(' · ')}
+                  {e.revisiones.map((r) => (
+                    <div key={r.revision + r.tipo} className="chico">Cambiado por {r.por} el {fechaChile(r.en)}: {r.cambios.map(textoCambio).join('; ')}. Motivo: {r.motivo}</div>
+                  ))}</td>
+                <td>{e.version}</td>
+                <td>{puedeCambiar && <button onClick={() => abrir(e)}>Cambiar</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {editando && (
+        <div className="panel bloque">
+          <h3>Cambiar pedido a {editando.destino} (versión {editando.version})</h3>
+          <table className="tabla">
+            <thead><tr><th>Insumo</th><th>Cantidad (unidades de compra)</th><th>Quién lo compra</th></tr></thead>
+            <tbody>
+              {editando.lineas.map((l) => (
+                <tr key={l.insumo_id}>
+                  <td>{l.insumo}</td>
+                  <td><input aria-label={`Cantidad de ${l.insumo}`} inputMode="decimal" style={{ maxWidth: 90 }} value={edicion[l.insumo_id].cantidad}
+                    onChange={(ev) => setEdicion((x) => ({ ...x, [l.insumo_id]: { ...x[l.insumo_id], cantidad: ev.target.value } }))} />
+                    <div className="chico">antes {cifra(l.cantidad)}</div></td>
+                  <td><select aria-label={`Quién compra ${l.insumo}`} value={edicion[l.insumo_id].destino}
+                    onChange={(ev) => setEdicion((x) => ({ ...x, [l.insumo_id]: { ...x[l.insumo_id], destino: ev.target.value } }))}>
+                    <option value="">Encargado de compras</option>
+                    {proveedores.map((p) => <option key={p.proveedor_id} value={p.proveedor_id}>{p.razon_social}</option>)}
+                  </select></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <label>Motivo del cambio<input maxLength={300} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} /></label>
+          {intentado && revision.problemas.length > 0 && <ul className="chico alerta">{revision.problemas.map((p) => <li key={p}>{p}</li>)}</ul>}
+          <div className="fila"><button className="primario" onClick={guardar}>Guardar cambio</button><button onClick={() => setEditando(null)}>Cancelar</button></div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 // Encargado de compras: recibe los pedidos ya autorizados por los locales para comprarlos. Solo lectura.
 export function PedidosRecibidos() {
   const [filas, setFilas] = useState(null)
@@ -208,9 +299,10 @@ export function PedidosRecibidos() {
           <tbody>
             {filas.map((p) => (
               <tr key={p.pedido_id}>
-                <td>{fechaChile(p.creado_en)}</td>
+                <td>{fechaChile(p.creado_en)}{p.version > 1 && <div className="chico alerta">Cambiado (versión {p.version})</div>}</td>
                 <td>{p.sucursal_id}</td>
-                <td>{detalleTexto(p.detalle)}</td>
+                <td>{detalleTexto(p.detalle)}
+                  {p.revision && <div className="chico">Cambio: {p.revision.cambios.map(textoCambio).join('; ')}. Motivo: {p.revision.motivo}</div>}</td>
                 <td>{p.autorizado_por}</td>
               </tr>
             ))}
