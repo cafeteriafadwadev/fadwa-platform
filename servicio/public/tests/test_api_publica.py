@@ -205,3 +205,18 @@ def test_publicar_producto_refleja_catalog_y_no_toca_venta_historica(clientes):
     assert espresso["price"] == 2800
     assert espresso["revision"] == 2
     _assert_sin_secretos(r.json())
+
+
+@pytest.mark.rf("RF-010")
+def test_catalog_etag_condicional_304(clientes):
+    c = clientes["cliente"]
+    r = c.get("/api/v1/public/catalog", headers=_auth())
+    etag = r.headers["ETag"]
+    assert etag.startswith('"') and etag.endswith('"')
+    igual = c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": etag})
+    assert igual.status_code == 304
+    assert igual.content == b""
+    otro = c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": '"otro"'})
+    assert otro.status_code == 200
+    # El 304 no exime de auth: sin token sigue siendo 401.
+    assert c.get("/api/v1/public/catalog", headers={"If-None-Match": etag}).status_code == 401

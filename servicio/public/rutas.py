@@ -1,7 +1,7 @@
 """Rutas GET /api/v1/public/catalog|categories|availability."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Header, Request, Response
 
 from ..rutas import comun
 from . import proyeccion
@@ -22,10 +22,18 @@ def _ambito(request: Request) -> tuple[str, str]:
 
 
 @router.get("/catalog")
-def catalog(request: Request, response: Response, conexion=Depends(comun.conexion)) -> dict:
+def catalog(
+    request: Request,
+    response: Response,
+    conexion=Depends(comun.conexion),
+    if_none_match: str | None = Header(default=None),
+):
     empresa_id, sucursal_id = _ambito(request)
     filas = proyeccion.leer_filas_carta(conexion, empresa_id, sucursal_id)
-    response.headers["ETag"] = proyeccion.etag_de_filas(filas)
+    etag = f'"{proyeccion.etag_de_filas(filas)}"'
+    if proyeccion.coincide_etag(if_none_match, etag):
+        return Response(status_code=304, headers={"ETag": etag})
+    response.headers["ETag"] = etag
     return proyeccion.catalogo(filas, sucursal_id)
 
 

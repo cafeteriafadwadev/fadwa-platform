@@ -4,7 +4,7 @@ info:
   version: 0.1.0-catalog
   description: >
     Lectura publica de catalogo y disponibilidad. Platform es la duena.
-    Auth de servicio Bearer. Sin costo, stock, receta ni PII.
+    Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII.
     Ver fase-0/API_CONTRACTS.md y ADR-0019.
 servers:
   - url: /
@@ -26,6 +26,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Catalog"
+        "304":
+          description: Sin cambios (If-None-Match coincide con el ETag vigente)
         "401":
           description: Servicio no autenticado
   /api/v1/public/categories:

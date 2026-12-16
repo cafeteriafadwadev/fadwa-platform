@@ -51,6 +51,14 @@ def etag_de_filas(filas: list[tuple]) -> str:
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
+def coincide_etag(cabecera: str | None, etag: str) -> bool:
+    """If-None-Match (comparación débil, RFC 9110): acepta lista, W/ y comodín."""
+    if not cabecera:
+        return False
+    candidatos = [c.strip() for c in cabecera.split(",")]
+    return any(c == "*" or c.removeprefix("W/") == etag for c in candidatos)
+
+
 def catalogo(filas: list[tuple], sucursal_id: str) -> dict:
     grupos: OrderedDict[str, list] = OrderedDict()
     for producto_id, nombre, version, precio_clp, estacion, disponible in filas:
