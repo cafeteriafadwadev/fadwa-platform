@@ -44,9 +44,13 @@ Hay un token compartido entre landing y platform. Un cambio incompatible del con
   Un cambio de precio no sale a landing hasta publicar. La señal agotado/disponible sigue siendo viva y por eso entra al ETag.
 - **Pedidos (RF-050, RF-004):** migración 0121. `POST /orders` crea cuenta, líneas, unidades y comanda en el núcleo real
   (cocina y caja lo ven), al precio de la revisión que vio el cliente. `Idempotency-Key` obligatoria; mismo cuerpo repite la
-  respuesta, otro cuerpo da 409. Cuerpo cerrado: solo `items` y `name` (nombre de pila); sin contacto ni montos. Pago en el local.
-- **Pendiente:** aprobación de dos personas para publicar (decisión de negocio, no inventada aquí), pantalla de pedido por QR/mesa,
-  push de estado, y activación en staging (`PUBLIC_API_TOKEN`) por decisión explícita.
+  respuesta, otro cuerpo da 409. Cuerpo cerrado: `items`, `name` (nombre de pila) y `mesaId` opcional; sin contacto ni montos.
+  Pago en el local.
+- **Mesa / QR (SDD-17):** el QR apunta a `carta.html?mesa=<id>`. Landing incluye `mesaId` en el POST. Platform exige que la mesa
+  exista en `PUBLIC_SUCURSAL_ID` (mesa ajena → 422) y la deja en la cuenta. Sin `mesaId` = mostrador/retiro. No hay generación
+  de QR firmado todavía (decisión de impresión/despliegue).
+- **Pendiente:** aprobación de dos personas para publicar (decisión de negocio), push de estado, pago en línea (Getnet/VT),
+  y activación en staging (`MENU_SOURCE=platform`, `ORDERS_ENABLED=1`) por decisión explícita.
 - **CI:** `pytest.ini` no incluía `servicio/public/tests`; ahora sí.
 
 ### Cumplido vs pendiente (2026-12-16)
@@ -55,8 +59,8 @@ Hay un token compartido entre landing y platform. Un cambio incompatible del con
 |---|---|
 | 1 lectura `catalog/categories/availability` + ETag/304 | Cumplida, TESTED |
 | 2 revisión publicada inmutable + `publicar_catalogo_publico` | Cumplida, TESTED |
-| 3 `POST/GET /orders` en el núcleo real | Cumplida, TESTED; falta pantalla QR/mesa y push |
-| 4 contrato fijado en landing + fixtures | Cumplida (fixtures a mano) |
+| 3 `POST/GET /orders` + UI pedido + `mesaId` vía `?mesa=` | Cumplida, TESTED; falta push y pago en línea |
+| 4 contrato fijado en landing + fixtures reales | Cumplida |
 | `promotions`, `events` | Pendiente, requieren aprobación de contenido |
 | Aprobación de dos personas para publicar | Pendiente, decisión de negocio |
 | Getnet, SII, Nubox, Previred (RF-041 a RF-045) | Fuera de alcance: BLOCKED por VT-01 a VT-05; no hay adapter real |
