@@ -42,6 +42,14 @@ def _nucleo(sesion, conexion, clase=Nucleo):
         raise HTTPException(status_code=409, detail={"codigo": "transicion_invalida", "detalle": str(error)})
 
 
+@router.post("/catalogo/publicar")
+def publicar_catalogo_publico(datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                              sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.publicar_catalogo_publico(actor, empresa, datos.get("sucursal_id", ""), datos.get("motivo", ""), clave=clave)
+
+
 @router.post("/cuentas")
 def abrir_cuenta(datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
                  sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:

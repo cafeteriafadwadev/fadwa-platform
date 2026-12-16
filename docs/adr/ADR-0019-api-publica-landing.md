@@ -1,6 +1,6 @@
 # ADR-0019 — API pública de lectura para el borde landing
 
-Estado: propuesto
+Estado: propuesto (fases 1 a 3 implementadas, sin ACCEPTED)
 Fecha: 2026-12-16
 Decide: pendiente de Gerencia / Cristóbal (corte de lectura pública; www intacto)
 Consultados: `Fadwa_SDD_v1.1`, `fase-0/API_CONTRACTS.md`, RF-010, RF-004, RF-050; carta operativa en `carta_sucursal` + `producto_versiones`
@@ -35,3 +35,16 @@ Hay un token compartido entre landing y platform. Un cambio incompatible del con
 - Pruebas en `servicio/public/tests/`: 401 sin token; cuerpo sin claves/subcadenas de secreto; catalog refleja `publicar_producto` nuevo precio; venta histórica intacta.
 - Landing: dual-read detrás de `MENU_SOURCE`; 502 si platform falla (sin inventar carta).
 - RF trazados: RF-010 (lectura pública), RF-004 (diseño orders), RF-050 (diseño orders).
+
+## Actualización fases 2 y 3 (2026-12-16)
+
+- **Revisión publicada (RF-010, CP-01.03):** migración 0120. `publicar_producto` sigue siendo operativo (POS). El público
+  solo ve la última `catalogo_revisiones` de la sucursal, creada por `publicar_catalogo_publico` (gerencia y administración,
+  con auditoría y outbox `CatalogoPublicado`; sin cambios en la carta devuelve la misma revisión). Revisiones inmutables.
+  Un cambio de precio no sale a landing hasta publicar. La señal agotado/disponible sigue siendo viva y por eso entra al ETag.
+- **Pedidos (RF-050, RF-004):** migración 0121. `POST /orders` crea cuenta, líneas, unidades y comanda en el núcleo real
+  (cocina y caja lo ven), al precio de la revisión que vio el cliente. `Idempotency-Key` obligatoria; mismo cuerpo repite la
+  respuesta, otro cuerpo da 409. Cuerpo cerrado: solo `items` y `name` (nombre de pila); sin contacto ni montos. Pago en el local.
+- **Pendiente:** aprobación de dos personas para publicar (decisión de negocio, no inventada aquí), pantalla de pedido por QR/mesa,
+  push de estado, y activación en staging (`PUBLIC_API_TOKEN`) por decisión explícita.
+- **CI:** `pytest.ini` no incluía `servicio/public/tests`; ahora sí.

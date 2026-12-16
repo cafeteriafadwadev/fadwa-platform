@@ -4,7 +4,7 @@ RF-002,P0,Aislamiento,SDD-06,CP-01.04;CP-06.04,NO_DISPONIBLE,ADR-0001,,#145;#155
 RF-003,P0,Núcleo transaccional,SDD-06,CP-06.01,NO_DISPONIBLE,ADR-0001,,#145;#155,servicio/cafeteria/tests/test_operacion.py: test_dos_terminales_con_la_misma_version_solo_una_gana; test_dos_confirmaciones_simultaneas...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,SELECT FOR UPDATE + versión
 RF-004,P0,Intercambio confiable (outbox),SDD-06,CP-06.02,NO_DISPONIBLE,ADR-0001,,#145;#146;#155,servicio/cafeteria/tests/test_operacion.py: test_pago_incierto...; test_misma_clave_con_otro_contenido...; test_fallo_antes_de_confirmar...; test_evento_confirmado...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Outbox transaccional; sin proveedor real
 RF-005,P1,Financiamiento empresarial,,,NO_DISPONIBLE,,,,,,BACKLOG,
-RF-010,P1,Catálogo y venta,SDD-01,CP-01.03,NO_DISPONIBLE,ADR-0019,,#146;#155,servicio/cafeteria/tests/test_operacion.py: test_cambio_de_precio...; servicio/public/tests/test_api_publica.py,evidence/runs/20261202T214548Z_9164cd2c.json,IN_PROGRESS,Lectura pública /api/v1/public/catalog; versiones inmutables; venta histórica intacta
+RF-010,P1,Catálogo y venta,SDD-01,CP-01.03,NO_DISPONIBLE,ADR-0019,,#176,servicio/public/tests/test_api_publica.py (revisión publicada, 304, sin costo/stock/PII); servicio/cafeteria/tests/test_operacion.py: test_cambio_de_precio...,evidence/runs/20261216T145153Z_1603b691.json,TESTED,Revisión pública inmutable (0120) publicada por gerencia/administración; precio público solo cambia al publicar; sin ACCEPTED: acta v1.1 sin firma
 RF-011,P1,Ciclo de comanda,SDD-01,CP-01.01;CP-01.02,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: test_comanda_llega_una_vez...; test_cambio_posterior_al_envio...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Sin pantalla KDS todavía
 RF-012,P0,Liquidación,SDD-02,CP-02.01;CP-02.02,NO_DISPONIBLE,ADR-0001,,#145;#155,servicio/cafeteria/tests/test_operacion.py: test_pago_parcial...; test_pago_incierto...; test_flujo_de_mesa_por_http...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,Getnet no integrado (VT-03)
 RF-013,P0,Cuenta virtual autorizada,SDD-03,CP-03.01..04,NO_DISPONIBLE,ADR-0001,,#155,servicio/cafeteria/tests/test_operacion.py: test_cuenta_virtual...; test_entrega_repetida_desde_dos_terminales...,evidence/runs/20261202T214548Z_9164cd2c.json,TESTED,
@@ -28,7 +28,7 @@ RF-042,P0,Documento de venta,SDD-02,CP-02.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-01
 RF-043,P0,Documentación empresarial,SDD-04,CP-04.03;CP-04.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-02
 RF-044,P1,Contabilidad en Nubox,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
 RF-045,P1,Personal y Previred,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
-RF-050,P1,Pedidos por QR,SDD-01,,NO_DISPONIBLE,,,#146,POST /api/v1/public/orders (PR 146),,SIMULATED,
+RF-050,P1,Pedidos por QR,SDD-17,,NO_DISPONIBLE,ADR-0019,,#176,servicio/public/tests/test_pedidos_publicos.py (idempotencia, 409, precio de revisión, comanda real, token opaco),evidence/runs/20261216T145153Z_1603b691.json,TESTED,POST/GET /api/v1/public/orders en el núcleo real (0121); pago en local; falta E2E con landing y pantalla QR/mesa
 RF-051,P1,Fidelización y campañas,SDD-02,CP-02.06,NO_DISPONIBLE,,,#148,servicio/tests/test_fidelizacion.py (PR 148),evidence/INDEX: inc0-pr148,IMPLEMENTED,25 pruebas PASS en PostgreSQL 16 local; VT-05 pendiente
 RF-052,P2,Expansión comercial,,,NO_DISPONIBLE,,,,,,BACKLOG,
 RF-053,P2,Gestión e IA,SDD-C02,,NO_DISPONIBLE,,,,,,BACKLOG,

@@ -8,7 +8,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
 | TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
-| IN_PROGRESS | RF-010 lectura pública `/api/v1/public` (PR #176 + landing #33; ADR-0019; dual-read `MENU_SOURCE`; www intacto) |
+| TESTED | RF-010 revisión publicada + RF-050 pedidos públicos (PR #176; 221 PASS). Antes: lectura pública `/api/v1/public` (PR #176 + landing #33; ADR-0019; dual-read `MENU_SOURCE`; www intacto) |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |

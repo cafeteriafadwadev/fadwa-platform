@@ -135,43 +135,73 @@ def test_sin_token_responde_401(clientes):
     assert r2.status_code == 401
 
 
-@pytest.mark.rf("RF-010")
-def test_catalog_sin_costo_stock_pii(clientes):
+def _publicar_revision(clientes, actor_clave="ger_id", motivo="", clave=None):
+    from servicio.cafeteria.operacion import Nucleo
+    from servicio.core.permisos import cargar_actor
+
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        return Nucleo(c).publicar_catalogo_publico(
+            cargar_actor(c, clientes[actor_clave]), EMP, "CENTRO", motivo, clave=clave)
+
+
+def _items(r):
+    return {i["id"]: i for cat in r.json()["categories"] for i in cat["items"]}
+
+
+@pytest.mark.rf("RF-010", "CP-01.03")
+def test_1_sin_revision_publicada_no_sale_nada(clientes):
+    """publicar_producto (operativo) no basta: sin revisión publicada el borde no ve la carta."""
+    r = clientes["cliente"].get("/api/v1/public/catalog", headers=_auth())
+    assert r.status_code == 200
+    assert r.json()["categories"] == [] and r.json()["catalogRevision"] == 0
+    av = clientes["cliente"].get("/api/v1/public/availability", headers=_auth()).json()
+    assert {"id": "espresso", "status": "no_publicado"} in av["items"]
+
+
+@pytest.mark.rf("RF-010", "CP-01.03")
+def test_2_publicar_revision_exige_permiso_y_es_idempotente(clientes):
+    from servicio.core.permisos import Denegado
+
+    with pytest.raises(Denegado):
+        _publicar_revision(clientes, "caja_id")
+    primera = _publicar_revision(clientes, motivo="carta inicial", clave="k-pub-1")
+    assert primera == {"sucursal_id": "CENTRO", "revision": 1, "cambio": True}
+    # Misma clave: mismo resultado; otra clave sin cambios en la carta: no crea revisión nueva.
+    assert _publicar_revision(clientes, motivo="carta inicial", clave="k-pub-1") == primera
+    assert _publicar_revision(clientes, motivo="otra vez", clave="k-pub-2")["cambio"] is False
+    with psycopg.connect(clientes["url"]) as c:
+        assert c.execute("SELECT count(*) FROM catalogo_revisiones").fetchone()[0] == 1
+
+
+@pytest.mark.rf("RF-010", "RF-002")
+def test_3_catalog_sin_costo_stock_pii(clientes):
     r = clientes["cliente"].get("/api/v1/public/catalog", headers=_auth())
     assert r.status_code == 200, r.text
     body = r.json()
     _assert_sin_secretos(body)
     assert "ETag" in r.headers
-    assert body["sucursalId"] == "CENTRO"
-    items = [i for cat in body["categories"] for i in cat["items"]]
-    espresso = next(i for i in items if i["id"] == "espresso")
-    assert espresso["price"] == 2200
-    assert espresso["currency"] == "CLP"
-    assert espresso["revision"] == 1
-    assert espresso["categoryId"] == "barra"
-    assert espresso["active"] is True
+    assert body["sucursalId"] == "CENTRO" and body["catalogRevision"] == 1
+    espresso = _items(r)["espresso"]
+    assert espresso == {"id": "espresso", "title": "Espresso", "price": 2200, "currency": "CLP",
+                        "revision": 1, "categoryId": "barra", "active": True}
 
 
 @pytest.mark.rf("RF-010")
-def test_categories_y_availability_sin_cantidades(clientes):
+def test_4_categories_y_availability_sin_cantidades(clientes):
     cats = clientes["cliente"].get("/api/v1/public/categories", headers=_auth())
     assert cats.status_code == 200
     _assert_sin_secretos(cats.json())
     assert any(c["id"] == "barra" for c in cats.json()["categories"])
-
     avail = clientes["cliente"].get("/api/v1/public/availability", headers=_auth())
-    assert avail.status_code == 200
     body = avail.json()
     _assert_sin_secretos(body)
-    espresso = next(i for i in body["items"] if i["id"] == "espresso")
-    assert espresso["status"] in ("disponible", "agotado", "no_publicado")
-    # Sin números de inventario en el payload
+    assert {"id": "espresso", "status": "disponible"} in body["items"]
     blob = json.dumps(body)
-    assert not re.search(r'"cantidad"|"units"|"stock"|\bml\b|\bg\b', blob, re.I)
+    assert not re.search(r'"cantidad"|"units"|"stock"|ml|g', blob, re.I)
 
 
 @pytest.mark.rf("RF-010", "CP-01.03")
-def test_publicar_producto_refleja_catalog_y_no_toca_venta_historica(clientes):
+def test_5_cambio_de_precio_no_sale_hasta_publicar_revision_y_no_toca_ventas(clientes):
     from servicio.cafeteria.operacion import Nucleo
     from servicio.core.permisos import cargar_actor
 
@@ -181,42 +211,42 @@ def test_publicar_producto_refleja_catalog_y_no_toca_venta_historica(clientes):
         cajera = cargar_actor(c, clientes["caja_id"])
         cuenta = n.abrir_cuenta(cajera, EMP, "CENTRO", "ordinaria", mesa_id="M1")
         n.agregar_lineas(cajera, EMP, cuenta["cuenta_id"], [{"producto_id": "espresso", "cantidad": 1}])
-        precio_antes = c.execute(
-            "SELECT precio_unitario_clp, producto_version FROM lineas_cuenta WHERE cuenta_id = %s",
-            (cuenta["cuenta_id"],),
-        ).fetchone()
-        assert precio_antes == (2200, 1)
+        assert n.publicar_producto(gerente, EMP, "espresso", "Espresso", 2800, "barra", {"cafe": 9}, ["CENTRO"])["version"] == 2
+        linea = c.execute("SELECT precio_unitario_clp, producto_version FROM lineas_cuenta WHERE cuenta_id = %s",
+                          (cuenta["cuenta_id"],)).fetchone()
+        assert linea == (2200, 1)  # venta abierta conserva su versión
 
-        publicado = n.publicar_producto(
-            gerente, EMP, "espresso", "Espresso", 2800, "barra", {"cafe": 9}, ["CENTRO"],
-        )
-        assert publicado["version"] == 2
-
-        linea = c.execute(
-            "SELECT precio_unitario_clp, producto_version FROM lineas_cuenta WHERE cuenta_id = %s",
-            (cuenta["cuenta_id"],),
-        ).fetchone()
-        assert linea == (2200, 1)
-
+    # Operativamente ya vale 2800, pero el público sigue viendo la revisión 1.
     r = clientes["cliente"].get("/api/v1/public/catalog", headers=_auth())
-    assert r.status_code == 200
-    items = [i for cat in r.json()["categories"] for i in cat["items"]]
-    espresso = next(i for i in items if i["id"] == "espresso")
-    assert espresso["price"] == 2800
-    assert espresso["revision"] == 2
+    assert _items(r)["espresso"]["price"] == 2200 and r.json()["catalogRevision"] == 1
+
+    assert _publicar_revision(clientes, motivo="sube espresso")["revision"] == 2
+    r = clientes["cliente"].get("/api/v1/public/catalog", headers=_auth())
+    assert _items(r)["espresso"]["price"] == 2800 and r.json()["catalogRevision"] == 2
     _assert_sin_secretos(r.json())
 
 
 @pytest.mark.rf("RF-010")
-def test_catalog_etag_condicional_304(clientes):
+def test_6_revisiones_son_inmutables(clientes):
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        for sql in ("UPDATE catalogo_revisiones SET motivo = 'x'", "DELETE FROM catalogo_revision_items"):
+            with pytest.raises(psycopg.Error):
+                c.execute(sql)
+
+
+@pytest.mark.rf("RF-010")
+def test_7_etag_condicional_304_y_cambia_con_disponibilidad(clientes):
     c = clientes["cliente"]
     r = c.get("/api/v1/public/catalog", headers=_auth())
     etag = r.headers["ETag"]
     assert etag.startswith('"') and etag.endswith('"')
     igual = c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": etag})
-    assert igual.status_code == 304
-    assert igual.content == b""
-    otro = c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": '"otro"'})
-    assert otro.status_code == 200
-    # El 304 no exime de auth: sin token sigue siendo 401.
+    assert igual.status_code == 304 and igual.content == b""
+    assert c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": '"otro"'}).status_code == 200
     assert c.get("/api/v1/public/catalog", headers={"If-None-Match": etag}).status_code == 401
+    # Marcar agotado cambia el ETag: un 304 no puede tapar un agotado.
+    with psycopg.connect(clientes["url"], autocommit=True) as db:
+        db.execute("UPDATE carta_sucursal SET disponible = false WHERE producto_id = 'espresso'")
+    nuevo = c.get("/api/v1/public/catalog", headers={**_auth(), "If-None-Match": etag})
+    assert nuevo.status_code == 200 and nuevo.headers["ETag"] != etag
+    assert _items(nuevo)["espresso"]["active"] is False

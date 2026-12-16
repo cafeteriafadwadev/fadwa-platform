@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Fadwa public contract
-  version: 0.1.0-catalog
+  version: 0.3.0-orders
   description: >
-    Lectura publica de catalogo y disponibilidad. Platform es la duena.
+    Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010).
     Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII.
     Ver fase-0/API_CONTRACTS.md y ADR-0019.
 servers:
@@ -70,22 +70,38 @@ paths:
           description: Eventos
   /api/v1/public/orders:
     post:
-      summary: Recibe un pedido publico (fase 3)
+      summary: Recibe un pedido publico en el nucleo real (RF-050). Pago en el local.
       parameters:
         - in: header
           name: Idempotency-Key
           required: true
-          schema: {type: string}
+          schema: {type: string, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
       responses:
         "202":
-          description: Pedido aceptado
+          description: Pedido aceptado; ya esta en cocina/caja. Misma clave y mismo cuerpo devuelve el mismo token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderAccepted"
+        "400":
+          description: Falta Idempotency-Key
+        "401":
+          description: Servicio no autenticado
         "409":
           description: Clave reutilizada con otro cuerpo
+        "422":
+          description: Producto no publicado o no disponible, cantidad invalida o campo no admitido
         "503":
-          description: Platform no disponible; landing no guarda el pedido
+          description: Platform no disponible; el borde NO guarda el pedido ni lo inventa
   /api/v1/public/orders/{token}:
     get:
-      summary: Seguimiento opaco de un pedido (fase 3)
+      summary: Seguimiento por token opaco
       parameters:
         - in: path
           name: token
@@ -93,7 +109,13 @@ paths:
           schema: {type: string}
       responses:
         "200":
-          description: Estado del pedido de quien posee el token
+          description: Estado derivado de la cocina
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderStatus"
+        "401":
+          description: Servicio no autenticado
         "404":
           description: Token desconocido
 components:
@@ -127,13 +149,14 @@ components:
       additionalProperties: false
     Catalog:
       type: object
-      required: [categories, sucursalId]
+      required: [categories, sucursalId, catalogRevision]
       properties:
         categories:
           type: array
           items:
             $ref: "#/components/schemas/Category"
         sucursalId: {type: string}
+        catalogRevision: {type: integer, description: "Revisión publicada vigente (0 = nada publicado)"}
       additionalProperties: false
     Categories:
       type: object
@@ -160,11 +183,57 @@ components:
       additionalProperties: false
     Availability:
       type: object
-      required: [items, sucursalId]
+      required: [items, sucursalId, catalogRevision]
       properties:
         items:
           type: array
           items:
             $ref: "#/components/schemas/AvailabilityItem"
         sucursalId: {type: string}
+        catalogRevision: {type: integer, description: "Revisión publicada vigente (0 = nada publicado)"}
+      additionalProperties: false
+    OrderRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            required: [id, quantity]
+            properties:
+              id: {type: string}
+              quantity: {type: integer, minimum: 1, maximum: 20}
+            additionalProperties: false
+        name: {type: string, maxLength: 40, description: "Nombre de pila para llamar al cliente; sin contacto"}
+      additionalProperties: false
+    OrderAccepted:
+      type: object
+      required: [orderToken, status, total, currency, catalogRevision]
+      properties:
+        orderToken: {type: string}
+        status: {type: string, enum: [recibido]}
+        total: {type: integer, description: "CLP calculado por platform con la revision publicada"}
+        currency: {type: string, enum: [CLP]}
+        catalogRevision: {type: integer}
+      additionalProperties: false
+    OrderStatus:
+      type: object
+      required: [status, items, catalogRevision, createdAt]
+      properties:
+        status: {type: string, enum: [en_preparacion, listo, entregado, cancelado]}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, quantity]
+            properties:
+              id: {type: string}
+              title: {type: string}
+              quantity: {type: integer}
+            additionalProperties: false
+        catalogRevision: {type: integer}
+        createdAt: {type: string, format: date-time}
       additionalProperties: false

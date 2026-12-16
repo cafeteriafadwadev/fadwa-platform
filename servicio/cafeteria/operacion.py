@@ -173,6 +173,53 @@ class Nucleo:
                           datos={"version": version, "precio_clp": precio_clp, "receta": receta})
         return {"producto_id": producto_id, "version": version}
 
+    def publicar_catalogo_publico(self, actor: Actor, empresa_id: str, sucursal_id: str, motivo: str = "",
+                                  *, clave: str | None = None) -> dict:
+        """Congela la carta operativa vigente de la sucursal como una revisión pública inmutable (RF-010, CP-01.03).
+
+        Si la carta no cambió desde la última revisión devuelve esa misma revisión (sin duplicar).
+        """
+        actor.exigir("publicar_catalogo_publico", empresa_id, sucursal_id)
+
+        def operacion():
+            self.c.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", (empresa_id, "catalogo:" + sucursal_id))
+            vigente = self.c.execute(
+                "SELECT producto_id, version FROM carta_sucursal WHERE empresa_id = %s AND sucursal_id = %s ORDER BY producto_id",
+                (empresa_id, sucursal_id),
+            ).fetchall()
+            if not vigente:
+                raise TransicionInvalida("la carta de la sucursal no tiene productos que publicar")
+            ultima = self.c.execute(
+                "SELECT COALESCE(max(revision), 0) FROM catalogo_revisiones WHERE empresa_id = %s AND sucursal_id = %s",
+                (empresa_id, sucursal_id),
+            ).fetchone()[0]
+            if ultima:
+                previa = self.c.execute(
+                    "SELECT producto_id, version FROM catalogo_revision_items WHERE empresa_id = %s AND sucursal_id = %s "
+                    "AND revision = %s ORDER BY producto_id", (empresa_id, sucursal_id, ultima),
+                ).fetchall()
+                if [tuple(f) for f in previa] == [tuple(f) for f in vigente]:
+                    return {"sucursal_id": sucursal_id, "revision": ultima, "cambio": False}
+            revision = ultima + 1
+            self.c.execute(
+                "INSERT INTO catalogo_revisiones (empresa_id, sucursal_id, revision, publicada_por, motivo) "
+                "VALUES (%s, %s, %s, %s, %s)", (empresa_id, sucursal_id, revision, actor.usuario_id, motivo),
+            )
+            for producto_id, version in vigente:
+                self.c.execute(
+                    "INSERT INTO catalogo_revision_items (empresa_id, sucursal_id, revision, producto_id, version) "
+                    "VALUES (%s, %s, %s, %s, %s)", (empresa_id, sucursal_id, revision, producto_id, version),
+                )
+            self._auditar(actor, empresa_id, sucursal_id, "publicar_catalogo_publico", "catalogo", f"{sucursal_id}:{revision}",
+                          motivo=motivo, datos={"revision": revision, "productos": len(vigente)})
+            self._evento(empresa_id, "CatalogoPublicado", f"{sucursal_id}:{revision}", sucursal_id,
+                         {"sucursal_id": sucursal_id, "revision": revision})
+            return {"sucursal_id": sucursal_id, "revision": revision, "cambio": True}
+
+        with self.c.transaction():
+            return self._ejecutar(empresa_id, clave, "publicar_catalogo_publico",
+                                  {"sucursal": sucursal_id, "motivo": motivo}, operacion)
+
     # ------------------------------------------------------------------ cuentas y líneas
     def abrir_cuenta(self, actor: Actor, empresa_id: str, sucursal_id: str, modalidad: str, *, mesa_id=None,
                      responsable=None, cliente_id=None, clave: str | None = None) -> dict:
