@@ -1,44 +1,74 @@
 openapi: 3.0.3
 info:
   title: Fadwa public contract
-  version: 0.0.0-proposed
+  version: 0.1.0-catalog
   description: >
-    Propuesta. Sin servidor. Platform es la duena de la proyeccion publica.
-    Ver fase-0/API_CONTRACTS.md.
+    Lectura publica de catalogo y disponibilidad. Platform es la duena.
+    Auth de servicio Bearer. Sin costo, stock, receta ni PII.
+    Ver fase-0/API_CONTRACTS.md y ADR-0019.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
 paths:
   /api/v1/public/catalog:
     get:
-      summary: Revision publicada del catalogo
+      summary: Carta versionada de la sucursal publica
+      operationId: getPublicCatalog
       responses:
         "200":
-          description: Proyeccion publica
+          description: Proyeccion publica agrupada por estacion
+          headers:
+            ETag:
+              schema: {type: string}
+              description: Hash de pares producto/version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Catalog"
+        "401":
+          description: Servicio no autenticado
   /api/v1/public/categories:
     get:
-      summary: Categorias publicadas
+      summary: Categorias publicadas (estaciones)
+      operationId: getPublicCategories
       responses:
         "200":
           description: Categorias
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Categories"
+        "401":
+          description: Servicio no autenticado
+  /api/v1/public/availability:
+    get:
+      summary: Senal comercial sin cantidades
+      operationId: getPublicAvailability
+      responses:
+        "200":
+          description: disponible, agotado o no_publicado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Availability"
+        "401":
+          description: Servicio no autenticado
   /api/v1/public/promotions:
     get:
-      summary: Promociones aprobadas
+      summary: Promociones aprobadas (propuesto)
       responses:
         "200":
           description: Promociones
   /api/v1/public/events:
     get:
-      summary: Eventos aprobados
+      summary: Eventos aprobados (propuesto)
       responses:
         "200":
           description: Eventos
-  /api/v1/public/availability:
-    get:
-      summary: Senal comercial sin cantidades
-      responses:
-        "200":
-          description: disponible, agotado o no publicado
   /api/v1/public/orders:
     post:
-      summary: Recibe un pedido publico y lo registra en platform
+      summary: Recibe un pedido publico (fase 3)
       parameters:
         - in: header
           name: Idempotency-Key
@@ -53,7 +83,7 @@ paths:
           description: Platform no disponible; landing no guarda el pedido
   /api/v1/public/orders/{token}:
     get:
-      summary: Seguimiento opaco de un pedido
+      summary: Seguimiento opaco de un pedido (fase 3)
       parameters:
         - in: path
           name: token
@@ -64,3 +94,75 @@ paths:
           description: Estado del pedido de quien posee el token
         "404":
           description: Token desconocido
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    CatalogItem:
+      type: object
+      required: [id, title, price, currency, revision, categoryId, active]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        price: {type: integer, description: Precio entero CLP}
+        currency: {type: string, enum: [CLP]}
+        revision: {type: integer, description: Version publicada}
+        categoryId: {type: string, description: Estacion (barra, cocina, vitrina)}
+        active: {type: boolean}
+      additionalProperties: false
+    Category:
+      type: object
+      required: [id, title, items]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogItem"
+      additionalProperties: false
+    Catalog:
+      type: object
+      required: [categories, sucursalId]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+        sucursalId: {type: string}
+      additionalProperties: false
+    Categories:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            required: [id, title]
+            properties:
+              id: {type: string}
+              title: {type: string}
+            additionalProperties: false
+      additionalProperties: false
+    AvailabilityItem:
+      type: object
+      required: [id, status]
+      properties:
+        id: {type: string}
+        status:
+          type: string
+          enum: [disponible, agotado, no_publicado]
+      additionalProperties: false
+    Availability:
+      type: object
+      required: [items, sucursalId]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilityItem"
+        sucursalId: {type: string}
+      additionalProperties: false

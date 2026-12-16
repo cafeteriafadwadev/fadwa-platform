@@ -43,6 +43,9 @@ class Configuracion:
     admin_email: str | None = None
     front_url: str = "http://localhost:3000"
     origen_landing: str | None = None
+    # Auth de servicio para /api/v1/public (ADR-0019). Vacío = toda lectura pública → 401.
+    public_api_token: str | None = None
+    public_sucursal_id: str = "CENTRO"
     publico_max_por_minuto: int = 6
     agente_guion_json: str | None = None
     # Modelo del agente vía HTTP (spec 005, #319): con ambas variables el
@@ -133,6 +136,8 @@ def cargar_desde_entorno() -> Configuracion:
         admin_email=os.environ.get("ADMIN_EMAIL"),
         front_url=os.environ.get("FRONT_URL", "http://localhost:3000"),
         origen_landing=_normalizar_origenes(os.environ.get("ORIGEN_LANDING")),
+        public_api_token=(os.environ.get("PUBLIC_API_TOKEN") or "").strip() or None,
+        public_sucursal_id=(os.environ.get("PUBLIC_SUCURSAL_ID") or "CENTRO").strip() or "CENTRO",
         publico_max_por_minuto=int(os.environ.get("PUBLICO_MAX_POR_MINUTO", "6")),
         agente_guion_json=os.environ.get("AGENTE_GUION_JSON"),
         modelo_base_url=os.environ.get("MODELO_BASE_URL"),

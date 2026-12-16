@@ -105,6 +105,7 @@ from .cafeteria import rutas_precios  # noqa: E402
 from .cafeteria import rutas_pagos_proveedores  # noqa: E402
 from .rutas import perimetro as rutas_perimetro  # noqa: E402
 from .rutas import productos as rutas_productos  # noqa: E402
+from .public import rutas as rutas_public  # noqa: E402
 
 
 def _json(status: int, contenido: dict) -> Response:
@@ -140,29 +141,43 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.state.estados_oauth = google_oidc.EstadosOAuth()
     app.state.pendientes_mfa = google_oidc.PendientesMfa()
 
-    if configuracion is not None and configuracion.origen_front:
+    if configuracion is not None and (configuracion.origen_front or configuracion.origen_landing):
         from fastapi.middleware.cors import CORSMiddleware
 
+        origenes_cors = []
+        if configuracion.origen_front:
+            origenes_cors.extend(o.strip() for o in configuracion.origen_front.split(",") if o.strip())
+        if configuracion.origen_landing:
+            origenes_cors.extend(o.strip() for o in configuracion.origen_landing.split(",") if o.strip())
+        # Deduplicar preservando orden
+        vistos: set[str] = set()
+        origenes = [o for o in origenes_cors if not (o in vistos or vistos.add(o))]
         app.add_middleware(
             CORSMiddleware,
-            allow_origins=configuracion.origen_front.split(","),
+            allow_origins=origenes,
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
         )
         locales = ("127.0.0.1", "localhost", "::1")
-        origenes = [o.strip() for o in configuracion.origen_front.split(",") if o.strip()]
-        if not configuracion.cookie_segura and any(not any(l in o for l in locales) for o in origenes):
-            raise ErrorArranque("ORIGEN_FRONT ajeno exige COOKIE_SEGURA=1 (cookie SameSite=None requiere Secure)")
+        if configuracion.origen_front:
+            origenes_front = [o.strip() for o in configuracion.origen_front.split(",") if o.strip()]
+            if not configuracion.cookie_segura and any(not any(l in o for l in locales) for o in origenes_front):
+                raise ErrorArranque("ORIGEN_FRONT ajeno exige COOKIE_SEGURA=1 (cookie SameSite=None requiere Secure)")
 
     @app.middleware("http")
     async def origin_de_mutaciones(request, call_next):
         config = app.state.configuracion
-        if config is not None and config.origen_front and request.method in ("POST", "PUT", "PATCH", "DELETE"):
-            permitidos = {o.strip() for o in config.origen_front.split(",") if o.strip()}
-            origin = request.headers.get("origin")
-            if origin and origin not in permitidos:
-                return JSONResponse(status_code=403, content={"detail": "acceso denegado"})
+        if config is not None and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            permitidos: set[str] = set()
+            if config.origen_front:
+                permitidos.update(o.strip() for o in config.origen_front.split(",") if o.strip())
+            if config.origen_landing:
+                permitidos.update(o.strip() for o in config.origen_landing.split(",") if o.strip())
+            if permitidos:
+                origin = request.headers.get("origin")
+                if origin and origin not in permitidos:
+                    return JSONResponse(status_code=403, content={"detail": "acceso denegado"})
         return await call_next(request)
 
     @app.middleware("http")
@@ -229,6 +244,7 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_pagos_proveedores.router)
     app.include_router(rutas_estaticos.router)
     app.include_router(rutas_perimetro.router)
+    app.include_router(rutas_public.router)
 
     @app.exception_handler(RequestValidationError)
     async def manejar_validacion(_request: Request, exc: RequestValidationError) -> JSONResponse:

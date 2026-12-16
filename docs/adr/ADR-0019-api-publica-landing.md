@@ -1,0 +1,37 @@
+# ADR-0019 — API pública de lectura para el borde landing
+
+Estado: propuesto
+Fecha: 2026-12-16
+Decide: pendiente de Gerencia / Cristóbal (corte de lectura pública; www intacto)
+Consultados: `Fadwa_SDD_v1.1`, `fase-0/API_CONTRACTS.md`, RF-010, RF-004, RF-050; carta operativa en `carta_sucursal` + `producto_versiones`
+
+## Contexto
+
+Landing debe mostrar la carta vigente sin base operativa propia. Hoy el borde reenvía `GET /api/menu` del sitio Railway (`www`). Platform ya versiona precio y estación al publicar (`publicar_producto`), pero no exponía un contrato público. Mezclar sesión de cajero con la carta del visitante rompería el perímetro.
+
+## Decisión
+
+1. **Platform es dueña** del contrato `/api/v1/public`. Landing solo consume; no escribe catálogo ni tiene DB operativa.
+2. **Fase 1 (esta ADR):** lectura `GET /catalog`, `GET /categories`, `GET /availability`. Fuente de proyección: carta operativa vigente en `carta_sucursal` + `producto_versiones` de la sucursal configurada (`PUBLIC_SUCURSAL_ID`, default `CENTRO`). El acto que cambia lo expuesto es `publicar_producto` (RF-010). Una tabla/comando de «revisión publicada» separada del borrador operativo queda para fase 2.
+3. **Transición:** landing usa `MENU_SOURCE=legacy|platform` (default `legacy`). Staging y www no cambian DNS; el default permanece legacy hasta activación explícita.
+4. **Auth de servicio:** `Authorization: Bearer <PUBLIC_API_TOKEN>`. Sin token → `401`. No es la sesión del cajero.
+5. **Prohibiciones de payload:** costo, margen, stock/cantidades, receta, PII (email, teléfono), proveedores, datos de caja o clientes.
+6. **Disponibilidad:** señal comercial `disponible|agotado|no_publicado` sin unidades de inventario.
+7. **Pedidos públicos (RF-050):** el diseño del contrato `POST/GET /orders` queda nombrado aquí; la implementación es fase 3 (Idempotency-Key, RF-004; landing no inventa pedido si platform responde `503`).
+
+## Alternativas consideradas
+
+- Seguir solo con el proxy a `www` / Railway. Se descarta como estado final: no hay versiones inmutables ni dueño único del catálogo operativo.
+- Exponer la carta interna de caja (`/cafeteria/...`) con cookie de sesión. Se descarta: mezcla visitante y operador y filtra campos internos.
+- Esperar la tabla de «revisión publicada» antes de cualquier lectura. Se pospone a fase 2; en fase 1 la carta operativa ya es la fuente demostable.
+
+## Consecuencias
+
+Hay un token compartido entre landing y platform. Un cambio incompatible del contrato sube de `v1` a `v2`. Hasta activar `MENU_SOURCE=platform` en un ambiente, el comportamiento público observado no cambia. Revertir fase 1 es quitar el router y volver el flag a `legacy`.
+
+## Cumplimiento y verificación
+
+- OpenAPI `contracts/public-api.yaml` ≥ `0.1.0-catalog`.
+- Pruebas en `servicio/public/tests/`: 401 sin token; cuerpo sin claves/subcadenas de secreto; catalog refleja `publicar_producto` nuevo precio; venta histórica intacta.
+- Landing: dual-read detrás de `MENU_SOURCE`; 502 si platform falla (sin inventar carta).
+- RF trazados: RF-010 (lectura pública), RF-004 (diseño orders), RF-050 (diseño orders).
