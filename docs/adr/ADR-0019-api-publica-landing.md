@@ -31,10 +31,10 @@ Hay un token compartido entre landing y platform. Un cambio incompatible del con
 
 ## Cumplimiento y verificación
 
-- OpenAPI `contracts/public-api.yaml` ≥ `0.1.0-catalog`.
-- Pruebas en `servicio/public/tests/`: 401 sin token; cuerpo sin claves/subcadenas de secreto; catalog refleja `publicar_producto` nuevo precio; venta histórica intacta.
-- Landing: dual-read detrás de `MENU_SOURCE`; 502 si platform falla (sin inventar carta).
-- RF trazados: RF-010 (lectura pública), RF-004 (diseño orders), RF-050 (diseño orders).
+- OpenAPI `contracts/public-api.yaml` vigente: **`0.3.1-orders-mesa`** (antes 0.1.0-catalog → 0.2/0.3).
+- Pruebas en `servicio/public/tests/`: 401, sin secretos, revisión publicada, 304, pedidos + mesa, E2E UI.
+- Landing: dual-read `MENU_SOURCE`; pedidos UI con `ORDERS_ENABLED`; 502/503 sin inventar carta/pedido.
+- RF trazados: RF-010 (TESTED), RF-004 (idempotencia orders), RF-050 (TESTED, no ACCEPTED).
 
 ## Actualización fases 2 y 3 (2026-12-16)
 
