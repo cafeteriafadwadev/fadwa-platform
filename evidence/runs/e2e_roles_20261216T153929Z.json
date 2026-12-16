@@ -1,0 +1,404 @@
+{
+  "tipo": "e2e_roles",
+  "fecha_utc": "2026-12-16T15:39:29.860104+00:00",
+  "ok": true,
+  "total": 79,
+  "alcance": "local, base desechable, procesos reales, sesiones HTTP reales; el segundo factor se activa por bandera (el código TOTP se prueba aparte)",
+  "pasos": [
+    {
+      "paso": "0. Sesiones reales abiertas para los 9 roles + usuario de otro local y de otra empresa",
+      "ok": true,
+      "detalle": "11 sesiones"
+    },
+    {
+      "paso": "1. Administración, finanzas, gerencia, compras y supervisor sin TOTP activado: 403 segundo_factor_requerido",
+      "ok": true,
+      "detalle": "{\"administracion\": true, \"finanzas\": true, \"gerencia\": true, \"compras\": true, \"supervisor\": true}"
+    },
+    {
+      "paso": "1b. Caja, producción, bodega y auditoría no exigen segundo factor",
+      "ok": true,
+      "detalle": "caja /yo -> 200"
+    },
+    {
+      "paso": "1c. Con TOTP activado el rol privilegiado opera",
+      "ok": true,
+      "detalle": "gerencia /yo -> 200"
+    },
+    {
+      "paso": "2. Sin sesión no se opera: 401",
+      "ok": true,
+      "detalle": "GET /cafeteria/cuentas/CTA-x -> 401 (esperado 401)"
+    },
+    {
+      "paso": "3. caja no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. produccion no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. bodega no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. finanzas no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. compras no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. supervisor no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3. auditoria no puede publicar la carta pública (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 403 (esperado 403)"
+    },
+    {
+      "paso": "3b. Gerencia publica la revisión 1",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 200 (esperado 200)"
+    },
+    {
+      "paso": "3c. Administración publica y, sin cambios, recibe la misma revisión (no duplica)",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 200 (esperado 200)"
+    },
+    {
+      "paso": "3d. Misma revisión, sin cambio",
+      "ok": true,
+      "detalle": "{'sucursal_id': 'CENTRO', 'revision': 1, 'cambio': True} {'sucursal_id': 'CENTRO', 'revision': 1, 'cambio': False}"
+    },
+    {
+      "paso": "3e. Gerencia en una sucursal inexistente: 404",
+      "ok": true,
+      "detalle": "POST /cafeteria/catalogo/publicar -> 404 (esperado 404)"
+    },
+    {
+      "paso": "4. Cliente público (landing) crea un pedido con mesa del QR",
+      "ok": true,
+      "detalle": "HTTP 202 total 8900"
+    },
+    {
+      "paso": "5. Producción ve la barra de su local",
+      "ok": true,
+      "detalle": "GET /cafeteria/sucursales/CENTRO/estaciones/barra/pe -> 200 (esperado 200)"
+    },
+    {
+      "paso": "5b. El pedido web aparece en barra (2 espressos) y cocina (1 falafel)",
+      "ok": true,
+      "detalle": "barra=2 cocina=1"
+    },
+    {
+      "paso": "5c. Caja ve la cuenta del pedido web (mesa M1, total 8900)",
+      "ok": true,
+      "detalle": "GET /cafeteria/cuentas/CTA-8022ecc6ab264143 -> 200 (esperado 200)"
+    },
+    {
+      "paso": "5d. Cuenta abierta por 8900 y la comanda de cocina lleva la mesa M1 del QR",
+      "ok": true,
+      "detalle": "abierta 8900 mesas=['M1']"
+    },
+    {
+      "paso": "5e. Caja de OTRO local: la cuenta no existe para ella (404)",
+      "ok": true,
+      "detalle": "GET /cafeteria/cuentas/CTA-8022ecc6ab264143 -> 404 (esperado 404)"
+    },
+    {
+      "paso": "5f. Sesión de OTRA empresa: el límite HTTP (V1 de empresa fija, SEC-A04) la niega igual con una cuenta real que con una inexistente",
+      "ok": true,
+      "detalle": "real=403 inexistente=403 (no revela si el recurso existe)"
+    },
+    {
+      "paso": "5g. Producción pide la cola del local ajeno: 404",
+      "ok": true,
+      "detalle": "GET /cafeteria/sucursales/OTRO/estaciones/barra/pend -> 404 (esperado 404)"
+    },
+    {
+      "paso": "5h. Caja de otro local no paga la cuenta ajena (404)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 404 (esperado 404)"
+    },
+    {
+      "paso": "5i. bodega puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. auditoria puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. gerencia puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. administracion puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. finanzas puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. compras puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "5i. supervisor puede VER la cuenta (permiso 'ver')",
+      "ok": true,
+      "detalle": "-> 200"
+    },
+    {
+      "paso": "6. caja no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. bodega no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. administracion no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. finanzas no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. gerencia no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. compras no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. supervisor no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6. auditoria no marca preparada (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/preparad -> 403 (esperado 403)"
+    },
+    {
+      "paso": "6b. Producción marca preparadas las 3 unidades",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "6c. El cliente ve 'listo' en su seguimiento",
+      "ok": true,
+      "detalle": "listo"
+    },
+    {
+      "paso": "7. caja no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. bodega no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. finanzas no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. gerencia no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. compras no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. supervisor no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7. auditoria no confirma entrega (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/unidades/UC-4eaed13813d240b4/entrega -> 403 (esperado 403)"
+    },
+    {
+      "paso": "7b. Producción confirma la entrega de las 3 unidades",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "7c. El cliente ve 'entregado'",
+      "ok": true,
+      "detalle": "entregado"
+    },
+    {
+      "paso": "8. produccion no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8. bodega no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8. gerencia no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8. compras no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8. supervisor no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8. auditoria no registra pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 403 (esperado 403)"
+    },
+    {
+      "paso": "8b. Pago sin Idempotency-Key: 400",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 400 (esperado 400)"
+    },
+    {
+      "paso": "8c. Caja registra el primer pago (3000)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 200 (esperado 200)"
+    },
+    {
+      "paso": "8d. Finanzas registra el resto (5900) y liquida",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 200 (esperado 200)"
+    },
+    {
+      "paso": "8e. Cuenta liquidada, saldo 0",
+      "ok": true,
+      "detalle": "saldo=0"
+    },
+    {
+      "paso": "9. caja no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. produccion no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. bodega no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. gerencia no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. compras no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. supervisor no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9. auditoria no revierte pagos (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 403 (esperado 403)"
+    },
+    {
+      "paso": "9b. Reversa sin motivo: 409",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 409 (esperado 409)"
+    },
+    {
+      "paso": "9c. Administración revierte el primer pago con motivo",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-ddb6bd363d7f4733/reversa -> 200 (esperado 200)"
+    },
+    {
+      "paso": "9d. Finanzas revierte el segundo pago con motivo",
+      "ok": true,
+      "detalle": "POST /cafeteria/pagos/PAG-4817823e740f4631/reversa -> 200 (esperado 200)"
+    },
+    {
+      "paso": "9e. La cuenta vuelve a abierta con todo el saldo por cobrar",
+      "ok": true,
+      "detalle": "abierta saldo=8900"
+    },
+    {
+      "paso": "9f. Caja cobra de nuevo el total",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas/CTA-8022ecc6ab264143/pagos -> 200 (esperado 200)"
+    },
+    {
+      "paso": "9g. Liquidada otra vez, con cambio de 100",
+      "ok": true,
+      "detalle": "saldo=0 cambio=100"
+    },
+    {
+      "paso": "10. Auditoría no abre cuentas (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas -> 403 (esperado 403)"
+    },
+    {
+      "paso": "10b. Bodega no abre cuentas (403)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas -> 403 (esperado 403)"
+    },
+    {
+      "paso": "10c. Caja sí abre una cuenta de mostrador",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas -> 200 (esperado 200)"
+    },
+    {
+      "paso": "10d. Caja no abre cuentas en otro local (404)",
+      "ok": true,
+      "detalle": "POST /cafeteria/cuentas -> 404 (esperado 404)"
+    },
+    {
+      "paso": "11. La API pública sin Bearer de servicio: 401 (una sesión de cajero no sirve)",
+      "ok": true,
+      "detalle": "-> 401"
+    }
+  ]
+}

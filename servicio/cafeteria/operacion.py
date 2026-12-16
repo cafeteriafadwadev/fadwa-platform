@@ -180,6 +180,8 @@ class Nucleo:
         Si la carta no cambió desde la última revisión devuelve esa misma revisión (sin duplicar).
         """
         actor.exigir("publicar_catalogo_publico", empresa_id, sucursal_id)
+        if self.c.execute("SELECT 1 FROM sucursales WHERE empresa_id = %s AND id = %s", (empresa_id, sucursal_id)).fetchone() is None:
+            raise NoEncontrado("recurso no encontrado")
 
         def operacion():
             self.c.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", (empresa_id, "catalogo:" + sucursal_id))

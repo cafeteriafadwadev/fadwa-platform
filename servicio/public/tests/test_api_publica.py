@@ -164,6 +164,12 @@ def test_2_publicar_revision_exige_permiso_y_es_idempotente(clientes):
 
     with pytest.raises(Denegado):
         _publicar_revision(clientes, "caja_id")
+    from servicio.core.permisos import NoEncontrado
+
+    with psycopg.connect(clientes["url"], autocommit=True) as c, pytest.raises(NoEncontrado):
+        from servicio.cafeteria.operacion import Nucleo
+        from servicio.core.permisos import cargar_actor
+        Nucleo(c).publicar_catalogo_publico(cargar_actor(c, clientes["ger_id"]), EMP, "NO-EXISTE")
     primera = _publicar_revision(clientes, motivo="carta inicial", clave="k-pub-1")
     assert primera == {"sucursal_id": "CENTRO", "revision": 1, "cambio": True}
     # Misma clave: mismo resultado; otra clave sin cambios en la carta: no crea revisión nueva.
