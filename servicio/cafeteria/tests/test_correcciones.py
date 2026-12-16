@@ -77,6 +77,12 @@ def test_cp_05_07_solo_el_supervisor_rebaja_el_importe_y_corrige_la_cantidad(cor
     assert {(h["tipo"], h["anterior"], h["nueva"], h["usuario"]) for h in hist} == {
         ("importe", 10000, 9000, "Supervisora"), ("cantidad", Decimal(8), Decimal(7), "Supervisora")}
     assert next(h for h in hist if h["tipo"] == "cantidad")["movimiento"] == -1
+    # El día es el de Chile, sea cual sea la zona de la base: con zonas extremas, una sola de ellas basta para que un día
+    # mal calculado (medianoche sin zona) deje fuera las correcciones de hoy, a cualquier hora en que corra la prueba.
+    for horas in (14, -12):  # UTC+14 y UTC−12
+        c.execute(f"SET TIME ZONE {horas}")
+        assert len(cor.historial(actor(c, "u-admin"), EMP, sucursal, lotes.hoy(), lotes.hoy())) == 2, horas
+    c.execute("RESET TIME ZONE")
     # Gerencia (2026-12-13): la rebaja avisa a contabilidad y queda la diferencia por reclamar; el reclamo es a mano.
     avisos = c.execute("SELECT destinatario_rol, titulo, texto FROM notificaciones WHERE referencia LIKE 'rebaja:%%' "
                        "AND titulo LIKE %s ORDER BY destinatario_rol", (f"%{f['folio']}",)).fetchall()
