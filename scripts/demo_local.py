@@ -46,6 +46,10 @@ def _url(servidor: str, nombre: str) -> str:
 
 
 def main() -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from servicio import entorno
+
+    entorno.cargar()  # .env universal del workspace (DEMO_*, DEMO_PG); no pisa variables reales
     servidor = os.environ.get("DEMO_PG")
     if not servidor:
         sys.exit("Define DEMO_PG con la URL de un PostgreSQL local (no productivo).")

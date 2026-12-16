@@ -4,16 +4,26 @@ Esqueleto de la operacion de Cafeteria Fadwa. No esta desplegado y no tiene base
 
 Repositorio: https://github.com/cafeteriafadwadev/fadwa-platform.
 
-No es un clon de Hotel Herencia. La linea de referencia es el SHA `1b8ab6a6c89f04a9ba1650297a52a0372112e325`, solo como procedencia. La especificacion de trabajo es `Fadwa_SDD_v1.1_2026-12-02`.
+No es un clon de Hotel Herencia. La linea de referencia es el SHA `1b8ab6a6c89f04a9ba1650297a52a0372112e325`, solo como procedencia. La especificacion de trabajo es `../docs/sdd/Fadwa_SDD_v1.1_2026-12-02`.
 
-Diagnostico y ADR: `../../fase-0/`.
+Diagnostico y ADR: `../docs/fase-0/`.
+
+## Contrato publico (ADR-0019)
+
+- OpenAPI: `contracts/public-api.yaml` **version `0.3.1-orders-mesa`** (dueña: este repo).
+- Prefijo `/api/v1/public` con Bearer `PUBLIC_API_TOKEN`:
+  - `GET /catalog|categories|availability` — ultima `catalogo_revisiones` (no la carta operativa cruda); ETag/304.
+  - `POST/GET /orders` — pedido en el nucleo real; `mesaId` opcional desde QR `?mesa=`; pago en el local.
+- Publicar a la web: `publicar_catalogo_publico` (gerencia/admin). `publicar_producto` sigue siendo operativo del POS.
+- Landing consume; no tiene DB operativa. Staging/www: `MENU_SOURCE=legacy` y pedidos apagados por defecto.
+
+PRs de esta linea: platform **#176**, landing **#33**. RF-010 y RF-050 en **TESTED** (no ACCEPTED: acta v1.1 sin firma).
 
 ## Limites de este arbol
 
-- Los paquetes de `backend/` estan vacios a proposito. Crear la carpeta no implementa el POS.
+- Los paquetes de `backend/` legacy vacios no son el POS: el nucleo vive en `servicio/`.
 - `workers/market-intelligence/` no recolecta nada. Osintgram no esta incluido.
-- `contracts/public-api.yaml` es una propuesta 0.0.0, sin servidor.
-- No hay semillas de los 138 productos publicados.
+- No hay semillas de los 138 productos publicados en inventario.
 
 ## Prueba y evidencia
 
@@ -23,6 +33,7 @@ python scripts/harness.py            # deja evidence/runs/<fecha>_<sha>.json
 ```
 
 Las pruebas de PostgreSQL necesitan `DATABASE_URL_TEST` (servidor desechable). Sin ella quedan SKIPPED.
+API publica + pedidos: `pytest servicio/public/tests -q` (con DB). E2E borde: `python scripts/e2e_public.py`.
 
 ## Control del proyecto
 

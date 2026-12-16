@@ -1,16 +1,17 @@
 # Estado de implementación
 
-Corte: 2026-12-08, rama `inc2/solicitud-compra-unidades` sobre `main` (incluye #155 a #164). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`.
+Corte: 2026-12-16, rama `feat/api-publica-catalogo` (PR #176) + landing `feat/menu-source-platform` (PR #33). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`. Contrato publico: OpenAPI **0.3.1-orders-mesa**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
-| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-010, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
+| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
+| TESTED | RF-010 revisión publicada + RF-050 pedidos públicos / mesa QR (PR #176 + landing #33; OpenAPI 0.3.1-orders-mesa; harness 221 PASS; E2E UI). www intacto; staging no activado |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06) |
-| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-050, RF-085 |
+| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-085 (RF-050 ya no es simulado) |
 | NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
 | RETIRED | RF-073 (D-04) |
@@ -18,10 +19,10 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 
 ## Repositorios
 
-| Repo | main | Ramas abiertas | CI | Despliegue |
+| Repo | main | Ramas / PRs activos | CI | Despliegue |
 |---|---|---|---|---|
-| fadwa-platform | 09eaddf (PR #149) | #143 a #148, encadenados en dos líneas | ci.yml en main; las ramas #143 a #146 lo quitaron | sin despliegue |
-| fadwa-landing | 7e958e9 | ninguna | ci.yml | Railway (borde de la carta), sin reemplazar el dominio público |
+| fadwa-platform | `main` | **#176** `feat/api-publica-catalogo` (API publica 0.3.1) | ci.yml harness+frontend en verde en #176 | sin despliegue de API publica en staging |
+| fadwa-landing | `main` | **#33** `feat/menu-source-platform` (dual-read + pedidos UI) | ci.yml skeleton en verde en #33 | Railway staging; `MENU_SOURCE=legacy`, pedidos off |
 
 Dos líneas de trabajo divergentes en platform:
 

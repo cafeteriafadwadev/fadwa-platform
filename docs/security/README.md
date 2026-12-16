@@ -1,1 +1,1 @@
-Ver `../../../fase-0/SECURITY_ARCHITECTURE.md`.
+Ver `../../docs/fase-0/SECURITY_ARCHITECTURE.md`.

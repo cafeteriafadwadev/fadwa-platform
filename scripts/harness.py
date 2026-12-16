@@ -40,6 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--env", default=os.environ.get("HARNESS_ENV", "local"))
     parser.add_argument("--out", default=str(ROOT / "evidence" / "runs"))
     args, extra = parser.parse_known_args(argv)
+    sys.path.insert(0, str(ROOT))
+    from servicio import entorno
+
+    url = entorno.url_pruebas()  # DATABASE_URL_TEST, o DEMO_PG del .env universal (solo en local)
+    if url:
+        os.environ.setdefault("DATABASE_URL_TEST", url)
     extra = [a for a in extra if a != "--"]
 
     out = Path(args.out)

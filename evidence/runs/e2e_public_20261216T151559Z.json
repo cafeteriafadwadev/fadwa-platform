@@ -1,0 +1,93 @@
+{
+  "tipo": "e2e_landing_platform",
+  "fecha_utc": "2026-12-16T15:15:59.514881+00:00",
+  "ok": true,
+  "alcance": "local, base desechable, procesos reales; no es staging ni produccion",
+  "pasos": [
+    {
+      "paso": "0. El borde informa pedidos habilitados solo con ambos flags",
+      "ok": true,
+      "detalle": "{'ordersEnabled': True}"
+    },
+    {
+      "paso": "0b. La carta servida trae el panel de pedido oculto y sin botones de pedido estaticos",
+      "ok": true,
+      "detalle": "panel presente, oculto hasta que JS lo active"
+    },
+    {
+      "paso": "1. Sin revisión publicada, la landing no muestra carta",
+      "ok": true,
+      "detalle": "HTTP 200"
+    },
+    {
+      "paso": "2. Pedido sin carta publicada se rechaza (422)",
+      "ok": true,
+      "detalle": "HTTP 422"
+    },
+    {
+      "paso": "3. Publicada la revisión 1, la landing muestra solo eso",
+      "ok": true,
+      "detalle": "revisión 1"
+    },
+    {
+      "paso": "4. Subir precio en platform no sale a la landing sin publicar",
+      "ok": true,
+      "detalle": "landing ve 2200"
+    },
+    {
+      "paso": "5. Pedido aceptado y reintento con la misma clave no duplica",
+      "ok": true,
+      "detalle": "HTTP 202/202 total 4400 (precio de la revisión, no 3000)"
+    },
+    {
+      "paso": "6. Misma clave con otro cuerpo da 409",
+      "ok": true,
+      "detalle": "HTTP 409"
+    },
+    {
+      "paso": "7. Una sola cuenta y una comanda de barra con 2 unidades en el núcleo real",
+      "ok": true,
+      "detalle": "pedidos=1 comandas/eventos=(1, Decimal('2'))"
+    },
+    {
+      "paso": "7b. La pantalla de cocina (barra) muestra el pedido web con sus 2 espressos",
+      "ok": true,
+      "detalle": "comandas=1 unidades=2"
+    },
+    {
+      "paso": "7c. Caja ve la cuenta abierta con el total de la revision y saldo por cobrar",
+      "ok": true,
+      "detalle": "estado=abierta total=4400 saldo=4400"
+    },
+    {
+      "paso": "8. Seguimiento por token opaco",
+      "ok": true,
+      "detalle": "HTTP 200 en_preparacion"
+    },
+    {
+      "paso": "9. Cocina marca preparada con el comando real y el cliente ve 'listo'",
+      "ok": true,
+      "detalle": "listo"
+    },
+    {
+      "paso": "11. Navegador real: carrito, envío y confirmación con total de platform y token en la URL",
+      "ok": true,
+      "detalle": "Tu pedido · 2 productos | total en pantalla $4.400 | errores JS=[]"
+    },
+    {
+      "paso": "11b. El pedido no queda guardado en el navegador (sin localStorage/sessionStorage)",
+      "ok": true,
+      "detalle": "entradas=0"
+    },
+    {
+      "paso": "11c. Con platform caída el navegador muestra 503 claro y no confirma ningún pedido",
+      "ok": true,
+      "detalle": "No pudimos enviar el pedido ahora y no se guardó nada. Puedes intentarlo de nuevo en unos minutos."
+    },
+    {
+      "paso": "10. Platform caída: 503 y la landing no inventa pedido",
+      "ok": true,
+      "detalle": "HTTP 503"
+    }
+  ]
+}

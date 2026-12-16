@@ -28,6 +28,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
         "inventario_inicial", "configurar_estructura", "revertir_pago",
+        # RF-010 (ADR-0019): publica la revisión que ve el público.
+        "publicar_catalogo_publico",
         # Incremento 2 · abastecimiento
         "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
         "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
@@ -48,7 +50,7 @@ PERMISOS: dict[str, frozenset[str]] = {
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
                            "ver_precios"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+    "gerencia": frozenset({"ver", "publicar_producto", "publicar_catalogo_publico", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios"}),

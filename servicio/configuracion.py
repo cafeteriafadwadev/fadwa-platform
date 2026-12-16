@@ -1,30 +1,15 @@
 """Configuración del servicio: variables de entorno, nunca un .env en el repo.
 
-El .env local (ignorado por git) se carga si existe, con stdlib y sin
-imprimir valores: las variables ya presentes en el entorno del proceso
-mandan sobre las del archivo. Los secretos viven ahí o en las variables del
-despliegue (Railway/Vercel), jamás en el código.
+El .env universal del workspace (ignorado por git, ver servicio/entorno.py) lo carga
+`aplicacion.main()` al arrancar el servicio, no esta función: así las pruebas no heredan
+por accidente la base de la demo. Las variables ya presentes en el proceso mandan sobre el
+archivo. Los secretos viven ahí o en las variables del despliegue (Railway/Vercel), jamás en el código.
 """
 import os
 from dataclasses import dataclass
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-
-
-def _cargar_env(archivo: Path = RAIZ / ".env") -> None:
-    """Define en os.environ las claves del .env que aún no existan."""
-    if not archivo.is_file():
-        return
-    for linea in archivo.read_text(encoding="utf-8").splitlines():
-        linea = linea.strip()
-        if not linea or linea.startswith("#") or "=" not in linea:
-            continue
-        clave, valor = linea.split("=", 1)
-        clave = clave.strip()
-        valor = valor.strip().strip('"').strip("'")
-        if clave and clave not in os.environ:
-            os.environ[clave] = valor
 
 
 @dataclass(frozen=True)
@@ -43,6 +28,9 @@ class Configuracion:
     admin_email: str | None = None
     front_url: str = "http://localhost:3000"
     origen_landing: str | None = None
+    # Auth de servicio para /api/v1/public (ADR-0019). Vacío = toda lectura pública → 401.
+    public_api_token: str | None = None
+    public_sucursal_id: str = "CENTRO"
     publico_max_por_minuto: int = 6
     agente_guion_json: str | None = None
     # Modelo del agente vía HTTP (spec 005, #319): con ambas variables el
@@ -117,7 +105,6 @@ def _normalizar_origenes(valor: str | None) -> str | None:
 
 
 def cargar_desde_entorno() -> Configuracion:
-    _cargar_env()
     return Configuracion(
         host=os.environ.get("SERVICIO_HOST", "127.0.0.1"),
         puerto=int(os.environ.get("SERVICIO_PUERTO") or os.environ.get("PORT") or "8080"),
@@ -133,6 +120,8 @@ def cargar_desde_entorno() -> Configuracion:
         admin_email=os.environ.get("ADMIN_EMAIL"),
         front_url=os.environ.get("FRONT_URL", "http://localhost:3000"),
         origen_landing=_normalizar_origenes(os.environ.get("ORIGEN_LANDING")),
+        public_api_token=(os.environ.get("PUBLIC_API_TOKEN") or "").strip() or None,
+        public_sucursal_id=(os.environ.get("PUBLIC_SUCURSAL_ID") or "CENTRO").strip() or "CENTRO",
         publico_max_por_minuto=int(os.environ.get("PUBLICO_MAX_POR_MINUTO", "6")),
         agente_guion_json=os.environ.get("AGENTE_GUION_JSON"),
         modelo_base_url=os.environ.get("MODELO_BASE_URL"),
