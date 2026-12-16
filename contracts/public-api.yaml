@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Fadwa public contract
-  version: 0.3.1-orders-mesa
+  version: 0.4.0-qr-mesa
   description: >
     Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010).
     Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII.
@@ -94,9 +94,11 @@ paths:
         "401":
           description: Servicio no autenticado
         "409":
-          description: Clave reutilizada con otro cuerpo
+          description: Clave reutilizada con otro cuerpo (clave_reutilizada), mesa con cuenta abierta (mesa_ocupada) o canal QR de la mesa cerrado por caja (qr_cerrado)
         "422":
-          description: Producto no publicado o no disponible, cantidad invalida o campo no admitido
+          description: Producto no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR falsificado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)
+        "429":
+          description: Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada)
         "503":
           description: Platform no disponible; el borde NO guarda el pedido ni lo inventa
   /api/v1/public/orders/{token}:
@@ -208,13 +210,18 @@ components:
               quantity: {type: integer, minimum: 1, maximum: 20}
             additionalProperties: false
         name: {type: string, maxLength: 40, description: "Nombre de pila para llamar al cliente; sin contacto"}
-        mesaId:
+        mesaToken:
           type: string
-          maxLength: 32
-          pattern: '^[A-Za-z0-9_-]{1,32}$'
+          maxLength: 300
+          pattern: '^[A-Za-z0-9_.-]{20,300}$'
           description: >
-            Id de mesa de la sucursal publica (QR ?mesa=). Opcional en mostrador.
-            Si viene y no pertenece a PUBLIC_SUCURSAL_ID → 422.
+            Token firmado del QR de la mesa (ADR-0020), opcional. Sin token el pedido es de mostrador o para llevar.
+            El id de mesa en claro NO se admite. Requiere mesaPin.
+        mesaPin:
+          type: string
+          pattern: '^[0-9]{4}$'
+          writeOnly: true
+          description: "PIN de 4 digitos de la mesa (presencia). Solo junto con mesaToken. Nunca se guarda ni se devuelve."
       additionalProperties: false
     OrderAccepted:
       type: object
@@ -225,7 +232,7 @@ components:
         total: {type: integer, description: "CLP calculado por platform con la revision publicada"}
         currency: {type: string, enum: [CLP]}
         catalogRevision: {type: integer}
-        mesaId: {type: string, description: "Eco de la mesa aceptada, si el pedido la trajo"}
+        mesaId: {type: string, description: "Mesa verificada por el QR firmado, si el pedido la trajo"}
       additionalProperties: false
     OrderStatus:
       type: object

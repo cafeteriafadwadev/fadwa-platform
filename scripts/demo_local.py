@@ -32,6 +32,11 @@ from servicio import entorno as _entorno  # noqa: E402
 _entorno.cargar(solo=("DEMO_CLAVE", "DEMO_TOTP"))
 DEMO_CLAVE = os.environ.get("DEMO_CLAVE") or "demo-local-fadwa-sintetica"
 DEMO_TOTP = os.environ.get("DEMO_TOTP") or "KRSXG5CEMVWW6RTBMR3WCVDFON2A2345"
+# Secreto de firma de los QR de mesa (ADR-0020): MESA_QR_SECRET del .env o, solo en la demo, uno derivado de DEMO_CLAVE
+# (estable entre reinicios para que los QR impresos sigan valiendo). En producción se define MESA_QR_SECRET de verdad.
+import hashlib as _hashlib  # noqa: E402
+
+QR_SECRET = os.environ.get("MESA_QR_SECRET") or _hashlib.sha256(("fadwa-demo-qr|" + DEMO_CLAVE).encode()).hexdigest()
 
 CARTA = [  # (id, nombre, precio, estación, receta en unidades del insumo)
     ("espresso", "Espresso", 2200, "barra", {"cafe": 9}),
@@ -65,6 +70,7 @@ def main() -> None:
         if not admin.execute("SELECT 1 FROM pg_database WHERE datname = %s", (BASE,)).fetchone():
             admin.execute(f'CREATE DATABASE "{BASE}"')
 
+    os.environ.setdefault("MESA_QR_SECRET", QR_SECRET)
     os.environ.update(DATABASE_URL=_url(servidor, BASE), ADMIN_USUARIO="admin-demo", ADMIN_CLAVE=DEMO_CLAVE + "-admin",
                       EMPRESA_ID=EMP, EMPRESA_NOMBRE="Fadwa demo", EMPRESA_ES_SINTETICA="1")
     from fastapi.testclient import TestClient

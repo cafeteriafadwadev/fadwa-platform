@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
 from .. import idempotencia
 from ..core.permisos import Denegado, NoEncontrado, SegundoFactorRequerido, cargar_actor, exigir_segundo_factor
 from ..rutas import comun
+from ..public import mesa_qr
 from .operacion import ConflictoVersion, Nucleo, TransicionInvalida
 
 router = APIRouter(prefix="/cafeteria")
@@ -48,6 +49,19 @@ def publicar_catalogo_publico(datos: dict = Body(...), idempotency_key: str | No
     clave = comun.clave_idempotencia_o_400(idempotency_key)
     with _nucleo(sesion, conexion) as (n, actor, empresa):
         return n.publicar_catalogo_publico(actor, empresa, datos.get("sucursal_id", ""), datos.get("motivo", ""), clave=clave)
+
+
+@router.post("/mesas/{mesa_id}/qr")
+def gestionar_qr_mesa(mesa_id: str, request: Request, datos: dict = Body(...),
+                      sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """ADR-0020. `emitir` (administración, gerencia) rota el QR y devuelve token y PIN una sola vez; no es idempotente a
+    propósito (guardar la respuesta dejaría el PIN en claro). `cerrar` y `abrir` (caja, administración, gerencia) sí lo son."""
+    secreto = getattr(request.app.state.configuracion, "mesa_qr_secret", None)
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        try:
+            return mesa_qr.gestionar(n, secreto, actor, empresa, datos.get("sucursal_id", ""), mesa_id, datos.get("accion", ""))
+        except mesa_qr.ErrorPublico as error:
+            raise HTTPException(status_code=error.estado, detail={"codigo": error.codigo, "detalle": error.mensaje})
 
 
 @router.post("/cuentas")

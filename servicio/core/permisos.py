@@ -14,7 +14,7 @@ from dataclasses import dataclass
 # restringidas; finanzas concilia y gestiona deuda; gerencia aprueba cambios de
 # negocio; auditoría lee su ámbito.
 PERMISOS: dict[str, frozenset[str]] = {
-    "caja": frozenset({"ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
+    "caja": frozenset({"cerrar_canal_qr", "ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
                        "registrar_conteo",
                        # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
                        "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno",
@@ -29,7 +29,7 @@ PERMISOS: dict[str, frozenset[str]] = {
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
         "inventario_inicial", "configurar_estructura", "revertir_pago",
         # RF-010 (ADR-0019): publica la revisión que ve el público.
-        "publicar_catalogo_publico",
+        "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr",
         # Incremento 2 · abastecimiento
         "gestionar_proveedores", "crear_orden", "aprobar_orden", "registrar_recepcion", "liberar_cuarentena",
         "registrar_conteo", "aprobar_ajuste", "registrar_temperatura", "registrar_factura", "aprobar_diferencia",
@@ -50,7 +50,7 @@ PERMISOS: dict[str, frozenset[str]] = {
     "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
                            "ver_precios"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "publicar_catalogo_publico", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+    "gerencia": frozenset({"ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios"}),

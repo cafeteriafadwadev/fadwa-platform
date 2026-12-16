@@ -84,7 +84,8 @@ def main() -> int:
     p_plat, p_land = base_e2e.puerto_libre(), base_e2e.puerto_libre()
     env_plat = {**os.environ, "DATABASE_URL": url_db(base), "ADMIN_USUARIO": "admin", "ADMIN_CLAVE": "clave-admin-roles-123",
                 "EMPRESA_ID": EMP, "EMPRESA_NOMBRE": "Fadwa roles", "EMPRESA_ES_SINTETICA": "1", "PUBLIC_API_TOKEN": TOKEN,
-                "PUBLIC_SUCURSAL_ID": "CENTRO", "TAREAS_DE_FONDO": "0", "SERVICIO_PUERTO": str(p_plat), "FADWA_SIN_ENV": "1"}
+                "PUBLIC_SUCURSAL_ID": "CENTRO", "TAREAS_DE_FONDO": "0", "SERVICIO_PUERTO": str(p_plat), "FADWA_SIN_ENV": "1",
+                "MESA_QR_SECRET": "secreto-e2e-roles-del-qr-de-mesa-0123456789"}
     env_land = {**os.environ, "PORT": str(p_land), "MENU_SOURCE": "platform", "ORDERS_ENABLED": "1", "FADWA_SIN_ENV": "1",
                 "PLATFORM_PUBLIC_URL": f"http://127.0.0.1:{p_plat}", "PUBLIC_API_TOKEN": TOKEN}
     pasos, procesos = [], []
@@ -162,14 +163,41 @@ def main() -> int:
         paso("3d. Misma revisión, sin cambio", pub["revision"] == pub2["revision"] == 1 and pub2["cambio"] is False, f"{pub} {pub2}")
         esperar_codigo("3e. Gerencia en una sucursal inexistente: 404", sesiones["gerencia"], "POST", "/cafeteria/catalogo/publicar", 404, {"sucursal_id": "NOEXISTE"})
 
+        # --- QR de mesa (ADR-0020): quién emite y quién cierra el canal.
+        qr_url = "/cafeteria/mesas/M1/qr"
+        cuerpo_qr = lambda accion, suc="CENTRO": {"sucursal_id": suc, "accion": accion}
+        for rol in ("caja", "produccion", "bodega", "finanzas", "compras", "supervisor", "auditoria"):
+            esperar_codigo(f"3f. {rol} no emite ni rota el QR de una mesa (403)", sesiones[rol], "POST", qr_url, 403, cuerpo_qr("emitir"), clave=False)
+        for rol in ("produccion", "bodega", "finanzas", "compras", "supervisor", "auditoria"):
+            esperar_codigo(f"3g. {rol} no cierra el canal QR (403)", sesiones[rol], "POST", qr_url, 403, cuerpo_qr("cerrar"), clave=False)
+        esperar_codigo("3h. Caja de OTRO local no toca el QR de una mesa ajena (404)", sesiones["caja_otro_local"], "POST", qr_url, 404, cuerpo_qr("cerrar"), clave=False)
+        st, qr = esperar_codigo("3i. Administración emite el QR de la mesa M1 (token + PIN una sola vez)", sesiones["administracion"], "POST", qr_url, 200, cuerpo_qr("emitir"), clave=False)
+        paso("3j. El PIN es de 4 dígitos y el token no contiene el id de la mesa en claro", len(qr["pin"]) == 4 and qr["pin"].isdigit() and "M1" not in qr["token"].split(".")[0], f"época {qr['epoca']}")
+        st, qr = esperar_codigo("3k. Gerencia vuelve a emitir: rota (el QR anterior deja de valer)", sesiones["gerencia"], "POST", qr_url, 200, cuerpo_qr("emitir"), clave=False)
+        paso("3l. La época sube a 2", qr["epoca"] == 2, f"época {qr['epoca']}")
+
         # --- Cliente público por la landing -> platform.
         procesos.append(subprocess.Popen([sys.executable, "backend/server.py"], cwd=args.landing, env=env_land,
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         base_e2e.esperar(f"http://127.0.0.1:{p_land}/health")
         edge = Cliente(f"http://127.0.0.1:{p_land}")
-        st, r = edge.pedir("POST", "/api/pedidos", {"items": [{"id": "espresso", "quantity": 2}, {"id": "falafel", "quantity": 1}],
-                                                    "name": "Ana", "mesaId": "M1"}, clave=False, headers={"Idempotency-Key": "roles-" + uuid.uuid4().hex})
-        paso("4. Cliente público (landing) crea un pedido con mesa del QR", st == 202 and r["total"] == 8900, f"HTTP {st} total {r and r.get('total')}")
+        pedido = {"items": [{"id": "espresso", "quantity": 2}, {"id": "falafel", "quantity": 1}], "name": "Ana"}
+        llave = lambda: {"Idempotency-Key": "roles-" + uuid.uuid4().hex}
+        st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaId": "M1"}, clave=False, headers=llave())
+        paso("3m. La mesa en claro (mesaId) ya no sirve: 422", st == 422, f"HTTP {st}")
+        malo = "0000" if qr["pin"] != "0000" else "1111"
+        st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": malo}, clave=False, headers=llave())
+        paso("3n. PIN incorrecto: 422 pin_incorrecto y no se crea el pedido", st == 422 and r.get("codigo") == "pin_incorrecto", f"HTTP {st} {r.get('codigo')}")
+        st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"][:-3] + "AAA", "mesaPin": qr["pin"]}, clave=False, headers=llave())
+        paso("3o. QR manipulado: 422 qr_invalido", st == 422 and r.get("codigo") == "qr_invalido", f"HTTP {st} {r.get('codigo')}")
+        st, _ = esperar_codigo("3p. Caja cierra el canal QR de la mesa", sesiones["caja"], "POST", qr_url, 200, cuerpo_qr("cerrar"), clave=False)
+        st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": qr["pin"]}, clave=False, headers=llave())
+        paso("3q. Con el canal cerrado el QR bueno da 409 qr_cerrado", st == 409 and r.get("codigo") == "qr_cerrado", f"HTTP {st} {r.get('codigo')}")
+        esperar_codigo("3r. Caja reabre el canal QR", sesiones["caja"], "POST", qr_url, 200, cuerpo_qr("abrir"), clave=False)
+        st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": qr["pin"]}, clave=False, headers=llave())
+        paso("4. Cliente público (landing) crea un pedido con el QR firmado y el PIN de la mesa", st == 202 and r["total"] == 8900 and r.get("mesaId") == "M1", f"HTTP {st} total {r and r.get('total')}")
+        st, r2 = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": qr["pin"]}, clave=False, headers=llave())
+        paso("4b. Un segundo pedido por QR a la misma mesa (cuenta abierta): 409 mesa_ocupada", st == 409 and r2.get("codigo") == "mesa_ocupada", f"HTTP {st} {r2.get('codigo')}")
         token = r["orderToken"]
         with psycopg.connect(url_db(base)) as c:
             cuenta = c.execute("SELECT cuenta_id FROM pedidos_publicos").fetchone()[0]

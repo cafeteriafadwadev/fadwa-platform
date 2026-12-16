@@ -28,6 +28,7 @@ from servicio import entorno, totp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import demo_local  # noqa: E402  (constantes de la demo: clave, TOTP, empresa)
+import qr_mesas  # noqa: E402  (emite los QR firmados de la demo)
 
 LANDING, FRONT = "http://127.0.0.1:8080", "http://127.0.0.1:3001"
 pasos: list[dict] = []
@@ -75,6 +76,8 @@ def main() -> int:
     if not libres:
         raise SystemExit("no hay una mesa libre en la demo: liquida o anula cuentas abiertas")
     MESA, MESA_NOMBRE = libres[0]
+    qr = qr_mesas.emitir_mesas([MESA])[0]   # QR firmado + PIN de ESA mesa (rota los anteriores)
+    URL_QR = qr_mesas.url_qr(qr["token"])
     with sync_playwright() as pw:
         navegador = pw.chromium.launch(channel="chrome", headless=False, slow_mo=lento, args=["--window-size=1280,900"])
         try:
@@ -82,7 +85,17 @@ def main() -> int:
             cliente = navegador.new_context(viewport={"width": 1180, "height": 860}).new_page()
             errores = []
             cliente.on("pageerror", lambda e: errores.append(str(e)))
-            cliente.goto(LANDING + "/carta.html?mesa=" + MESA)
+            # La URL antigua con el id de mesa en claro ya no da mesa: es pedido de mostrador, sin campo de PIN.
+            viejo = navegador.new_context(viewport={"width": 1000, "height": 700}).new_page()
+            viejo.goto(LANDING + "/carta.html?mesa=" + MESA)
+            viejo.wait_for_selector(".add-item", timeout=20000)
+            viejo.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+            paso("0. Con la URL antigua ?mesa=" + MESA + " NO se obtiene mesa: pedido de mostrador y sin campo de PIN",
+                 "mostrador o para llevar" in viejo.inner_text("#pedido-resumen") and viejo.locator("#pedido-pin").is_hidden(),
+                 viejo.inner_text("#pedido-resumen"))
+            viejo.screenshot(path=str(cap / "0-url-antigua-sin-mesa.png"))
+            viejo.close()
+            cliente.goto(URL_QR)
             cliente.wait_for_selector(".add-item", timeout=20000)
             paso("1. La landing muestra la carta publicada por platform con botones de pedido",
                  cliente.locator(".add-item").count() == 6, f"{cliente.locator('.add-item').count()} productos pedibles")
@@ -93,7 +106,17 @@ def main() -> int:
             cliente.fill("#pedido-nombre", "Cliente Vivo")
             resumen = cliente.inner_text("#pedido-resumen")
             cliente.screenshot(path=str(cap / "1-cliente-carrito.png"))
-            paso("1b. El carrito muestra la mesa del QR y 3 productos", f"mesa {MESA}" in resumen and "3 productos" in resumen, resumen)
+            paso("1b. El carrito muestra «tu mesa (QR)», 3 productos y pide el PIN", "tu mesa (QR)" in resumen and "3 productos" in resumen and cliente.locator("#pedido-pin").is_visible(), resumen)
+            malo = "0000" if qr["pin"] != "0000" else "1111"
+            cliente.click("#pedido-enviar")
+            cliente.wait_for_timeout(600)
+            paso("1b2. Sin escribir el PIN el pedido no sale", cliente.locator("#pedido-confirmacion").is_hidden() and "PIN" in cliente.inner_text("#pedido-mensaje"), cliente.inner_text("#pedido-mensaje"))
+            cliente.fill("#pedido-pin", malo)
+            cliente.click("#pedido-enviar")
+            cliente.wait_for_function("document.querySelector('#pedido-mensaje').textContent.includes('PIN no es correcto')", timeout=20000)
+            cliente.screenshot(path=str(cap / "1-cliente-pin-incorrecto.png"))
+            paso("1b3. Con un PIN equivocado el pedido se rechaza y el campo se limpia", cliente.input_value("#pedido-pin") == "" and cliente.locator("#pedido-confirmacion").is_hidden(), "PIN incorrecto")
+            cliente.fill("#pedido-pin", qr["pin"])
             cliente.click("#pedido-enviar")
             cliente.wait_for_selector("#pedido-confirmacion:not([hidden])", timeout=20000)
             conf = cliente.inner_text("#pedido-confirmacion")
@@ -105,6 +128,18 @@ def main() -> int:
                         "ON cu.empresa_id = p.empresa_id AND cu.id = p.cuenta_id WHERE p.token = %s", (token,))
             cuenta_id, mesa, total, resp = filas[0]
             paso("1d. En la base de platform: cuenta creada en la mesa " + MESA + " por $10.300", (mesa, total) == (MESA, 10300), f"{cuenta_id} {resp}")
+
+            # La misma mesa, con su QR y su PIN buenos, no recibe una segunda cuenta mientras la primera siga abierta.
+            segundo = navegador.new_context(viewport={"width": 1000, "height": 760}).new_page()
+            segundo.goto(URL_QR)
+            segundo.wait_for_selector(".add-item", timeout=20000)
+            segundo.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+            segundo.fill("#pedido-pin", qr["pin"])
+            segundo.click("#pedido-enviar")
+            segundo.wait_for_function("document.querySelector('#pedido-mensaje').textContent.includes('ya tiene una cuenta')", timeout=20000)
+            segundo.screenshot(path=str(cap / "2b-segundo-pedido-mesa-ocupada.png"))
+            paso("1e. Un segundo cliente con el QR y PIN buenos recibe «la mesa ya tiene una cuenta abierta»", True, segundo.inner_text("#pedido-mensaje"))
+            segundo.close()
 
             # ---------------- 2. Cocina (rol produccion)
             cocina = navegador.new_context(viewport={"width": 1180, "height": 860}).new_page()
@@ -163,6 +198,26 @@ def main() -> int:
             cliente.bring_to_front()
             cliente.wait_for_function("document.querySelector('#pedido-estado').textContent.includes('Entregado')", timeout=30000)
             paso("5d. El cliente ve «Entregado»", True, cliente.inner_text("#pedido-estado"))
+
+            # ---------------- 5e. Caja cierra el canal QR de la mesa y el cliente lo ve
+            caja.bring_to_front()
+            caja.select_option("select[aria-label='Mesa del QR']", label=MESA_NOMBRE)
+            caja.get_by_role("button", name="Cerrar QR").click()
+            caja.wait_for_selector("text=Pedidos por QR cerrados", timeout=15000)
+            caja.screenshot(path=str(cap / "6b-caja-cierra-qr.png"))
+            tercero = navegador.new_context(viewport={"width": 1000, "height": 760}).new_page()
+            tercero.goto(URL_QR)
+            tercero.wait_for_selector(".add-item", timeout=20000)
+            tercero.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+            tercero.fill("#pedido-pin", qr["pin"])
+            tercero.click("#pedido-enviar")
+            tercero.wait_for_function("document.querySelector('#pedido-mensaje').textContent.includes('cerrado en esta mesa')", timeout=20000)
+            tercero.screenshot(path=str(cap / "6c-cliente-qr-cerrado.png"))
+            paso("5e. Caja cierra el canal QR de la mesa desde su pantalla y el cliente ve «cerrado en esta mesa»", True, tercero.inner_text("#pedido-mensaje"))
+            caja.get_by_role("button", name="Abrir QR").click()
+            caja.wait_for_selector("text=Pedidos por QR abiertos", timeout=15000)
+            paso("5f. Caja reabre el canal QR", True, "abiertos")
+            tercero.close()
 
             # ---------------- 6. Otros roles, en vivo
             admin = navegador.new_context(viewport={"width": 1180, "height": 800}).new_page()

@@ -130,19 +130,11 @@ def test_producto_agotado_se_rechaza(clientes):
 
 
 @pytest.mark.rf("RF-050", "RF-002")
-def test_mesa_de_la_sucursal_queda_en_la_cuenta_y_mesa_ajena_se_rechaza(clientes):
-    ok = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "M1"})
-    assert ok.status_code == 202, ok.text
-    assert ok.json().get("mesaId") == "M1"
-    with psycopg.connect(clientes["url"]) as c:
-        mesa = c.execute(
-            "SELECT cu.mesa_id FROM pedidos_publicos p JOIN cuentas cu "
-            "ON cu.empresa_id = p.empresa_id AND cu.id = p.cuenta_id WHERE p.token = %s",
-            (ok.json()["orderToken"],),
-        ).fetchone()[0]
-        assert mesa == "M1"
-    assert _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "AJENA"}).status_code == 422
-    assert _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "../x"}).status_code == 422
+def test_mesa_en_claro_ya_no_existe_en_el_contrato(clientes):
+    """ADR-0020: el id de mesa suelto se rechaza; la mesa solo entra con QR firmado y PIN (ver test_mesa_qr.py)."""
+    r = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "M1"})
+    assert r.status_code == 422
+    assert "mesaId" in json.dumps(r.json()) or "solo admite" in json.dumps(r.json())
 
 
 @pytest.mark.rf("RF-050")

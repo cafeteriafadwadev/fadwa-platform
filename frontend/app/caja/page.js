@@ -21,6 +21,7 @@ export default function Caja() {
   const [detalle, setDetalle] = useState(null)
   const [carrito, setCarrito] = useState([])
   const [aviso, setAviso] = useState(null)
+  const [mesaQr, setMesaQr] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [sinRed, setSinRed] = useState(false)
   const [cola, setCola] = useState(null)
@@ -114,6 +115,22 @@ export default function Caja() {
     window.addEventListener('online', sincronizar)
     return () => { clearInterval(t); window.removeEventListener('online', sincronizar) }
   }, [refrescarCola, sincronizar])
+
+  /** ADR-0020: caja cierra o reabre el canal de pedidos por QR de una mesa. El servicio decide si puede (idempotente). */
+  async function canalQr(abrir) {
+    if (!mesaQr) return setAviso({ tipo: 'error', texto: 'Elige una mesa.' })
+    setOcupado(true)
+    setAviso(null)
+    try {
+      const r = await api(`/cafeteria/mesas/${encodeURIComponent(mesaQr)}/qr`, { metodo: 'POST', cuerpo: { sucursal_id: sucursal, accion: abrir ? 'abrir' : 'cerrar' } })
+      if (r.estado === 200) setAviso({ tipo: 'ok', texto: abrir ? 'Pedidos por QR abiertos en esa mesa.' : 'Pedidos por QR cerrados en esa mesa.' })
+      else setAviso({ tipo: 'error', texto: r.estado === 404 ? 'Esa mesa todavía no tiene QR emitido.' : mensajeError(r.estado, r.datos) })
+    } catch {
+      setAviso({ tipo: 'error', texto: 'Sin conexión. Vuelve a intentarlo.' })
+    } finally {
+      setOcupado(false)
+    }
+  }
 
   /** Ejecuta una acción y recarga. Si la red cae y la acción es encolable, se guarda con la misma clave. */
   async function hacer(intencion, ruta, cuerpo, exito, encolable) {
@@ -271,6 +288,15 @@ export default function Caja() {
                   <span className="chico">{m.cuenta_id ? `Saldo ${pesos(m.saldo_clp)}` : localDeMesa(m) ? 'Guardada sin conexión' : 'Libre · abrir'}</span>
                 </button>
               ))}
+            </div>
+            <h3 style={{ marginTop: '1rem' }}>Pedidos por QR</h3>
+            <div className="fila">
+              <select aria-label="Mesa del QR" value={mesaQr} onChange={(e) => setMesaQr(e.target.value)}>
+                <option value="">Mesa…</option>
+                {[...new Map(mesas.map((m) => [m.mesa_id, m])).values()].map((m) => <option key={m.mesa_id} value={m.mesa_id}>{m.nombre}</option>)}
+              </select>
+              <button onClick={() => canalQr(false)} disabled={ocupado}>Cerrar QR</button>
+              <button onClick={() => canalQr(true)} disabled={ocupado}>Abrir QR</button>
             </div>
             <h3 style={{ marginTop: '1rem' }}>Sin mesa</h3>
             <ul className="lista">
