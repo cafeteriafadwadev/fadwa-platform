@@ -67,7 +67,11 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "evidence" / "runs"))
     ap.add_argument("--captura", help="carpeta para capturas de pantalla; activa los pasos con navegador real (Playwright + Chrome)")
     args = ap.parse_args()
-    servidor = urlsplit(os.environ["DATABASE_URL_TEST"])
+    from servicio import entorno
+    url_servidor = entorno.url_pruebas()
+    if not url_servidor:
+        raise SystemExit("falta DATABASE_URL_TEST o DEMO_PG (en el .env universal del workspace)")
+    servidor = urlsplit(url_servidor)
 
     def url_db(nombre):
         return urlunsplit((servidor.scheme, servidor.netloc, "/" + nombre, "", ""))

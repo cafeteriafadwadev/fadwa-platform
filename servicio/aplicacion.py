@@ -270,6 +270,9 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
 def main(configuracion: Configuracion | None = None) -> None:
     import uvicorn
 
+    from . import entorno
+
+    entorno.cargar()  # .env universal del workspace; no pisa variables reales ni carga en Railway/CI
     configuracion = configuracion or cargar_desde_entorno()
     try:
         app = crear_app(configuracion=configuracion)

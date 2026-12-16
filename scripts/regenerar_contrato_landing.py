@@ -60,7 +60,11 @@ def main() -> int:
     args = ap.parse_args()
     destino = Path(args.landing) / "contracts"
     (destino / "fixtures").mkdir(parents=True, exist_ok=True)
-    servidor = urlsplit(os.environ["DATABASE_URL_TEST"])
+    from servicio import entorno
+    url_servidor = entorno.url_pruebas()
+    if not url_servidor:
+        raise SystemExit("falta DATABASE_URL_TEST o DEMO_PG (en el .env universal del workspace)")
+    servidor = urlsplit(url_servidor)
 
     def url_db(nombre):
         return urlunsplit((servidor.scheme, servidor.netloc, "/" + nombre, "", ""))
