@@ -29,6 +29,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import e2e_public as e2e  # noqa: E402  (reutiliza arranque, puertos y espera)
 
 TOKEN_FIJO = "T" * 32
+SECRETO_QR = "secreto-de-contrato-del-qr-de-mesa-0123456789"
+TOKEN_QR_FIJO = "QR-FIJO-" + "x" * 24
 FECHA_FIJA = "2026-01-01T00:00:00+00:00"
 
 
@@ -76,7 +78,8 @@ def main() -> int:
     emp = e2e.EMP
     env = {**os.environ, "DATABASE_URL": url_db(base), "ADMIN_USUARIO": "admin", "ADMIN_CLAVE": "clave-contrato-123",
            "EMPRESA_ID": emp, "EMPRESA_NOMBRE": "Fadwa contrato", "EMPRESA_ES_SINTETICA": "1",
-           "PUBLIC_API_TOKEN": token, "PUBLIC_SUCURSAL_ID": "CENTRO", "TAREAS_DE_FONDO": "0", "SERVICIO_PUERTO": str(puerto)}
+           "PUBLIC_API_TOKEN": token, "PUBLIC_SUCURSAL_ID": "CENTRO", "TAREAS_DE_FONDO": "0", "SERVICIO_PUERTO": str(puerto),
+           "MESA_QR_SECRET": SECRETO_QR, "FADWA_SIN_ENV": "1"}
     proceso = subprocess.Popen([sys.executable, "-m", "servicio"], cwd=ROOT, env=env,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -89,6 +92,7 @@ def main() -> int:
             c.execute("INSERT INTO unidades_negocio VALUES (%s, 'CAFETERIA', 'Cafetería Fadwa') ON CONFLICT DO NOTHING", (emp,))
             c.execute("INSERT INTO sucursales (empresa_id, id, unidad_id, nombre, pos_habilitado) VALUES (%s, 'CENTRO', 'CAFETERIA', 'Local Centro', true) ON CONFLICT DO NOTHING", (emp,))
             c.execute("INSERT INTO insumos VALUES (%s, 'cafe', 'Café', 'g', 30) ON CONFLICT DO NOTHING", (emp,))
+            c.execute("INSERT INTO mesas VALUES (%s, 'CENTRO', 'M1', 'Mesa 1'), (%s, 'CENTRO', 'M2', 'Mesa 2') ON CONFLICT DO NOTHING", (emp, emp))
             ger = seguridad.crear_usuario(c, emp, "gerente-contrato", "gerencia", "clave-contrato-456")
             c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, NULL, 'gerencia')", (ger, emp))
             n, actor = Nucleo(c), cargar_actor(c, ger)
@@ -96,6 +100,9 @@ def main() -> int:
             n.publicar_producto(actor, emp, "turco", "Café turco", 2500, "barra", {"cafe": 9}, ["CENTRO"])
             n.publicar_producto(actor, emp, "falafel", "Falafel", 4500, "cocina", {"cafe": 1}, ["CENTRO"])
             n.publicar_producto(actor, emp, "agotado", "Postre agotado", 3000, "vitrina", {"cafe": 1}, ["CENTRO"])
+            from servicio.public import mesa_qr
+            qr1 = mesa_qr.emitir(n, SECRETO_QR, actor, emp, "CENTRO", "M1")
+            qr2 = mesa_qr.emitir(n, SECRETO_QR, actor, emp, "CENTRO", "M2")
             n.publicar_catalogo_publico(actor, emp, "CENTRO", "contrato")
             c.execute("UPDATE carta_sucursal SET disponible = false WHERE producto_id = 'agotado'")
             n.publicar_producto(actor, emp, "nuevo", "Producto sin publicar", 1000, "barra", {"cafe": 1}, ["CENTRO"])
@@ -130,6 +137,23 @@ def main() -> int:
         capturar("order_422", st, b)
         st, _, b = llamar("POST", base_url + "/orders", {"items": [{"id": "espresso", "quantity": 1}], "email": "a@b.cl"}, {**auth, "Idempotency-Key": "c-" + uuid.uuid4().hex})
         capturar("order_422_pii", st, b)
+        # --- QR de mesa firmado y PIN (ADR-0020)
+        item = {"items": [{"id": "espresso", "quantity": 1}]}
+        k = lambda: {**auth, "Idempotency-Key": "c-" + uuid.uuid4().hex}
+        st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaToken": qr1["token"], "mesaPin": qr1["pin"]}, k())
+        capturar("order_202_mesa", st, b)
+        st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaToken": qr1["token"], "mesaPin": qr1["pin"]}, k())
+        capturar("order_409_mesa_ocupada", st, b)
+        st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaToken": qr2["token"][:-3] + "AAA", "mesaPin": qr2["pin"]}, k())
+        capturar("order_422_qr_invalido", st, b)
+        malo = "0000" if qr2["pin"] != "0000" else "1111"
+        st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaToken": qr2["token"], "mesaPin": malo}, k())
+        capturar("order_422_pin_incorrecto", st, b)
+        for _ in range(4):
+            st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaToken": qr2["token"], "mesaPin": malo}, k())
+        capturar("order_429_mesa_bloqueada", st, b)
+        st, _, b = llamar("POST", base_url + "/orders", {**item, "mesaId": "M1"}, k())
+        capturar("order_422_mesa_en_claro", st, b)
         st, _, b = llamar("GET", base_url + f"/orders/{orden}", headers=auth)
         capturar("order_status", st, b)
         st, _, b = llamar("GET", base_url + "/orders/inventado", headers=auth)

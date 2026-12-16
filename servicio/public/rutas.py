@@ -7,7 +7,7 @@ from .. import idempotencia
 from ..cafeteria.operacion import TransicionInvalida
 from ..core.permisos import NoEncontrado
 from ..rutas import comun
-from . import pedidos, proyeccion
+from . import mesa_qr, pedidos, proyeccion
 from .auth import exigir_bearer_publico
 
 router = APIRouter(prefix="/api/v1/public", dependencies=[Depends(exigir_bearer_publico)])
@@ -70,9 +70,12 @@ def crear_pedido(request: Request, datos: dict = Body(...), idempotency_key: str
         raise HTTPException(status_code=400, detail="Idempotency-Key demasiado larga")
     empresa_id, sucursal_id = _ambito(request)
     try:
-        return _servicio_pedidos(conexion).recibir(empresa_id, sucursal_id, datos, clave)
+        secreto = getattr(request.app.state.configuracion, "mesa_qr_secret", None)
+        return _servicio_pedidos(conexion).recibir(empresa_id, sucursal_id, datos, clave, secreto)
     except idempotencia.ConflictoIdempotencia as error:
         raise HTTPException(status_code=409, detail={"codigo": "clave_reutilizada", "detalle": str(error)})
+    except mesa_qr.ErrorPublico as error:
+        raise HTTPException(status_code=error.estado, detail={"codigo": error.codigo, "detalle": error.mensaje})
     except TransicionInvalida as error:
         raise HTTPException(status_code=422, detail={"codigo": "pedido_invalido", "detalle": str(error)})
 

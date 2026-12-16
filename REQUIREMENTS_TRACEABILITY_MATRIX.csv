@@ -28,7 +28,7 @@ RF-042,P0,Documento de venta,SDD-02,CP-02.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-01
 RF-043,P0,Documentación empresarial,SDD-04,CP-04.03;CP-04.04,NO_DISPONIBLE,,,,,,BLOCKED,VT-02
 RF-044,P1,Contabilidad en Nubox,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
 RF-045,P1,Personal y Previred,,,NO_DISPONIBLE,,,,,,BLOCKED,VT-04
-RF-050,P1,Pedidos por QR,SDD-17,,NO_DISPONIBLE,ADR-0019,,#176,"servicio/public/tests/test_pedidos_publicos.py (idempotencia, 409, precio de revisión, comanda real, token opaco, mesa); scripts/e2e_public.py",evidence/runs/e2e_public_20261216T151559Z.json,TESTED,POST/GET /api/v1/public/orders en el núcleo real (0121) con mesaId del QR; pago en local; falta push de estado; sin ACCEPTED
+RF-050,P1,Pedidos por QR,SDD-17,,NO_DISPONIBLE,ADR-0019;ADR-0020,,#176,"servicio/public/tests/test_pedidos_publicos.py; servicio/public/tests/test_mesa_qr.py (QR firmado, caducidad, rotación, PIN, bloqueo, canal, mesa ocupada); scripts/e2e_public.py; scripts/e2e_roles.py; scripts/e2e_vivo.py",evidence/runs/e2e_vivo_20261216T164305Z.json,TESTED,"POST/GET /api/v1/public/orders en el núcleo real (0121). Mesa solo con QR firmado + PIN de presencia (0122, ADR-0020, contrato 0.4.0); mesa ocupada y canal cerrado se rechazan; delivery es otro canal; sin ACCEPTED"
 RF-051,P1,Fidelización y campañas,SDD-02,CP-02.06,NO_DISPONIBLE,,,#148,servicio/tests/test_fidelizacion.py (PR 148),evidence/INDEX: inc0-pr148,IMPLEMENTED,25 pruebas PASS en PostgreSQL 16 local; VT-05 pendiente
 RF-052,P2,Expansión comercial,,,NO_DISPONIBLE,,,,,,BACKLOG,
 RF-053,P2,Gestión e IA,SDD-C02,,NO_DISPONIBLE,,,,,,BACKLOG,

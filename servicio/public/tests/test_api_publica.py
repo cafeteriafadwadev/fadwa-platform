@@ -49,7 +49,7 @@ def clientes():
         admin.execute(f'CREATE DATABASE "{nombre}"')
     claves = (
         "DATABASE_URL", "ADMIN_USUARIO", "ADMIN_CLAVE", "EMPRESA_ID", "EMPRESA_NOMBRE",
-        "EMPRESA_ES_SINTETICA", "PUBLIC_API_TOKEN", "PUBLIC_SUCURSAL_ID", "TAREAS_DE_FONDO",
+        "EMPRESA_ES_SINTETICA", "PUBLIC_API_TOKEN", "PUBLIC_SUCURSAL_ID", "TAREAS_DE_FONDO", "MESA_QR_SECRET",
     )
     previo = {k: os.environ.get(k) for k in claves}
     os.environ.update(
@@ -61,6 +61,7 @@ def clientes():
         EMPRESA_ES_SINTETICA="1",
         PUBLIC_API_TOKEN=TOKEN,
         PUBLIC_SUCURSAL_ID="CENTRO",
+        MESA_QR_SECRET="secreto-de-prueba-del-qr-de-mesa-0123456789",
         TAREAS_DE_FONDO="0",
     )
     try:

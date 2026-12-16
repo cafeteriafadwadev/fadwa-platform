@@ -11,23 +11,25 @@ import secrets
 
 from ..cafeteria.operacion import Nucleo, TransicionInvalida, _id
 from ..core.permisos import Actor, NoEncontrado
+from . import mesa_qr
 
 AUTOR = "servicio:landing"
 MAX_LINEAS = 30
 MAX_CANTIDAD = 20
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_MESA = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-_CAMPOS = {"items", "name", "mesaId"}
+_TOKEN = re.compile(r"^[A-Za-z0-9_.-]{20,300}$")
+_PIN = re.compile(r"^\d{4}$")
+_CAMPOS = {"items", "name", "mesaToken", "mesaPin"}
 
 
-def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None]:
+def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None, str | None]:
     """Valida y normaliza. Mismo contenido lógico → mismo cuerpo (base de la idempotencia).
 
-    `mesaId` es opcional (mostrador). Si viene, debe ser el id de mesa de la sucursal pública
-    (SDD-17 / RF-050: QR valida sucursal+mesa). Mesa ajena → rechazo.
+    La mesa NUNCA viaja como id en claro (ADR-0020): solo `mesaToken` (QR firmado) más `mesaPin` (presencia).
+    Sin token el pedido es de mostrador o para llevar. Devuelve (items, nombre, token, pin).
     """
     if not isinstance(cuerpo, dict) or set(cuerpo) - _CAMPOS:
-        raise TransicionInvalida("el pedido solo admite items, name y mesaId")
+        raise TransicionInvalida("el pedido solo admite items, name, mesaToken y mesaPin")
     items = cuerpo.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_LINEAS:
         raise TransicionInvalida("el pedido debe traer entre 1 y 30 productos")
@@ -43,14 +45,17 @@ def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None]:
     if any(c > MAX_CANTIDAD for c in agregado.values()):
         raise TransicionInvalida("cantidad inválida")
     nombre = _CONTROL.sub("", str(cuerpo.get("name") or "")).strip()[:40]
-    mesa = cuerpo.get("mesaId")
-    if mesa is None or mesa == "":
-        mesa_id = None
-    elif not isinstance(mesa, str) or not _MESA.match(mesa):
-        raise TransicionInvalida("mesa inválida")
+    token, pin = cuerpo.get("mesaToken"), cuerpo.get("mesaPin")
+    if token in (None, ""):
+        if pin not in (None, ""):
+            raise TransicionInvalida("el PIN solo se usa junto con el QR de la mesa")
+        token = pin = None
     else:
-        mesa_id = mesa
-    return [{"id": k, "quantity": v} for k, v in sorted(agregado.items())], nombre, mesa_id
+        if not isinstance(token, str) or not _TOKEN.match(token):
+            raise mesa_qr.QrInvalido("QR no válido")
+        if not isinstance(pin, str) or not _PIN.match(pin):
+            raise TransicionInvalida("falta el PIN de 4 dígitos de la mesa")
+    return [{"id": k, "quantity": v} for k, v in sorted(agregado.items())], nombre, token, pin
 
 
 def estado_publico(estados: list[str]) -> str:
@@ -65,8 +70,10 @@ def estado_publico(estados: list[str]) -> str:
 
 
 class PedidosPublicos(Nucleo):
-    def recibir(self, empresa_id: str, sucursal_id: str, cuerpo: dict, clave: str) -> dict:
-        items, nombre, mesa_id = normalizar(cuerpo)
+    def recibir(self, empresa_id: str, sucursal_id: str, cuerpo: dict, clave: str, secreto_qr: str | None = None) -> dict:
+        items, nombre, token, pin = normalizar(cuerpo)
+        # Presencia: token firmado + PIN. Va ANTES de la transacción para que un PIN fallido quede contado (autocommit).
+        mesa_id = mesa_qr.verificar(self.c, secreto_qr, empresa_id, sucursal_id, token, pin) if token else None
         actor = Actor(usuario_id=AUTOR, membresias=())
 
         def operacion():
@@ -77,12 +84,11 @@ class PedidosPublicos(Nucleo):
             if not revision:
                 raise TransicionInvalida("no hay carta publicada")
             if mesa_id is not None:
-                existe = self.c.execute(
-                    "SELECT 1 FROM mesas WHERE empresa_id = %s AND sucursal_id = %s AND id = %s",
-                    (empresa_id, sucursal_id, mesa_id),
-                ).fetchone()
-                if existe is None:
-                    raise TransicionInvalida("mesa no pertenece a esta sucursal")
+                # Una mesa con cuenta abierta no recibe otra por QR; el lock evita que dos pedidos simultáneos la abran a la vez.
+                self.c.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", (empresa_id, f"mesa:{sucursal_id}:{mesa_id}"))
+                if self.c.execute("SELECT 1 FROM cuentas WHERE empresa_id = %s AND sucursal_id = %s AND mesa_id = %s AND estado = 'abierta'",
+                                  (empresa_id, sucursal_id, mesa_id)).fetchone():
+                    raise mesa_qr.MesaOcupada("La mesa ya tiene una cuenta abierta; pide en caja")
             lineas = []
             for item in items:
                 fila = self.c.execute(
