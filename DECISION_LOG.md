@@ -20,6 +20,18 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 
 - Estado: NO SOLICITADO. El prompt maestro pide distinguirlos; RF-020 excluye reservas obligatorias y D-04 retiró el bloqueo de pedidos por insumos (RF-073). El Incremento 1 solo registra el stock reconocido en kardex y muestra cuentas abiertas como información, sin comprometer stock. Cualquier compromiso exige un CR aprobado por Gerencia.
 
+
+## CR-0002 · Numeración canónica RF-071 / RF-074 (y serie D-xx)
+
+- Estado: APLICADO el 2026-12-16. Fuente canónica: SDD v1.1 + Project 2 / `docs/fase-0/` (no la serie D-xx de la matriz local).
+- Problema: la matriz de platform reutilizó RF-070–RF-080 para decisiones D-01–D-14 con significados distintos a los del SDD. En concreto, RF-071 en matriz era «ajustes de supervisor (D-02)» y RF-074 era «descongelación por porción (D-05)», mientras el tablero y el SDD dicen caducidad/aptitud (SDD-08) y custodia/depósitos (SDD-11).
+- Decisión:
+  1. **RF-071** = Caducidad, descongelación y aptitud (SDD-08). D-05 queda como propuesta bajo este RF.
+  2. **RF-074** = Custodia y depósitos de efectivo (SDD-11). Cobertura parcial en código: RF-040 + RF-078.
+  3. **D-02** (ajustes de supervisor, ADR-0016, CP-05.07) se etiqueta **RF-091** en la matriz. Evidencia histórica que diga «RF-071» + D-02 sigue válida; el ID canónico hacia adelante es RF-091.
+- Consecuencias: issues #37 y #40, Project 2 y `REQUIREMENTS_TRACEABILITY_MATRIX.csv` alineados. Otras colisiones D-xx vs SDD-14 (RF-075…RF-080) quedan documentadas en la columna `nota` de la matriz; no se renumeran en bloque hasta acta.
+- Costo: nulo en runtime; solo trazabilidad.
+
 ## ADR-0003 · Concurrencia e idempotencia del núcleo
 
 - Estado: PROPUESTO con el Incremento 1.
@@ -61,7 +73,7 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Lectura del turno abierto con `FOR SHARE` al asentar un cobro y `FOR UPDATE` al cerrar: un cobro simultáneo con el cierre queda en el cierre o en el turno siguiente, nunca en ambos (prueba concurrente).
 - La tolerancia desde la que un cierre queda para revisión se lee de `ajustes_plataforma` (`caja_tolerancia_revision_clp`, 0 por defecto), no del código. Las denominaciones son las de curso legal en Chile.
 - Reversión: `servicio/migraciones/reversiones/0108_cafeteria_caja.sql`, probada (revertir y volver a aplicar).
-- Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada y rastro, conciliación del subtotal Getnet por turno (VT-03) y depósitos con aplicaciones (SDD-11, RF-074).
+- Pendiente del Incremento 3: cierre diario definitivo con reapertura autorizada y rastro, conciliación del subtotal Getnet por turno (VT-03) y depósitos con aplicaciones (SDD-11, RF-074 canónico; pieza RF-078).
 
 ## ADR-0007 · Reclamo al proveedor y nota de crédito sin movimiento de inventario
 
@@ -172,7 +184,7 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 
 ## ADR-0016 · Correcciones de supervisor: importe reconocido y cantidades recibidas
 
-- Estado: PROPUESTO (RF-071, D-02, CP-05.07; decisión de Gerencia del 2026-12-02).
+- Estado: PROPUESTO (RF-091 / D-02, CP-05.07; decisión de Gerencia del 2026-12-02). Antes se citaba como RF-071 por error de numeración; ver CR-0002.
 - Nuevo rol `supervisor`, asignado por sucursal (o para toda la empresa) en `membresias`; con segundo factor, como los demás roles privilegiados. Gerencia lo formaliza para Ximena, Jocelyn, Ricardo y Linda; administración no lo tiene por defecto.
 - Importe reconocido: el supervisor rebaja lo que la cafetería reconoce de una factura en la conciliación interna. Solo a la baja, en pesos enteros, nunca bajo cero y nunca sobre una factura sin total (un importe desconocido no se corrige). Cada rebaja parte de la anterior (`correcciones_importe`, solo inserción).
 - La factura y la deuda con el proveedor no cambian: siguen el documento tributario menos notas de crédito y pagos (ADR-0013). La diferencia se gestiona con el proveedor (reclamo y nota de crédito, RF-033). Gerencia (2026-12-13): el reclamo se hace a mano; al rebajar, el sistema avisa a contabilidad (finanzas) y a Administración, y en «Pagar a proveedores» la factura queda marcada con la diferencia por reclamar hasta que una nota de crédito la cubra.

@@ -4,6 +4,7 @@ Cada ejecución del harness deja `evidence/runs/<fecha>_<sha>.json`. CI la sube 
 
 | Fecha UTC | Commit | Ambiente | Alcance | Resultado | Archivo |
 |---|---|---|---|---|---|
+| 2026-12-16 15:39 | main `81958c5` (PR #176) + landing `340ae06` (PR #33) | local, PostgreSQL desechable + HTTP real platform/landing | E2E por roles 79/79 (9 roles + otro local/empresa; mesa QR; 401/403/404/400; TOTP); publicar sucursal inexistente → 404 | harness **230 PASS**; E2E roles OK | `evidence/runs/e2e_roles_20261216T153929Z.json`; `evidence/runs/20261216T153936Z_3aed1151.json` |
 | 2026-12-16 15:15 | rama `feat/api-publica-catalogo` (PR #176) + landing #33 | local, PostgreSQL desechable + Chrome Playwright | API pública 0.3.1-orders-mesa (RF-010/RF-050): revisión publicada, pedidos+mesa, UI landing; E2E 17/17 | harness 221 PASS; E2E OK | `evidence/runs/20261216T145153Z_1603b691.json`; `evidence/runs/e2e_public_20261216T151559Z.json`; `evidence/capturas-pedido/` |
 | 2026-12-14 15:34 | a7aba7f precios de mercado por actualizar antes de comprar, RF-075 (rama inc2/precios-mercado) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 48 PASS y compilación | 204 PASS, 0 FAIL | `evidence/runs/20261214T183417Z_a7aba7f4.json` |
 | 2026-12-13 20:36 | 418e8f5 precio pagado contra mercado de Chillán y cotizaciones, RF-075 (rama inc2/precios-mercado) | local, PostgreSQL 16, Python 3.12 | suite completa; frontend 48 PASS y compilación | 203 PASS, 0 FAIL | `evidence/runs/20261213T233600Z_418e8f5b.json` |

@@ -1,28 +1,28 @@
 # Estado de implementación
 
-Corte: 2026-12-16, rama `feat/api-publica-catalogo` (PR #176) + landing `feat/menu-source-platform` (PR #33). Fuente por requisito: `REQUIREMENTS_TRACEABILITY_MATRIX.csv`. Origen del código: `REUSE_MATRIX.csv`. Contrato publico: OpenAPI **0.3.1-orders-mesa**.
+Corte: 2026-12-16, **main** platform `81958c5` (PR #176 fusionado) + landing `340ae06` (PR #33 fusionado). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Origen: `REUSE_MATRIX.csv`. Contrato: OpenAPI **0.3.1-orders-mesa**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
-| ACCEPTED | ninguno (falta CI, revisión técnica y aceptación humana) |
+| ACCEPTED | ninguno (falta acta v1.1, revisión técnica y aceptación humana) |
 | TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
-| TESTED | RF-010 revisión publicada + RF-050 pedidos públicos / mesa QR (PR #176 + landing #33; OpenAPI 0.3.1-orders-mesa; harness 221 PASS; E2E UI). www intacto; staging no activado |
+| TESTED | RF-010 + RF-050 en **main**: OpenAPI 0.3.1-orders-mesa; harness **230 PASS**; E2E UI; E2E roles **79/79** (`e2e_roles_20261216T153929Z.json`). www intacto; staging no activado |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
-| PARTIAL | RF-062 (falta VT-06) |
+| PARTIAL | RF-062 (falta VT-06); RF-074 SDD-11 (parcial vía RF-040 + RF-078) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-085 (RF-050 ya no es simulado) |
 | NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
-| RETIRED | RF-073 (D-04) |
-| BACKLOG | el resto |
+| RETIRED | RF-073 (D-04; no reutilizar) |
+| BACKLOG | RF-071 SDD-08; resto |
 
 ## Repositorios
 
 | Repo | main | Ramas / PRs activos | CI | Despliegue |
 |---|---|---|---|---|
-| fadwa-platform | `main` | **#176** `feat/api-publica-catalogo` (API publica 0.3.1) | ci.yml harness+frontend en verde en #176 | sin despliegue de API publica en staging |
-| fadwa-landing | `main` | **#33** `feat/menu-source-platform` (dual-read + pedidos UI) | ci.yml skeleton en verde en #33 | Railway staging; `MENU_SOURCE=legacy`, pedidos off |
+| fadwa-platform | `81958c5` (#176 mergeado) | #177 RF-076 (otro proceso); #143–#146/#151 no fusionar | CI verde en main post-#176 | sin activar API publica en staging |
+| fadwa-landing | `340ae06` (#33 mergeado) | sin PR propios abiertos | CI verde en main post-#33 | Railway staging: `MENU_SOURCE=legacy`, `ORDERS_ENABLED` off; www/DNS sin tocar |
 
 Dos líneas de trabajo divergentes en platform:
 
@@ -77,7 +77,7 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 - Insumo agotado y lista semanal (RF-072, RF-030, ADR-0014): aviso dentro de la aplicación a Administración y compras cuando un insumo llega a su mínimo o a cero; en «Inventario total», la lista de la semana que se prepara los lunes y se descarga para Excel. Migración `0116` reversible y probada. Recorrido el 2026-12-11 (`evidence/capturas/20261211_inc2_lista_semanal.jpg`).
 - Inventario por ubicación (requisito INV, ADR-0015): bodega y cocina con saldo propio y el total como suma; recepción a la ubicación de destino; «Bodega y traslados» para anotar lo que se lleva a la cocina (no se puede llevar más de lo que hay, salvo corrección de Administración) y anular con motivo; ventas y mermas desde la cocina; conteos por ubicación; bajas de lo vencido o dañado; lista de los lunes con bodega, cocina, uso semanal y «traer de la bodega»; pestaña «Reportes» con valorización, movimientos, traslados, consumos, mermas, ajustes y diferencias del mes, todo descargable para Excel. Las diez pruebas de aceptación del requisito están en `servicio/cafeteria/tests/test_inventario.py`. Migración `0117` reversible y probada. Evidencia: `evidence/runs/20261212T195630Z_388ac2b3.json` (190 PASS); recorrido el 2026-12-12 (`evidence/capturas/20261212_inc2_traslado_bodega_cocina.jpg`, `evidence/capturas/20261212_inc2_reportes_por_ubicacion.jpg`).
 
-- Correcciones de supervisor (RF-071, D-02, ADR-0016): rol `supervisor` por sucursal; rebaja del importe reconocido de una factura (solo a la baja; la factura y la deuda no cambian) y corrección de lo ya recibido con movimiento compensatorio vinculado. Pestaña «Correcciones» en `/bodega` con historial y planilla para Excel. CP-05.07 en `servicio/cafeteria/tests/test_correcciones.py`. Migración `0118` reversible y probada. Evidencia: `evidence/runs/20261212T202722Z_56131939.json` (197 PASS); recorrido el 2026-12-12 (`evidence/capturas/20261212_inc2_correcciones_supervisor.jpg`).
+- Correcciones de supervisor (RF-091 / D-02, ADR-0016; antes mal etiquetado RF-071, CR-0002): rol `supervisor` por sucursal; rebaja del importe reconocido de una factura (solo a la baja; la factura y la deuda no cambian) y corrección de lo ya recibido con movimiento compensatorio vinculado. Pestaña «Correcciones» en `/bodega` con historial y planilla para Excel. CP-05.07 en `servicio/cafeteria/tests/test_correcciones.py`. Migración `0118` reversible y probada. Evidencia: `evidence/runs/20261212T202722Z_56131939.json` (197 PASS); recorrido el 2026-12-12 (`evidence/capturas/20261212_inc2_correcciones_supervisor.jpg`).
 
 - Precio pagado contra precio de mercado (RF-075, D-06, ADR-0017): pestaña «Precios» en `/bodega` con el último costo recibido junto a la referencia más baja de Chillán (comercio, producto, fecha y diferencia), historial por insumo, cotizaciones por proveedor y planilla para Excel. Todo sin IVA y por litro, kilo o unidad. CP-C01.02 en `servicio/cafeteria/tests/test_precios.py`. Migración `0119` reversible y probada. Evidencia: `evidence/runs/20261214T183417Z_a7aba7f4.json` (204 PASS); recorrido el 2026-12-13 (`evidence/capturas/20261213_inc2_precios_mercado.jpg`).
 

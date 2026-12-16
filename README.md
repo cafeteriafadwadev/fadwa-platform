@@ -17,7 +17,7 @@ Diagnostico y ADR: `../docs/fase-0/`.
 - Publicar a la web: `publicar_catalogo_publico` (gerencia/admin). `publicar_producto` sigue siendo operativo del POS.
 - Landing consume; no tiene DB operativa. Staging/www: `MENU_SOURCE=legacy` y pedidos apagados por defecto.
 
-PRs de esta linea: platform **#176**, landing **#33**. RF-010 y RF-050 en **TESTED** (no ACCEPTED: acta v1.1 sin firma).
+En **main** (`81958c5`): platform **#176** fusionado; landing **#33** (`340ae06`). RF-010 y RF-050 en **TESTED** (harness 230 PASS; E2E roles 79/79). No ACCEPTED: acta v1.1 sin firma. Staging: `MENU_SOURCE=legacy`, `ORDERS_ENABLED` off.
 
 ## Limites de este arbol
 
