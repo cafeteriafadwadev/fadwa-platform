@@ -220,3 +220,15 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - La pantalla de caja abre aunque se recargue sin internet: el service worker guarda el código y los estilos de las pantallas (nunca datos del sistema ni respuestas de `/api`), y la pantalla usa la última copia de usuario, sucursal, carta, mesas, cuentas y turno guardada en el equipo.
 - Plazo máximo sin conexión: 72 horas, confirmado por Gerencia el 2026-12-14. Pendiente: los objetivos de recuperación (VT-06). Las autorizaciones siguen siendo las de cada rol: sin internet nadie puede hacer algo que con internet no podría, porque el servicio vuelve a revisar los permisos al recibir cada acción.
 - Sin cambios de esquema: no hay migración.
+
+## ADR-0019 · API pública de lectura y pedidos para el borde landing
+
+- Estado: PROPUESTO, implementado en main (TESTED, sin ACCEPTED). Detalle y cumplido vs pendiente en `docs/adr/ADR-0019-api-publica-landing.md`.
+- Decisión: platform es dueña de `/api/v1/public` (catálogo por revisión publicada inmutable, disponibilidad y pedidos en el núcleo real). Landing solo consume, con credencial de servicio, y no guarda precios ni pedidos. `publicar_producto` sigue siendo operativo; lo público sale solo con `publicar_catalogo_publico`.
+- Consecuencias: contrato versionado (hoy 0.4.0), copia fijada y fixtures reales en landing, `MENU_SOURCE=legacy` y `ORDERS_ENABLED` apagados por defecto.
+
+## ADR-0020 · QR de mesa firmado y PIN de presencia
+
+- Estado: PROPUESTO, implementado en main (TESTED, sin ACCEPTED). Detalle en `docs/adr/ADR-0020-qr-mesa-firmado-y-pin.md`.
+- Decisión: la mesa solo entra con un token firmado (HMAC, caducidad, época rotable) más un PIN de 4 dígitos; 5 fallos bloquean la mesa 10 min; una mesa con cuenta abierta no recibe otra por QR; caja, administración y gerencia cierran el canal. El id de mesa en claro deja de existir. Delivery es un canal aparte.
+- Pendiente de Gerencia: parámetros (vigencia, bloqueo), sumar pedidos QR a la cuenta abierta y PIN con display que rote.

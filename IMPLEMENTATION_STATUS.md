@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Corte: 2026-12-16, **main** platform `81958c5` (PR #176 fusionado) + landing `340ae06` (PR #33 fusionado). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Origen: `REUSE_MATRIX.csv`. Contrato: OpenAPI **0.3.1-orders-mesa**.
+Corte: 2026-12-16 (cierre del día), **main** platform `12fc08d` (PR #176, #179, #180, #181) + landing `8324ff2` (PR #33, #34). Bitácora: `docs/bitacora/2026-12-16.md`. Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Origen: `REUSE_MATRIX.csv`. Contrato: OpenAPI **0.3.1-orders-mesa**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
@@ -8,7 +8,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 |---|---|
 | ACCEPTED | ninguno (falta acta v1.1, revisión técnica y aceptación humana) |
 | TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
-| TESTED | RF-010 + RF-050 en **main**: OpenAPI 0.3.1-orders-mesa; harness **230 PASS**; E2E UI; E2E roles **79/79** (`e2e_roles_20261216T153929Z.json`). www intacto; staging no activado |
+| TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.0-qr-mesa** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06); RF-074 SDD-11 (parcial vía RF-040 + RF-078) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-085 (RF-050 ya no es simulado) |
@@ -21,8 +21,8 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 
 | Repo | main | Ramas / PRs activos | CI | Despliegue |
 |---|---|---|---|---|
-| fadwa-platform | `81958c5` (#176 mergeado) | #177 RF-076 (otro proceso); #143–#146/#151 no fusionar | CI verde en main post-#176 | sin activar API publica en staging |
-| fadwa-landing | `340ae06` (#33 mergeado) | sin PR propios abiertos | CI verde en main post-#33 | Railway staging: `MENU_SOURCE=legacy`, `ORDERS_ENABLED` off; www/DNS sin tocar |
+| fadwa-platform | `12fc08d` (#181 mergeado) | #177 RF-076 (otro proceso); #143–#146/#151 no fusionar | CI verde en main post-#176 | sin activar API publica en staging |
+| fadwa-landing | `8324ff2` (#34 mergeado) | sin PR propios abiertos | CI verde en main post-#33 | Railway staging: `MENU_SOURCE=legacy`, `ORDERS_ENABLED` off; www/DNS sin tocar |
 
 Dos líneas de trabajo divergentes en platform:
 
