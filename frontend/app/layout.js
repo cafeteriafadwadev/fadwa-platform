@@ -8,7 +8,7 @@ export const metadata = {
   title: 'Fadwa · Operación',
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: 'Fadwa', statusBarStyle: 'default' },
-  icons: { apple: '/apple-touch-icon.png' },
+  icons: { icon: '/icono-192.png', apple: '/apple-touch-icon.png' },
 }
 
 export const viewport = { themeColor: '#307f80' }

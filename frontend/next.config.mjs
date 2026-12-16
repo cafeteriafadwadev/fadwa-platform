@@ -22,6 +22,9 @@ if (esProduccion) {
 }
 
 export default {
+  // Solo desarrollo: Next 16 bloquea los recursos de `next dev` pedidos desde 127.0.0.1 y el front no hidrata
+  // (el login se enviaba como GET). En producción esta clave no tiene efecto.
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   env: { API_BASE_URL: process.env.API_BASE_URL || '/api' },
   async rewrites() {
     return backend ? [{ source: '/api/:path*', destination: `${backend}/:path*` }] : []
