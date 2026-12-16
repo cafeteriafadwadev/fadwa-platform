@@ -65,6 +65,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--landing", required=True)
     ap.add_argument("--out", default=str(ROOT / "evidence" / "runs"))
+    ap.add_argument("--captura", help="carpeta para capturas de pantalla; activa los pasos con navegador real (Playwright + Chrome)")
     args = ap.parse_args()
     servidor = urlsplit(os.environ["DATABASE_URL_TEST"])
 
@@ -101,6 +102,10 @@ def main() -> int:
             c.execute("INSERT INTO insumos VALUES (%s, 'cafe', 'Café', 'g', 30) ON CONFLICT DO NOTHING", (EMP,))
             ger = seguridad.crear_usuario(c, EMP, "gerente-e2e", "gerencia", "clave-e2e-larga-456")
             c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, NULL, 'gerencia')", (ger, EMP))
+            coc = seguridad.crear_usuario(c, EMP, "cocina-e2e", "produccion", "clave-e2e-larga-789")
+            c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, 'CENTRO', 'produccion')", (coc, EMP))
+            caj = seguridad.crear_usuario(c, EMP, "caja-e2e", "caja", "clave-e2e-larga-790")
+            c.execute("INSERT INTO membresias (usuario_id, empresa_id, sucursal_id, rol) VALUES (%s, %s, 'CENTRO', 'caja')", (caj, EMP))
             n = Nucleo(c)
             actor = cargar_actor(c, ger)
             n.publicar_producto(actor, EMP, "espresso", "Espresso", 2200, "barra", {"cafe": 9}, ["CENTRO"])
@@ -108,6 +113,13 @@ def main() -> int:
                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         esperar(f"http://127.0.0.1:{p_landing}/health")
         edge = f"http://127.0.0.1:{p_landing}"
+
+        st, cfg = http("GET", edge + "/api/config")
+        paso("0. El borde informa pedidos habilitados solo con ambos flags", st == 200 and cfg == {"ordersEnabled": True}, f"{cfg}")
+        with urllib.request.urlopen(edge + "/carta.html", timeout=10) as r:
+            html = r.read().decode("utf-8")
+        paso("0b. La carta servida trae el panel de pedido oculto y sin botones de pedido estaticos",
+             'id="pedido-panel"' in html and "add-item" not in html, "panel presente, oculto hasta que JS lo active")
 
         st, menu = http("GET", edge + "/api/menu")
         paso("1. Sin revisión publicada, la landing no muestra carta", st == 200 and menu["categories"] == [], f"HTTP {st}")
@@ -141,12 +153,75 @@ def main() -> int:
                                 "FROM comandas co WHERE estacion = 'barra'").fetchone()
         paso("7. Una sola cuenta y una comanda de barra con 2 unidades en el núcleo real", cuentas == 1 and comanda == (1, 2), f"pedidos={cuentas} comandas/eventos={comanda}")
 
+        with psycopg.connect(url_db(base), autocommit=True) as c:
+            nucleo = Nucleo(c)
+            cocina, caja = cargar_actor(c, coc), cargar_actor(c, caj)
+            cola = nucleo.pendientes_estacion(cocina, EMP, "CENTRO", "barra")
+            pedido = [x for x in cola if x["responsable"] == "Pedido web Ana"]
+            unidades = [u for x in pedido for u in x["unidades"]]
+            paso("7b. La pantalla de cocina (barra) muestra el pedido web con sus 2 espressos",
+                 len(pedido) == 1 and len(unidades) == 2 and all(u["producto"] == "Espresso" and u["estado"] == "enviada" for u in unidades),
+                 f"comandas={len(pedido)} unidades={len(unidades)}")
+            with psycopg.connect(url_db(base)) as lector:
+                cuenta_id = lector.execute("SELECT cuenta_id FROM pedidos_publicos").fetchone()[0]
+            vista = nucleo.ver_cuenta(caja, EMP, cuenta_id)
+            paso("7c. Caja ve la cuenta abierta con el total de la revision y saldo por cobrar",
+                 vista["estado"] == "abierta" and vista["total_clp"] == 4400 and vista["saldo_clp"] == 4400,
+                 f"estado={vista['estado']} total={vista['total_clp']} saldo={vista['saldo_clp']}")
+
         st, seg = http("GET", edge + f"/api/pedidos/{r1['orderToken']}")
         paso("8. Seguimiento por token opaco", st == 200 and seg["status"] == "en_preparacion", f"HTTP {st} {seg and seg.get('status')}")
         with psycopg.connect(url_db(base), autocommit=True) as c:
-            c.execute("UPDATE unidades_consumo SET estado = 'preparada'")
+            for unidad in unidades:
+                Nucleo(c).marcar_preparada(cargar_actor(c, coc), EMP, unidad["unidad_id"])
         st, seg = http("GET", edge + f"/api/pedidos/{r1['orderToken']}")
-        paso("9. Cocina marca preparada y el cliente ve 'listo'", seg and seg["status"] == "listo", f"{seg and seg.get('status')}")
+        paso("9. Cocina marca preparada con el comando real y el cliente ve 'listo'", seg and seg["status"] == "listo", f"{seg and seg.get('status')}")
+
+        if args.captura:
+            from playwright.sync_api import sync_playwright
+            carpeta = Path(args.captura)
+            carpeta.mkdir(parents=True, exist_ok=True)
+            with sync_playwright() as pw:
+                navegador = pw.chromium.launch(channel="chrome", headless=True)
+                try:
+                    pagina = navegador.new_page(viewport={"width": 1280, "height": 900})
+                    errores = []
+                    pagina.on("pageerror", lambda e: errores.append(str(e)))
+                    pagina.goto(edge + "/carta.html")
+                    pagina.wait_for_selector(".add-item", timeout=15000)
+                    botones = pagina.locator(".add-item")
+                    pagina.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+                    pagina.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+                    pagina.fill("#pedido-nombre", "Browser")
+                    visible = pagina.locator("#pedido-panel").is_visible()
+                    resumen = pagina.inner_text("#pedido-resumen")
+                    pagina.screenshot(path=str(carpeta / "pedido-1-carrito.png"))
+                    pagina.click("#pedido-enviar")
+                    pagina.wait_for_selector("#pedido-confirmacion:not([hidden])", timeout=15000)
+                    texto = pagina.inner_text("#pedido-confirmacion")
+                    hash_url = pagina.evaluate("location.hash")
+                    pagina.wait_for_function("document.querySelector('#pedido-estado').textContent.includes('preparaci')", timeout=15000)
+                    pagina.screenshot(path=str(carpeta / "pedido-2-confirmado.png"))
+                    almacenado = pagina.evaluate("localStorage.length + sessionStorage.length")
+                    paso("11. Navegador real: carrito, envío y confirmación con total de platform y token en la URL",
+                         visible and "2 productos" in resumen and "$4.400" in texto and hash_url.startswith("#pedido=") and not errores,
+                         f"{resumen} | total en pantalla $4.400 | errores JS={errores}")
+                    paso("11b. El pedido no queda guardado en el navegador (sin localStorage/sessionStorage)", almacenado == 0, f"entradas={almacenado}")
+                    pagina.click("#pedido-nuevo")
+                    pagina.locator("#menu-sections .menu-item", has_text="Espresso").locator(".add-item").click()
+                    procesos[0].terminate()
+                    procesos[0].wait(timeout=10)
+                    pagina.click("#pedido-enviar")
+                    pagina.wait_for_function("document.querySelector('#pedido-mensaje').textContent.includes('no se guard')", timeout=20000)
+                    mensaje = pagina.inner_text("#pedido-mensaje")
+                    pagina.screenshot(path=str(carpeta / "pedido-3-platform-caida.png"))
+                    paso("11c. Con platform caída el navegador muestra 503 claro y no confirma ningún pedido",
+                         "no se guardó nada" in mensaje and pagina.locator("#pedido-confirmacion").is_hidden(), mensaje)
+                    movil = navegador.new_page(viewport={"width": 390, "height": 844})
+                    movil.goto(edge + "/carta.html")
+                    movil.screenshot(path=str(carpeta / "carta-movil.png"))
+                finally:
+                    navegador.close()
 
         procesos[0].terminate()
         procesos[0].wait(timeout=10)
@@ -164,7 +239,7 @@ def main() -> int:
         with psycopg.connect(url_db("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{base}" WITH (FORCE)')
 
-    ok = all(p["ok"] for p in pasos) and len(pasos) == 10
+    ok = all(p["ok"] for p in pasos) and len(pasos) == (17 if args.captura else 14)
     salida = {"tipo": "e2e_landing_platform", "fecha_utc": datetime.now(timezone.utc).isoformat(), "ok": ok,
               "alcance": "local, base desechable, procesos reales; no es staging ni produccion", "pasos": pasos}
     destino = Path(args.out) / f"e2e_public_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
