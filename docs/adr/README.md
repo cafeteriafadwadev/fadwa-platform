@@ -1,4 +1,4 @@
-Los ADR propuestos de fase 0 estan en `../../../fase-0/ADR-00*.md`.
+Los ADR propuestos de fase 0 estan en `../../docs/fase-0/ADR-00*.md`.
 
 | ADR | Tema |
 |---|---|
