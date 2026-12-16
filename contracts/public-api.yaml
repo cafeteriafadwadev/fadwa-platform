@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Fadwa public contract
-  version: 0.3.0-orders
+  version: 0.3.1-orders-mesa
   description: >
     Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010).
     Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII.
@@ -208,6 +208,13 @@ components:
               quantity: {type: integer, minimum: 1, maximum: 20}
             additionalProperties: false
         name: {type: string, maxLength: 40, description: "Nombre de pila para llamar al cliente; sin contacto"}
+        mesaId:
+          type: string
+          maxLength: 32
+          pattern: '^[A-Za-z0-9_-]{1,32}$'
+          description: >
+            Id de mesa de la sucursal publica (QR ?mesa=). Opcional en mostrador.
+            Si viene y no pertenece a PUBLIC_SUCURSAL_ID → 422.
       additionalProperties: false
     OrderAccepted:
       type: object
@@ -218,6 +225,7 @@ components:
         total: {type: integer, description: "CLP calculado por platform con la revision publicada"}
         currency: {type: string, enum: [CLP]}
         catalogRevision: {type: integer}
+        mesaId: {type: string, description: "Eco de la mesa aceptada, si el pedido la trajo"}
       additionalProperties: false
     OrderStatus:
       type: object

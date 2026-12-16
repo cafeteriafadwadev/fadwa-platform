@@ -129,6 +129,22 @@ def test_producto_agotado_se_rechaza(clientes):
             c.execute("UPDATE carta_sucursal SET disponible = true WHERE producto_id = 'espresso'")
 
 
+@pytest.mark.rf("RF-050", "RF-002")
+def test_mesa_de_la_sucursal_queda_en_la_cuenta_y_mesa_ajena_se_rechaza(clientes):
+    ok = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "M1"})
+    assert ok.status_code == 202, ok.text
+    assert ok.json().get("mesaId") == "M1"
+    with psycopg.connect(clientes["url"]) as c:
+        mesa = c.execute(
+            "SELECT cu.mesa_id FROM pedidos_publicos p JOIN cuentas cu "
+            "ON cu.empresa_id = p.empresa_id AND cu.id = p.cuenta_id WHERE p.token = %s",
+            (ok.json()["orderToken"],),
+        ).fetchone()[0]
+        assert mesa == "M1"
+    assert _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "AJENA"}).status_code == 422
+    assert _post(clientes, {"items": [{"id": "espresso", "quantity": 1}], "mesaId": "../x"}).status_code == 422
+
+
 @pytest.mark.rf("RF-050")
 def test_tokens_son_opacos_y_distintos(clientes):
     a = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}]}).json()["orderToken"]

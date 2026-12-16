@@ -16,13 +16,18 @@ AUTOR = "servicio:landing"
 MAX_LINEAS = 30
 MAX_CANTIDAD = 20
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_CAMPOS = {"items", "name"}
+_MESA = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+_CAMPOS = {"items", "name", "mesaId"}
 
 
-def normalizar(cuerpo: dict) -> tuple[list[dict], str]:
-    """Valida y normaliza. Mismo contenido lógico → mismo cuerpo (base de la idempotencia)."""
+def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None]:
+    """Valida y normaliza. Mismo contenido lógico → mismo cuerpo (base de la idempotencia).
+
+    `mesaId` es opcional (mostrador). Si viene, debe ser el id de mesa de la sucursal pública
+    (SDD-17 / RF-050: QR valida sucursal+mesa). Mesa ajena → rechazo.
+    """
     if not isinstance(cuerpo, dict) or set(cuerpo) - _CAMPOS:
-        raise TransicionInvalida("el pedido solo admite items y name")
+        raise TransicionInvalida("el pedido solo admite items, name y mesaId")
     items = cuerpo.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_LINEAS:
         raise TransicionInvalida("el pedido debe traer entre 1 y 30 productos")
@@ -38,7 +43,14 @@ def normalizar(cuerpo: dict) -> tuple[list[dict], str]:
     if any(c > MAX_CANTIDAD for c in agregado.values()):
         raise TransicionInvalida("cantidad inválida")
     nombre = _CONTROL.sub("", str(cuerpo.get("name") or "")).strip()[:40]
-    return [{"id": k, "quantity": v} for k, v in sorted(agregado.items())], nombre
+    mesa = cuerpo.get("mesaId")
+    if mesa is None or mesa == "":
+        mesa_id = None
+    elif not isinstance(mesa, str) or not _MESA.match(mesa):
+        raise TransicionInvalida("mesa inválida")
+    else:
+        mesa_id = mesa
+    return [{"id": k, "quantity": v} for k, v in sorted(agregado.items())], nombre, mesa_id
 
 
 def estado_publico(estados: list[str]) -> str:
@@ -54,7 +66,7 @@ def estado_publico(estados: list[str]) -> str:
 
 class PedidosPublicos(Nucleo):
     def recibir(self, empresa_id: str, sucursal_id: str, cuerpo: dict, clave: str) -> dict:
-        items, nombre = normalizar(cuerpo)
+        items, nombre, mesa_id = normalizar(cuerpo)
         actor = Actor(usuario_id=AUTOR, membresias=())
 
         def operacion():
@@ -64,6 +76,13 @@ class PedidosPublicos(Nucleo):
             ).fetchone()[0]
             if not revision:
                 raise TransicionInvalida("no hay carta publicada")
+            if mesa_id is not None:
+                existe = self.c.execute(
+                    "SELECT 1 FROM mesas WHERE empresa_id = %s AND sucursal_id = %s AND id = %s",
+                    (empresa_id, sucursal_id, mesa_id),
+                ).fetchone()
+                if existe is None:
+                    raise TransicionInvalida("mesa no pertenece a esta sucursal")
             lineas = []
             for item in items:
                 fila = self.c.execute(
@@ -79,10 +98,13 @@ class PedidosPublicos(Nucleo):
                 lineas.append((item, *fila[:3]))
 
             cuenta_id = _id("CTA")
+            etiqueta = ("Pedido web " + nombre).strip() or "Pedido web"
+            if mesa_id:
+                etiqueta = f"{etiqueta} · mesa {mesa_id}"[:80]
             self.c.execute(
-                "INSERT INTO cuentas (empresa_id, sucursal_id, id, modalidad, responsable, abierta_por) "
-                "VALUES (%s, %s, %s, 'ordinaria', %s, %s)",
-                (empresa_id, sucursal_id, cuenta_id, ("Pedido web " + nombre).strip(), AUTOR),
+                "INSERT INTO cuentas (empresa_id, sucursal_id, id, modalidad, mesa_id, responsable, abierta_por) "
+                "VALUES (%s, %s, %s, 'ordinaria', %s, %s, %s)",
+                (empresa_id, sucursal_id, cuenta_id, mesa_id, etiqueta, AUTOR),
             )
             total, por_estacion = 0, {}
             for item, version, precio, estacion in lineas:
@@ -123,15 +145,20 @@ class PedidosPublicos(Nucleo):
                 "VALUES (%s, %s, %s, %s, %s)", (empresa_id, token, sucursal_id, cuenta_id, revision),
             )
             self._auditar(actor, empresa_id, sucursal_id, "recibir_pedido_publico", "cuenta", cuenta_id,
-                          datos={"items": items, "total": total, "catalogo_revision": revision, "comandas": comandas})
+                          datos={"items": items, "total": total, "catalogo_revision": revision,
+                                 "mesa_id": mesa_id, "comandas": comandas})
             self._evento(empresa_id, "PedidoPublicoRecibido", cuenta_id, cuenta_id,
-                         {"cuenta_id": cuenta_id, "sucursal_id": sucursal_id, "total": total})
-            return {"orderToken": token, "status": "recibido", "total": total, "currency": "CLP",
-                    "catalogRevision": revision}
+                         {"cuenta_id": cuenta_id, "sucursal_id": sucursal_id, "total": total, "mesa_id": mesa_id})
+            respuesta = {"orderToken": token, "status": "recibido", "total": total, "currency": "CLP",
+                         "catalogRevision": revision}
+            if mesa_id:
+                respuesta["mesaId"] = mesa_id
+            return respuesta
 
         with self.c.transaction():
             return self._ejecutar(empresa_id, "pub:" + clave, "recibir_pedido_publico",
-                                  {"sucursal": sucursal_id, "items": items, "name": nombre}, operacion)
+                                  {"sucursal": sucursal_id, "items": items, "name": nombre, "mesa": mesa_id},
+                                  operacion)
 
     def ver(self, empresa_id: str, token: str) -> dict:
         fila = self.c.execute(
