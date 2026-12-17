@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de usuario · Plataforma Fadwa</title>
+<style>
+  :root {
+    --ink: #2a1f18; --muted: #6b5a4e; --paper: #ffffff; --soft: #f7f2e9; --line: #e2d7c8;
+    --teal: #1f6f70; --teal-soft: #dcecea; --gold: #b69143; --warn: #8a3b2d; --warn-soft: #f6e4e0; --red: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; color: var(--ink); background: var(--soft); font: 11pt/1.55 "Segoe UI", "Source Sans 3", system-ui, sans-serif; }
+  .hoja { max-width: 900px; margin: 0 auto; background: var(--paper); padding: 40px 56px 56px; }
+  h1, h2, h3, h4 { font-family: Georgia, "Fraunces", serif; line-height: 1.2; color: var(--ink); }
+  h2 { font-size: 1.7rem; margin: 2.4rem 0 .6rem; padding-bottom: .3rem; border-bottom: 3px solid var(--teal); break-after: avoid; }
+  h3 { font-size: 1.2rem; margin: 1.6rem 0 .4rem; color: var(--teal); break-after: avoid; }
+  h4 { font-size: 1rem; margin: 1.1rem 0 .3rem; break-after: avoid; }
+  p { margin: .5rem 0; }
+  a { color: var(--teal); }
+  code { font-family: Consolas, ui-monospace, monospace; font-size: .92em; background: #f1ebe0; padding: .08em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; margin: .8rem 0; font-size: .95rem; break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--teal-soft); font-weight: 700; }
+  figure { margin: 1rem 0 1.2rem; break-inside: avoid; }
+  figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  figcaption { font-size: .88rem; color: var(--muted); margin-top: .35rem; }
+  .moviles { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .moviles figure { flex: 0 1 230px; margin: .6rem 0; }
+  .leyenda { list-style: none; padding: 0; margin: .4rem 0 1rem; }
+  .leyenda li { display: flex; gap: 10px; margin: .3rem 0; align-items: flex-start; }
+  .n { flex: 0 0 auto; width: 1.55rem; height: 1.55rem; border-radius: 50%; background: var(--red); color: #fff; font: 700 .85rem/1.55rem system-ui; text-align: center; margin-top: .05rem; }
+  .caja { border: 1px solid var(--line); border-left: 5px solid var(--teal); background: #fbfaf6; border-radius: 0 8px 8px 0; padding: 10px 16px; margin: 1rem 0; break-inside: avoid; }
+  .caja.aviso { border-left-color: var(--warn); background: var(--warn-soft); }
+  .caja.dato { border-left-color: var(--gold); }
+  .caja b.t { display: block; margin-bottom: 2px; }
+  .pasos { counter-reset: paso; list-style: none; padding: 0; margin: .6rem 0; }
+  .pasos > li { counter-increment: paso; position: relative; padding: 4px 0 8px 44px; }
+  .pasos > li::before { content: counter(paso); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; border-radius: 50%; background: var(--teal); color: #fff; font: 700 .95rem/30px system-ui; text-align: center; }
+  .portada { min-height: 940px; display: flex; flex-direction: column; justify-content: space-between; padding: 30px 0 10px; break-after: page; }
+  .portada .marca { font: 700 1.5rem Georgia, serif; color: var(--teal); letter-spacing: .02em; }
+  .portada h1 { font-size: 3rem; margin: 0 0 .4rem; }
+  .portada .sub { font-size: 1.3rem; color: var(--muted); max-width: 32rem; }
+  .portada .barra { height: 8px; width: 140px; background: var(--gold); margin: 1.6rem 0; border-radius: 4px; }
+  .portada table { width: auto; font-size: .95rem; }
+  .portada td:first-child { font-weight: 700; background: var(--teal-soft); }
+  .indice { break-after: page; }
+  .indice ol { columns: 2; column-gap: 40px; padding-left: 1.3rem; }
+  .indice li { margin: .25rem 0; }
+  .diagrama { margin: 1rem 0; text-align: center; break-inside: avoid; }
+  .diagrama svg { max-width: 100%; height: auto; }
+  .url { white-space: nowrap; }
+  footer.pie { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 10px; color: var(--muted); font-size: .85rem; }
+  @media (max-width: 700px) { .hoja { padding: 20px 18px; } .indice ol { columns: 1; } .portada h1 { font-size: 2.2rem; } }
+  @media print {
+    body { background: #fff; font-size: 10.5pt; }
+    .hoja { max-width: none; padding: 0; }
+    .portada { min-height: 245mm; }
+    a { color: inherit; text-decoration: none; }
+    h2 { break-before: auto; }
+    .salto { break-before: page; }
+  }
+  @page { size: A4; margin: 18mm 16mm 20mm; }
+</style>
+</head>
+<body>
+<main class="hoja">
+
+<!-- PORTADA -->
+<section class="portada">
+  <div class="marca">FADWA · Cafetería</div>
+  <div>
+    <div class="barra"></div>
+    <h1>Manual de usuario</h1>
+    <p class="sub">Plataforma de operación: pedidos por QR, cocina, caja, comprobante interno y gestión de la carta.</p>
+  </div>
+  <div>
+    <table>
+      <tr><td>Documento</td><td>Manual de usuario · versión 1.0</td></tr>
+      <tr><td>Fecha</td><td>17 de diciembre de 2026</td></tr>
+      <tr><td>Plataforma</td><td>Versión 0.5.0 (demo local de validación funcional)</td></tr>
+      <tr><td>Estado</td><td>Para validación funcional. Los requisitos están probados, aún no aceptados por Gerencia.</td></tr>
+      <tr><td>Destinatarios</td><td>Gerencia, administración, caja, cocina y barra</td></tr>
+    </table>
+    <p style="color:var(--muted);font-size:.9rem;margin-top:14px">Las pantallas de este manual son capturas reales de la plataforma con datos de ejemplo. No contienen información de clientes ni de la operación.</p>
+  </div>
+</section>
+
+<!-- ÍNDICE -->
+<section class="indice">
+  <h2 style="margin-top:0">Contenido</h2>
+  <ol>
+    <li><a href="#s1">Qué es y cómo leer este manual</a></li>
+    <li><a href="#s2">Visión general del local</a></li>
+    <li><a href="#s3">Direcciones y accesos</a></li>
+    <li><a href="#s4">Primeros pasos: ingresar</a></li>
+    <li><a href="#s5">El cliente pide con el QR de su mesa</a></li>
+    <li><a href="#s6">Cocina y barra</a></li>
+    <li><a href="#s7">Caja: abrir, cobrar y comprobante</a></li>
+    <li><a href="#s8">Gerencia: precios, carta y QR</a></li>
+    <li><a href="#s9">Seguridad del QR y del PIN</a></li>
+    <li><a href="#s10">Preguntas frecuentes y solución de problemas</a></li>
+    <li><a href="#s11">Lo que todavía no hace</a></li>
+    <li><a href="#a1">Anexo A · Glosario</a></li>
+    <li><a href="#a2">Anexo B · Control de versiones del documento</a></li>
+  </ol>
+  <div class="caja">
+    <b class="t">Cómo leer las pantallas</b>
+    En cada captura verás círculos rojos con un número <span class="n" style="display:inline-block;margin:0 2px">1</span>.
+    Debajo de la imagen, la lista con el mismo número explica qué es ese elemento y qué hacer con él.
+  </div>
+</section>
+
+<!-- 1 -->
+<h2 id="s1">1. Qué es y cómo leer este manual</h2>
+<p>La plataforma Fadwa reúne en un solo sistema lo que hoy ocurre en el local: el cliente pide desde su celular, cocina y barra ven qué preparar, caja cobra y entrega un comprobante, y gerencia mantiene la carta, los precios y los códigos QR de las mesas.</p>
+<p>Este manual explica, paso a paso y con pantallas reales, cómo usa cada persona su parte. No es necesario leerlo completo: ve directo a la sección de tu puesto.</p>
+<table>
+  <tr><th>Si eres…</th><th>Lee</th></tr>
+  <tr><td>Cliente</td><td>Sección 5</td></tr>
+  <tr><td>Cocina o barra</td><td>Secciones 3, 4 y 6</td></tr>
+  <tr><td>Caja</td><td>Secciones 3, 4 y 7</td></tr>
+  <tr><td>Gerencia o administración</td><td>Secciones 3, 4, 8 y 9</td></tr>
+</table>
+<div class="caja aviso">
+  <b class="t">Alcance de esta versión</b>
+  El sistema se está validando en una <b>demo local</b> con datos de ejemplo: no cobra de verdad, no emite boletas electrónicas ni modifica la web oficial. Los puntos que aún no existen están en la sección 11.
+</div>
+
+<!-- 2 -->
+<h2 id="s2">2. Visión general del local</h2>
+<p>Hay cuatro puestos de trabajo y todos usan el mismo sistema, cada uno con su pantalla. El cliente solo ve la carta y su pedido; nunca ve costos, inventario ni datos de otras personas.</p>
+
+<div class="diagrama">
+<svg viewBox="0 0 860 330" role="img" aria-label="Diagrama de puestos y pantallas del local" font-family="Segoe UI, system-ui, sans-serif">
+  <defs><marker id="f" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#1f6f70"/></marker></defs>
+  <rect x="320" y="110" width="220" height="110" rx="14" fill="#dcecea" stroke="#1f6f70" stroke-width="2"/>
+  <text x="430" y="150" text-anchor="middle" font-size="20" font-weight="700" fill="#1f6f70">Plataforma Fadwa</text>
+  <text x="430" y="176" text-anchor="middle" font-size="13" fill="#2a1f18">Precios · pedidos · cuentas</text>
+  <text x="430" y="196" text-anchor="middle" font-size="13" fill="#2a1f18">carta · QR · registro</text>
+  <g font-size="14" text-anchor="middle">
+    <rect x="30" y="20" width="200" height="86" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/>
+    <text x="130" y="52" font-weight="700">Cliente</text><text x="130" y="74">Celular · QR de la mesa</text><text x="130" y="94" fill="#6b5a4e" font-size="12">Pide y sigue su pedido</text>
+    <rect x="630" y="20" width="200" height="86" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/>
+    <text x="730" y="52" font-weight="700">Cocina y barra</text><text x="730" y="74">Monitor por estación</text><text x="730" y="94" fill="#6b5a4e" font-size="12">Prepara y entrega</text>
+    <rect x="30" y="224" width="200" height="86" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/>
+    <text x="130" y="256" font-weight="700">Caja</text><text x="130" y="278">Tablet, celular o PC</text><text x="130" y="298" fill="#6b5a4e" font-size="12">Cobra e imprime comprobante</text>
+    <rect x="630" y="224" width="200" height="86" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/>
+    <text x="730" y="256" font-weight="700">Gerencia</text><text x="730" y="278">Computador · pide código</text><text x="730" y="298" fill="#6b5a4e" font-size="12">Precios, carta y QR</text>
+  </g>
+  <g stroke="#1f6f70" stroke-width="2.5" fill="none" marker-end="url(#f)">
+    <path d="M230,70 L318,130"/><path d="M542,130 L628,70"/><path d="M318,200 L232,262"/><path d="M628,262 L542,200"/>
+  </g>
+</svg>
+</div>
+
+<h3>El recorrido de un pedido</h3>
+<p>Un pedido pasa siempre por los mismos estados. Cada uno lo cambia una persona distinta y el cliente lo ve en su celular.</p>
+<div class="diagrama">
+<svg viewBox="0 0 860 150" role="img" aria-label="Estados del pedido" font-family="Segoe UI, system-ui, sans-serif">
+  <defs><marker id="g" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b5a4e"/></marker></defs>
+  <g font-size="14" text-anchor="middle">
+    <rect x="6" y="30" width="150" height="62" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/><text x="81" y="58" font-weight="700">Recibido</text><text x="81" y="78" font-size="12" fill="#6b5a4e">Cliente envía</text>
+    <rect x="180" y="30" width="150" height="62" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/><text x="255" y="58" font-weight="700">En preparación</text><text x="255" y="78" font-size="12" fill="#6b5a4e">Cocina lo ve</text>
+    <rect x="354" y="30" width="150" height="62" rx="10" fill="#fff" stroke="#1f6f70" stroke-width="2"/><text x="429" y="58" font-weight="700">Listo</text><text x="429" y="78" font-size="12" fill="#6b5a4e">Cocina pulsa «Listo»</text>
+    <rect x="528" y="30" width="150" height="62" rx="10" fill="#fff" stroke="#1f6f70" stroke-width="2"/><text x="603" y="58" font-weight="700">Entregado</text><text x="603" y="78" font-size="12" fill="#6b5a4e">Cocina pulsa «Entregado»</text>
+    <rect x="702" y="30" width="150" height="62" rx="10" fill="#dcecea" stroke="#1f6f70" stroke-width="2"/><text x="777" y="58" font-weight="700">Pagado</text><text x="777" y="78" font-size="12" fill="#6b5a4e">Caja cobra</text>
+  </g>
+  <g stroke="#6b5a4e" stroke-width="2.2" marker-end="url(#g)"><path d="M158,61 L178,61"/><path d="M332,61 L352,61"/><path d="M506,61 L526,61"/><path d="M680,61 L700,61"/></g>
+  <text x="430" y="130" text-anchor="middle" font-size="12.5" fill="#6b5a4e">El pago es siempre en el local: el cliente puede pagar antes o después de recibir su pedido.</text>
+</svg>
+</div>
+
+<!-- 3 -->
+<h2 id="s3" class="salto">3. Direcciones y accesos</h2>
+<p>Cada pantalla tiene su propia dirección (URL). Esta tabla indica <b>qué es cada una, quién puede entrar y cómo</b>. Las direcciones de la columna «Demo local» funcionan solo en el computador donde está instalada la demostración.</p>
+
+<h3>3.1 Demo local de validación</h3>
+<table>
+  <tr><th>Dirección</th><th>Qué es</th><th>Quién entra y cómo</th></tr>
+  <tr><td class="url"><code>http://127.0.0.1:3002/</code></td><td>Ingreso del personal. Desde aquí se llega a Caja, Cocina, Bodega, Efectivo y Carta y QR.</td><td>Personal con usuario y clave. Algunos roles piden además un código de verificación.</td></tr>
+  <tr><td class="url"><code>/caja</code></td><td>Venta, cobro, comprobante y turno de caja.</td><td>Caja, administración y gerencia.</td></tr>
+  <tr><td class="url"><code>/cocina</code></td><td>Pedidos por preparar, con selector de estación.</td><td>Cocina (producción), administración y gerencia.</td></tr>
+  <tr><td class="url"><code>/cocina?estacion=barra&amp;pantalla=1</code></td><td>Monitor fijo de una estación. Cambia <code>barra</code> por <code>cocina</code> o <code>vitrina</code>.</td><td>El mismo usuario de cocina, en un monitor dedicado.</td></tr>
+  <tr><td class="url"><code>/carta</code></td><td>Carta y QR: precios, publicación y códigos QR de mesas.</td><td>Gerencia (todo) y administración (sin cambiar precios). Piden código de verificación.</td></tr>
+  <tr><td class="url"><code>/bodega</code>, <code>/efectivo</code></td><td>Inventario, compras y custodia de efectivo (fuera del alcance de este manual).</td><td>Roles de abastecimiento, administración y gerencia.</td></tr>
+  <tr><td class="url"><code>http://127.0.0.1:8080/carta.html</code></td><td>Carta pública para el cliente. Con el QR de una mesa (<code>?m=…</code>) permite pedir.</td><td>Público: no pide usuario. Para pedir necesita el QR y el PIN de la mesa.</td></tr>
+  <tr><td class="url"><code>http://127.0.0.1:8090/qr-mesas-demo.html</code></td><td>Hoja imprimible con el QR y el PIN de cada mesa.</td><td>Solo quien administra la demo. Contiene códigos válidos: no se comparte.</td></tr>
+  <tr><td class="url"><code>http://127.0.0.1:8090/guia-prueba-manual.html</code></td><td>Guía corta de prueba, con casillas para marcar.</td><td>Quien valida la demo.</td></tr>
+  <tr><td class="url"><code>http://127.0.0.1:8000/salud</code></td><td>Comprueba que el sistema está encendido. Debe decir «ok».</td><td>Soporte técnico.</td></tr>
+</table>
+
+<h3>3.2 Ambientes publicados</h3>
+<table>
+  <tr><th>Ambiente</th><th>Estado</th><th>Nota</th></tr>
+  <tr><td><b>Web oficial</b> <code>www.cafeteriafadwa.com</code></td><td>En línea, operada aparte</td><td>Esta plataforma <b>no la modifica</b> ni se conecta a ella.</td></tr>
+  <tr><td><b>Staging</b> (Railway, ambiente de pruebas)</td><td>Sin esta versión</td><td>Esta versión no se ha desplegado. Hacerlo requiere activar variables y una decisión explícita de Gerencia. Las direcciones se documentarán aquí al desplegar.</td></tr>
+  <tr><td><b>Producción</b> de esta plataforma</td><td>No existe aún</td><td>Falta la validación de Gerencia y cerrar los pendientes de la sección 11.</td></tr>
+</table>
+
+<h3>3.3 Usuarios de demostración y qué ve cada uno</h3>
+<p>La clave de todos es la variable <code>DEMO_CLAVE</code> del archivo <code>.env</code> de la carpeta Fadwa. En un local real, cada persona tendría su propio usuario creado por la administración.</p>
+<table>
+  <tr><th>Usuario</th><th>Rol</th><th>Pantallas</th><th>Código de verificación</th></tr>
+  <tr><td><code>cajera</code></td><td>Caja</td><td>Caja, Bodega</td><td>No</td></tr>
+  <tr><td><code>cocina</code></td><td>Producción</td><td>Cocina y barra, Bodega</td><td>No</td></tr>
+  <tr><td><code>gerente</code></td><td>Gerencia</td><td>Carta y QR (cambia precios), Caja, Cocina, Bodega, Efectivo</td><td>Sí</td></tr>
+  <tr><td><code>administra</code></td><td>Administración</td><td>Caja, Cocina, Bodega, Efectivo, Carta y QR (no cambia precios)</td><td>Sí</td></tr>
+  <tr><td><code>bodega</code>, <code>compras</code>, <code>supervisora</code></td><td>Abastecimiento</td><td>Bodega</td><td>compras y supervisora: sí</td></tr>
+</table>
+<div class="caja dato">
+  <b class="t">Código de verificación (segundo factor)</b>
+  Son 6 dígitos que se generan con la aplicación de autenticación (en la demo, con el comando <code>python scripts/codigo_totp.py</code>). Cada código vale 30 segundos y <b>no puede usarse dos veces</b>: si el sistema lo rechaza, espera al siguiente.
+</div>
+
+<!-- 4 -->
+<h2 id="s4">4. Primeros pasos: ingresar</h2>
+<figure>
+  <img src="img/17-ingreso.png" alt="Pantalla de ingreso">
+  <figcaption>Figura 1 · Pantalla de ingreso del personal.</figcaption>
+</figure>
+<ul class="leyenda">
+  <li><span class="n">1</span><span><b>Usuario.</b> El que te asignó la administración.</span></li>
+  <li><span class="n">2</span><span><b>Clave.</b> Personal e intransferible.</span></li>
+  <li><span class="n">3</span><span><b>Ingresar.</b> Si tu rol pide código, aparece un campo nuevo: escribe los 6 dígitos y vuelve a pulsar.</span></li>
+</ul>
+<p>Al entrar, el sistema te lleva a tu pantalla: la cajera, a Caja; cocina, a Cocina. La barra superior muestra tus otras pantallas y el botón <b>Salir</b>. Cierra siempre la sesión al terminar el turno, sobre todo en equipos compartidos.</p>
+
+<!-- 5 -->
+<h2 id="s5" class="salto">5. El cliente pide con el QR de su mesa</h2>
+<p>Cada mesa tiene una tarjeta impresa con su <b>QR</b> y un <b>PIN de 4 dígitos</b>. El QR lleva a la carta de esa mesa; el PIN demuestra que la persona está sentada ahí.</p>
+<figure>
+  <img src="img/01-hoja-qr.png" alt="Hoja de QR y PIN por mesa">
+  <figcaption>Figura 2 · Hoja de QR y PIN. Una tarjeta por mesa, lista para imprimir y dejar en la mesa.</figcaption>
+</figure>
+<ul class="leyenda">
+  <li><span class="n">1</span><span><b>Código QR</b> de la mesa. Se escanea con la cámara del celular, sin instalar nada.</span></li>
+  <li><span class="n">2</span><span><b>PIN</b> de la mesa. El cliente lo escribe al enviar el pedido.</span></li>
+</ul>
+
+<h3>Paso a paso para el cliente</h3>
+<ol class="pasos">
+  <li><b>Escanear.</b> Con la cámara del celular, apuntar al QR de la mesa. Se abre la carta.</li>
+  <li><b>Elegir.</b> Pulsar «Agregar» en cada producto. Se pueden quitar o sumar unidades.</li>
+  <li><b>Completar.</b> Escribir un nombre (opcional) y el PIN de la mesa.</li>
+  <li><b>Enviar.</b> Pulsar «Enviar pedido». No se pide correo ni teléfono.</li>
+  <li><b>Seguir el pedido.</b> La pantalla se actualiza sola (hasta unos 15 segundos de demora) y muestra «Listo para retirar» y «Entregado».</li>
+  <li><b>Pagar.</b> Se paga en el local, al retirar o al terminar.</li>
+</ol>
+
+<div class="moviles">
+  <figure><img src="img/02-cliente-carta.png" alt="Carta en el celular"><figcaption>Figura 3 · Carta. El botón <span class="n" style="display:inline-block;width:1.2rem;height:1.2rem;font-size:.7rem;line-height:1.2rem">1</span> agrega el producto.</figcaption></figure>
+  <figure><img src="img/03-cliente-pedido.png" alt="Pedido con PIN"><figcaption>Figura 4 · Pedido: <b>1</b> PIN de la mesa, <b>2</b> enviar. Este panel no muestra total: lo calcula el sistema.</figcaption></figure>
+  <figure><img src="img/04-cliente-confirmacion.png" alt="Confirmación del pedido"><figcaption>Figura 5 · Confirmación con el total y «Pagas en el local».</figcaption></figure>
+  <figure><img src="img/08-cliente-entregado.png" alt="Pedido entregado"><figcaption>Figura 6 · El estado cambia a «Entregado» sin recargar.</figcaption></figure>
+</div>
+<div class="caja">
+  <b class="t">Si algo no sale</b>
+  PIN equivocado: «El PIN no es correcto». Con 5 errores seguidos la mesa se bloquea 10 minutos. QR ya anulado: «Este QR no es válido». Mesa con una cuenta abierta: «Esta mesa ya tiene una cuenta abierta; pide en caja».
+</div>
+
+<!-- 6 -->
+<h2 id="s6" class="salto">6. Cocina y barra</h2>
+<p>Cada pedido llega a la estación que corresponde: los cafés y jugos, a <b>Barra</b>; los platos, a <b>Cocina</b>; lo que está en el mostrador, a <b>Vitrina</b>. Los pedidos nuevos aparecen solos, sin recargar (la pantalla se actualiza cada 5 segundos).</p>
+<figure>
+  <img src="img/06-cocina.png" alt="Pantalla de cocina">
+  <figcaption>Figura 7 · Pantalla de cocina y barra con el selector de estación.</figcaption>
+</figure>
+<ul class="leyenda">
+  <li><span class="n">1</span><span><b>Selector de estación.</b> Cambia entre Cocina, Barra y Vitrina.</span></li>
+  <li><span class="n">2</span><span><b>Listo.</b> Márcalo cuando el producto está preparado. Después aparece «Entregado» para cuando sale a la mesa.</span></li>
+</ul>
+<ol class="pasos">
+  <li>Mira el ticket: nombre de la mesa o del cliente, minutos de espera y productos.</li>
+  <li>Cuando un producto esté preparado, pulsa <b>Listo</b>.</li>
+  <li>Cuando salga a la mesa, pulsa <b>Entregado</b>. El ticket desaparece y el cliente lo ve en su celular.</li>
+</ol>
+<div class="caja dato"><b class="t">Aviso de demora</b>Un ticket con 15 minutos o más cambia su borde a rojo para que no se pierda.</div>
+
+<h3>Monitor fijo para la pared</h3>
+<p>Para dejar una estación en un monitor sin teclado, abre la dirección con <code>pantalla=1</code> y pulsa <b>F11</b> (pantalla completa). Se ve solo el nombre de la estación, cuántos pedidos hay y la hora, con letra grande y botones fáciles de tocar. El monitor no se apaga solo mientras está abierto.</p>
+<figure>
+  <img src="img/07-cocina-monitor.png" alt="Monitor fijo de barra">
+  <figcaption>Figura 8 · Monitor de barra: <b>1</b> estación y total de pedidos, <b>2</b> ticket de un pedido.</figcaption>
+</figure>
+<table>
+  <tr><th>Estación</th><th>Dirección del monitor</th></tr>
+  <tr><td>Cocina</td><td class="url"><code>/cocina?estacion=cocina&amp;pantalla=1</code></td></tr>
+  <tr><td>Barra</td><td class="url"><code>/cocina?estacion=barra&amp;pantalla=1</code></td></tr>
+  <tr><td>Vitrina</td><td class="url"><code>/cocina?estacion=vitrina&amp;pantalla=1</code></td></tr>
+</table>
+<p>Si se cae el internet, el monitor muestra «Sin conexión» y vuelve a intentar solo.</p>
+
+<!-- 7 -->
+<h2 id="s7" class="salto">7. Caja: abrir, cobrar y comprobante</h2>
+<p>Caja funciona en un computador, una tablet o un celular. Se puede instalar como aplicación desde el navegador y, si se corta el internet, guarda lo que se haga y lo envía al volver la conexión.</p>
+<figure>
+  <img src="img/12-caja-mesas.png" alt="Caja con el mapa de mesas">
+  <figcaption>Figura 9 · Pantalla de Caja. A la izquierda las mesas; a la derecha, la cuenta de la mesa elegida.</figcaption>
+</figure>
+<ul class="leyenda">
+  <li><span class="n">1</span><span><b>Mesa.</b> «Libre · abrir» abre una cuenta nueva; una mesa con saldo ya tiene cuenta abierta (en verde).</span></li>
+</ul>
+<p>También se puede abrir una cuenta <b>sin mesa</b> (para llevar o con el nombre del cliente) y cerrar o abrir los pedidos por QR de una mesa con «Cerrar QR» y «Abrir QR».</p>
+
+<h3>7.1 Tomar un pedido en el mostrador</h3>
+<figure>
+  <img src="img/05-caja-cuenta-abierta.png" alt="Cuenta abierta con productos">
+  <figcaption>Figura 10 · Cuenta abierta: <b>1</b> la carta para agregar productos, <b>2</b> enviar a cocina y barra.</figcaption>
+</figure>
+<ol class="pasos">
+  <li>Toca la mesa libre. Se abre la cuenta.</li>
+  <li>Toca cada producto de la carta para agregarlo (cada toque suma una unidad) y pulsa <b>Agregar</b>.</li>
+  <li>Pulsa <b>Enviar a cocina y barra</b>. Cocina lo ve al instante.</li>
+</ol>
+
+<h3>7.2 Cobrar</h3>
+<figure>
+  <img src="img/09-caja-cobro.png" alt="Formulario de cobro">
+  <figcaption>Figura 11 · Cobro: <b>1</b> medio de pago, <b>2</b> monto recibido, <b>3</b> registrar el pago.</figcaption>
+</figure>
+<ol class="pasos">
+  <li>Elige el medio: <b>Efectivo</b>, <b>Tarjeta</b> o <b>Transferencia</b>.</li>
+  <li>Efectivo: deja el monto vacío si pagan justo, o escribe lo que recibes; el sistema calcula el vuelto.</li>
+  <li>Tarjeta o transferencia: escribe el <b>número de comprobante o voucher</b> que entregó la máquina Getnet o el banco. Sin ese número no se puede registrar.</li>
+  <li>Pulsa <b>Registrar pago</b>. La cuenta queda «liquidada» con saldo $0.</li>
+</ol>
+<div class="caja dato"><b class="t">Tarjeta</b>La máquina Getnet/Transbank sigue siendo quien cobra y emite su voucher. La plataforma solo anota su número para el cierre del turno.</div>
+
+<h3>7.3 Comprobante interno</h3>
+<figure>
+  <img src="img/10-caja-pagada.png" alt="Cuenta pagada con botón de comprobante">
+  <figcaption>Figura 12 · Cuenta pagada: <b>1</b> «Imprimir comprobante» aparece solo cuando hay un pago registrado.</figcaption>
+</figure>
+<ol class="pasos">
+  <li>Con la cuenta pagada, pulsa <b>Imprimir comprobante</b>.</li>
+  <li>En la ventana del navegador elige la impresora, o «Guardar como PDF» para solo verlo.</li>
+  <li>Entrega el recibo al cliente si lo pide.</li>
+</ol>
+<div class="moviles"><figure style="flex-basis:260px"><img src="img/11-comprobante.png" alt="Comprobante interno"><figcaption>Figura 13 · Recibo en ancho de ticket (80 mm): productos agrupados, total, forma de pago y vuelto.</figcaption></figure></div>
+<div class="caja aviso">
+  <b class="t">Importante: no es boleta ni factura</b>
+  Es un comprobante <b>interno</b>, y así lo dice el propio recibo. La boleta electrónica del SII todavía no está habilitada y depende de una validación tributaria pendiente. No aparece en cuentas sin pagos, ni cuando los montos son estimados por falta de conexión.
+</div>
+
+<h3>7.4 Caja en el celular</h3>
+<p>La camarera puede usar Caja en su celular para abrir mesas y tomar pedidos. La pantalla se adapta al ancho y la barra superior se reparte en dos líneas.</p>
+<div class="moviles"><figure><img src="img/18-caja-celular.png" alt="Caja en el celular"><figcaption>Figura 14 · Caja en un celular.</figcaption></figure></div>
+
+<!-- 8 -->
+<h2 id="s8" class="salto">8. Gerencia: precios, carta y QR</h2>
+<p>La pantalla <b>Carta y QR</b> reúne lo que antes se hacía con comandos. Solo <b>gerencia</b> cambia precios; <b>administración</b> puede publicar la carta y manejar los QR, pero no ve las casillas de precio.</p>
+
+<h3>8.1 Cambiar un precio y publicarlo</h3>
+<p>Los precios tienen dos etapas para que un cambio no llegue al público por accidente: primero <b>rige en caja y cocina</b>, y solo cuando lo <b>publicas</b> lo ve el cliente en la web.</p>
+<figure>
+  <img src="img/13-carta-precios.png" alt="Carta y precios">
+  <figcaption>Figura 15 · Carta y precios: <b>1</b> nuevo precio, <b>2</b> guardar, <b>3</b> publicar la carta.</figcaption>
+</figure>
+<ol class="pasos">
+  <li>En la fila del producto, escribe el nuevo precio en pesos, sin decimales (por ejemplo <code>2500</code>). Si escribes algo inválido, el sistema avisa y no deja guardar.</li>
+  <li>Pulsa <b>Guardar</b>. Caja y cocina ya cobran el precio nuevo, <b>solo en este local</b>; las cuentas abiertas conservan el que tenían.</li>
+  <li>Escribe un motivo (queda en el registro) y pulsa <b>Publicar carta</b>.</li>
+  <li>En menos de 30 segundos la web del cliente muestra el precio nuevo.</li>
+</ol>
+<figure>
+  <img src="img/14-carta-pendiente.png" alt="Carta con cambios sin publicar">
+  <figcaption>Figura 16 · Tras guardar: <b>1</b> aviso verde y cuántos productos esperan publicación, <b>2</b> publicar. «Público» sigue con el precio anterior hasta publicar.</figcaption>
+</figure>
+<p>Si pulsas «Publicar carta» sin cambios, el sistema responde «No había cambios» y no crea una versión nueva. Cada publicación queda numerada (revisión 1, 2, 3…) con quién la hizo y su motivo.</p>
+
+<h3>8.2 Emitir, rotar y cerrar los QR de las mesas</h3>
+<figure>
+  <img src="img/16-qr-mesas.png" alt="Tabla de QR de mesas">
+  <figcaption>Figura 17 · QR de mesas: <b>1</b> emitir o emitir de nuevo, <b>2</b> cerrar o abrir los pedidos por QR de esa mesa.</figcaption>
+</figure>
+<ol class="pasos">
+  <li><b>Emitir QR</b> (mesa sin QR) o <b>Emitir nuevo</b> (mesa con QR). Si ya tenía uno, el sistema pide confirmar porque <b>anula el impreso</b>.</li>
+  <li>Aparece el QR dibujado y el PIN. <b>Se muestran una sola vez</b>: pulsa <b>Imprimir</b> o toma nota antes de ocultarlos.</li>
+  <li>Imprime y deja la tarjeta en la mesa.</li>
+</ol>
+<figure>
+  <img src="img/15-qr-emitido.png" alt="QR recién emitido con su PIN">
+  <figcaption>Figura 18 · QR recién emitido: <b>1</b> código QR, <b>2</b> PIN de 4 dígitos. Al recargar la página ya no se pueden ver.</figcaption>
+</figure>
+<p><b>Cerrar pedidos</b> deja la mesa sin pedidos por QR (por ejemplo, durante un evento privado) sin borrar el QR; <b>Abrir pedidos</b> lo reactiva. El estado de cada mesa aparece en la columna «Estado»: Sin QR emitido, Abierto, Cerrado o Bloqueada.</p>
+
+<!-- 9 -->
+<h2 id="s9">9. Seguridad del QR y del PIN</h2>
+<div class="diagrama">
+<svg viewBox="0 0 860 180" role="img" aria-label="Ciclo de vida del QR de una mesa" font-family="Segoe UI, system-ui, sans-serif">
+  <defs><marker id="h" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 z" fill="#6b5a4e"/></marker></defs>
+  <g font-size="14" text-anchor="middle">
+    <rect x="6" y="40" width="160" height="70" rx="10" fill="#fff" stroke="#1f6f70" stroke-width="2"/><text x="86" y="68" font-weight="700">Emitir</text><text x="86" y="90" font-size="12" fill="#6b5a4e">Gerencia o administración</text>
+    <rect x="200" y="40" width="160" height="70" rx="10" fill="#fff" stroke="#1f6f70" stroke-width="2"/><text x="280" y="68" font-weight="700">Imprimir</text><text x="280" y="90" font-size="12" fill="#6b5a4e">Se ve una sola vez</text>
+    <rect x="394" y="40" width="160" height="70" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/><text x="474" y="68" font-weight="700">En uso</text><text x="474" y="90" font-size="12" fill="#6b5a4e">Cliente: QR + PIN</text>
+    <rect x="588" y="40" width="130" height="70" rx="10" fill="#fff" stroke="#b69143" stroke-width="2"/><text x="653" y="68" font-weight="700">Cerrar</text><text x="653" y="90" font-size="12" fill="#6b5a4e">Pausa los pedidos</text>
+    <rect x="740" y="40" width="114" height="70" rx="10" fill="#f6e4e0" stroke="#8a3b2d" stroke-width="2"/><text x="797" y="68" font-weight="700">Rotar</text><text x="797" y="90" font-size="12" fill="#6b5a4e">Anula el anterior</text>
+  </g>
+  <g stroke="#6b5a4e" stroke-width="2.2" marker-end="url(#h)"><path d="M168,75 L198,75"/><path d="M362,75 L392,75"/><path d="M556,75 L586,75"/><path d="M720,75 L738,75"/></g>
+  <text x="430" y="150" text-anchor="middle" font-size="12.5" fill="#6b5a4e">El QR vence a los 180 días. Emitir uno nuevo invalida siempre el anterior.</text>
+</svg>
+</div>
+<table>
+  <tr><th>Protección</th><th>Cómo funciona</th></tr>
+  <tr><td>QR firmado</td><td>El QR no contiene el número de mesa en claro: lleva una firma. Si alguien cambia una letra del enlace, deja de ser válido.</td></tr>
+  <tr><td>PIN de presencia</td><td>Solo quien está en la mesa conoce el PIN. Evita que alguien pida desde afuera con una foto del QR.</td></tr>
+  <tr><td>Bloqueo por intentos</td><td>5 PIN equivocados seguidos bloquean la mesa durante 10 minutos.</td></tr>
+  <tr><td>Una cuenta por mesa</td><td>Si la mesa ya tiene una cuenta abierta, el QR no abre otra: se pide en caja.</td></tr>
+  <tr><td>Rotación</td><td>Al emitir uno nuevo, el QR y el PIN anteriores dejan de valer de inmediato.</td></tr>
+  <tr><td>Sin secretos en pantalla</td><td>El sistema nunca vuelve a mostrar un PIN después de emitido: solo se guarda de forma irreversible.</td></tr>
+</table>
+
+<!-- 10 -->
+<h2 id="s10">10. Preguntas frecuentes y solución de problemas</h2>
+<table>
+  <tr><th>Situación</th><th>Qué hacer</th></tr>
+  <tr><td>El código de verificación es rechazado</td><td>Espera al siguiente código (cambian cada 30 s y no se pueden repetir) y comprueba que la hora del equipo sea correcta.</td></tr>
+  <tr><td>El cliente dice «Este QR no es válido»</td><td>Probablemente se emitió un QR nuevo para esa mesa. Imprime y cambia la tarjeta.</td></tr>
+  <tr><td>La mesa quedó bloqueada</td><td>Espera 10 minutos o emite un QR nuevo, que reinicia el bloqueo.</td></tr>
+  <tr><td>Cambié un precio y el cliente ve el anterior</td><td>Falta publicar la carta (sección 8.1). El aviso «productos con cambios sin publicar» lo indica.</td></tr>
+  <tr><td>No aparece «Imprimir comprobante»</td><td>La cuenta no tiene pagos registrados, o fue guardada sin conexión. Se ofrece cuando el pago es definitivo.</td></tr>
+  <tr><td>«Sin conexión con el sistema»</td><td>Revisa el internet. Caja guarda lo que hagas y lo envía al volver; no repitas cobros.</td></tr>
+  <tr><td>La pantalla se ve cortada en el celular</td><td>Actualiza la página. Si persiste, avisa a soporte con una captura.</td></tr>
+  <tr><td>Quiero probar sin afectar nada</td><td>Usa la demo local y la guía de prueba (<code>http://127.0.0.1:8090/guia-prueba-manual.html</code>).</td></tr>
+</table>
+<p>Para revisar que el sistema esté encendido abre <code>http://127.0.0.1:8000/salud</code> (debe decir «ok») y <code>http://127.0.0.1:8080/api/config</code> (debe indicar que los pedidos están activos).</p>
+
+<!-- 11 -->
+<h2 id="s11">11. Lo que todavía no hace</h2>
+<table>
+  <tr><th>Tema</th><th>Estado</th></tr>
+  <tr><td><b>Carta real</b></td><td>La demo usa 6 productos de ejemplo. Falta cargar el listado oficial con precios, estaciones y recetas. Sin recetas, el inventario no baja al vender.</td></tr>
+  <tr><td><b>Boleta electrónica (SII)</b></td><td>No se emite. El comprobante es interno. Pendiente de validación tributaria.</td></tr>
+  <tr><td><b>Conciliación con Getnet</b></td><td>Pendiente de muestras reales de la máquina.</td></tr>
+  <tr><td><b>Pedido desde una pantalla táctil en el local</b></td><td>No existe. Hoy el cliente autónomo usa el QR en su celular.</td></tr>
+  <tr><td><b>Sumar un pedido a una mesa con cuenta abierta</b></td><td>Decisión de Gerencia pendiente. Hoy se rechaza y se pide en caja.</td></tr>
+  <tr><td><b>Aviso con sonido en cocina</b></td><td>No existe; el monitor se actualiza solo.</td></tr>
+  <tr><td><b>Delivery</b></td><td>No implementado.</td></tr>
+  <tr><td><b>Publicación en la web oficial y en staging</b></td><td>No realizada. Requiere decisión de Gerencia.</td></tr>
+</table>
+
+<!-- Anexos -->
+<h2 id="a1" class="salto">Anexo A · Glosario</h2>
+<table>
+  <tr><th>Término</th><th>Significado</th></tr>
+  <tr><td>Cuenta</td><td>El conjunto de productos de una mesa o un cliente, con su total y sus pagos.</td></tr>
+  <tr><td>Comanda / ticket</td><td>El aviso que ve cocina o barra con lo que hay que preparar.</td></tr>
+  <tr><td>Estación</td><td>Lugar de preparación: cocina, barra o vitrina.</td></tr>
+  <tr><td>Carta pública</td><td>La carta que ve el cliente en la web. Se actualiza solo al «publicar».</td></tr>
+  <tr><td>Revisión</td><td>Cada publicación de la carta, numerada y guardada con su autor y motivo.</td></tr>
+  <tr><td>QR firmado</td><td>Código QR que lleva una firma de seguridad y no se puede falsificar.</td></tr>
+  <tr><td>PIN de mesa</td><td>4 dígitos que prueban que el cliente está en esa mesa.</td></tr>
+  <tr><td>Rotar</td><td>Emitir un QR y un PIN nuevos, anulando los anteriores.</td></tr>
+  <tr><td>Segundo factor / código de verificación</td><td>Código de 6 dígitos que se suma a la clave en los roles con más permisos.</td></tr>
+  <tr><td>Voucher</td><td>Comprobante que entrega la máquina de tarjetas (Getnet/Transbank).</td></tr>
+  <tr><td>Comprobante interno</td><td>Recibo de la plataforma, sin valor tributario.</td></tr>
+  <tr><td>Demo local</td><td>Instalación de pruebas en un computador, con datos de ejemplo.</td></tr>
+</table>
+
+<h2 id="a2">Anexo B · Control de versiones del documento</h2>
+<table>
+  <tr><th>Versión</th><th>Fecha</th><th>Cambios</th></tr>
+  <tr><td>1.0</td><td>2026-12-17</td><td>Primera edición. Cubre cliente por QR, cocina y monitores, caja con comprobante interno, y gerencia (precios, publicación y QR).</td></tr>
+</table>
+<p>El documento fuente está en <code>docs/manual/Manual-de-usuario-Fadwa.html</code> del repositorio <code>fadwa-platform</code>; el PDF se genera desde ese archivo. Las capturas están en <code>docs/manual/img/</code>.</p>
+
+<footer class="pie">Plataforma Fadwa · Manual de usuario v1.0 · 17 de diciembre de 2026 · Demo local con datos de ejemplo</footer>
+</main>
+</body>
+</html>

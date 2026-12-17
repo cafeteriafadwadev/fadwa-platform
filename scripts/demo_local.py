@@ -24,7 +24,8 @@ import psycopg
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 EMP = "EMP-FADWA-DEMO"
-BASE = "fadwa_demo"
+BASE = os.environ.get("DEMO_BASE", "fadwa_demo")  # otra base = otra demo aislada (p. ej. para capturas del manual)
+PUERTO = int(os.environ.get("DEMO_PORT", "8000"))
 # Clave y secreto TOTP de la demo: salen del .env universal (DEMO_CLAVE, DEMO_TOTP); estos valores solo son el respaldo
 # sintético si el .env no los define. Son de la base local de demo, nunca reales.
 from servicio import entorno as _entorno  # noqa: E402
@@ -160,8 +161,8 @@ def main() -> None:
         if gerente_carta:
             r = Nucleo(c).publicar_catalogo_publico(cargar_actor(c, gerente_carta[0]), EMP, "CENTRO", "demo local")
             print(f"Carta pública: revisión {r['revision']} ({'nueva' if r['cambio'] else 'sin cambios'}).")
-    print("Servicio en http://127.0.0.1:8000 · usuarios: cajera, cocina, bodega, administra, compras, gerente, supervisora")
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    print(f"Servicio en http://127.0.0.1:{PUERTO} · usuarios: cajera, cocina, bodega, administra, compras, gerente, supervisora")
+    uvicorn.run(app, host="127.0.0.1", port=PUERTO)
 
 
 if __name__ == "__main__":
