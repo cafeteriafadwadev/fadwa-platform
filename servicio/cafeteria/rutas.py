@@ -7,6 +7,7 @@ o clave reutilizada con otro contenido.
 """
 from __future__ import annotations
 
+import base64
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
@@ -15,6 +16,7 @@ from .. import idempotencia
 from ..core.permisos import Denegado, NoEncontrado, SegundoFactorRequerido, cargar_actor, exigir_segundo_factor
 from ..rutas import comun
 from ..public import mesa_qr
+from ..totp_qr import uri_a_svg
 from .operacion import ConflictoVersion, Nucleo, TransicionInvalida
 
 router = APIRouter(prefix="/cafeteria")
@@ -59,9 +61,40 @@ def gestionar_qr_mesa(mesa_id: str, request: Request, datos: dict = Body(...),
     secreto = getattr(request.app.state.configuracion, "mesa_qr_secret", None)
     with _nucleo(sesion, conexion) as (n, actor, empresa):
         try:
-            return mesa_qr.gestionar(n, secreto, actor, empresa, datos.get("sucursal_id", ""), mesa_id, datos.get("accion", ""))
+            r = mesa_qr.gestionar(n, secreto, actor, empresa, datos.get("sucursal_id", ""), mesa_id, datos.get("accion", ""))
         except mesa_qr.ErrorPublico as error:
             raise HTTPException(status_code=error.estado, detail={"codigo": error.codigo, "detalle": error.mensaje})
+    if "token" in r:
+        # Con la landing configurada, el QR listo para imprimir. Se devuelve una sola vez, igual que el PIN.
+        landing = (getattr(request.app.state.configuracion, "origen_landing", None) or "").split(",")[0].rstrip("/")
+        if landing:
+            r["enlace"] = f"{landing}/carta.html?m={r['token']}"
+            r["qr_svg"] = "data:image/svg+xml;base64," + base64.b64encode(uri_a_svg(r["enlace"])).decode("ascii")
+    return r
+
+
+@router.post("/sucursales/{sucursal_id}/productos/{producto_id}/precio")
+def cambiar_precio(sucursal_id: str, producto_id: str, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+                   sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """Gerencia cambia el precio de un producto en una sucursal. Caja y cocina lo usan ya; el público, al publicar la carta."""
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    precio = datos.get("precio_clp")
+    if isinstance(precio, bool) or not isinstance(precio, int):
+        raise HTTPException(status_code=422, detail="precio_clp debe ser un entero en pesos")
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.cambiar_precio(actor, empresa, sucursal_id, producto_id, precio, str(datos.get("motivo", "")), clave=clave)
+
+
+@router.get("/sucursales/{sucursal_id}/carta-publica")
+def estado_carta_publica(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.estado_carta_publica(actor, empresa, sucursal_id)
+
+
+@router.get("/sucursales/{sucursal_id}/mesas-qr")
+def estado_qr_mesas(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> list:
+    with _nucleo(sesion, conexion) as (n, actor, empresa):
+        return n.estado_qr_mesas(actor, empresa, sucursal_id)
 
 
 @router.post("/cuentas")
