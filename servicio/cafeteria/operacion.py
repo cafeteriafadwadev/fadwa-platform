@@ -173,6 +173,94 @@ class Nucleo:
                           datos={"version": version, "precio_clp": precio_clp, "receta": receta})
         return {"producto_id": producto_id, "version": version}
 
+    def cambiar_precio(self, actor: Actor, empresa_id: str, sucursal_id: str, producto_id: str, precio_clp: int,
+                       motivo: str = "", *, clave: str | None = None) -> dict:
+        """Nueva versión del producto con otro precio SOLO en esta sucursal; conserva estación y receta.
+
+        Caja y cocina la usan al instante; el público no la ve hasta publicar la carta (RF-010). Las cuentas abiertas
+        conservan la versión con que se pidieron. Mismo precio: no crea versión.
+        """
+        actor.exigir("publicar_producto", empresa_id, sucursal_id)
+        if isinstance(precio_clp, bool) or not isinstance(precio_clp, int) or precio_clp <= 0:
+            raise TransicionInvalida("el precio debe ser un entero en pesos mayor que cero")
+
+        def operacion():
+            self.c.execute("SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))", (empresa_id, producto_id))
+            actual = self.c.execute(
+                "SELECT c.version, v.precio_clp, v.estacion FROM carta_sucursal c "
+                "JOIN producto_versiones v ON v.empresa_id = c.empresa_id AND v.producto_id = c.producto_id AND v.version = c.version "
+                "WHERE c.empresa_id = %s AND c.sucursal_id = %s AND c.producto_id = %s FOR UPDATE OF c",
+                (empresa_id, sucursal_id, producto_id),
+            ).fetchone()
+            if actual is None:
+                raise NoEncontrado("recurso no encontrado")
+            version_actual, precio_actual, estacion = actual
+            if precio_actual == precio_clp:
+                return {"producto_id": producto_id, "version": version_actual, "precio_clp": precio_clp, "cambio": False}
+            version = self.c.execute(
+                "SELECT max(version) + 1 FROM producto_versiones WHERE empresa_id = %s AND producto_id = %s",
+                (empresa_id, producto_id),
+            ).fetchone()[0]
+            self.c.execute(
+                "INSERT INTO producto_versiones (empresa_id, producto_id, version, precio_clp, estacion, creado_por) "
+                "VALUES (%s, %s, %s, %s, %s, %s)", (empresa_id, producto_id, version, precio_clp, estacion, actor.usuario_id),
+            )
+            self.c.execute(
+                "INSERT INTO receta_lineas (empresa_id, producto_id, version, insumo_id, cantidad) "
+                "SELECT empresa_id, producto_id, %s, insumo_id, cantidad FROM receta_lineas "
+                "WHERE empresa_id = %s AND producto_id = %s AND version = %s",
+                (version, empresa_id, producto_id, version_actual),
+            )
+            self.c.execute(
+                "UPDATE carta_sucursal SET version = %s WHERE empresa_id = %s AND sucursal_id = %s AND producto_id = %s",
+                (version, empresa_id, sucursal_id, producto_id),
+            )
+            self._auditar(actor, empresa_id, sucursal_id, "cambiar_precio", "producto", producto_id, motivo=motivo,
+                          datos={"version": version, "precio_anterior_clp": precio_actual, "precio_clp": precio_clp})
+            return {"producto_id": producto_id, "version": version, "precio_clp": precio_clp, "cambio": True}
+
+        with self.c.transaction():
+            return self._ejecutar(empresa_id, clave, "cambiar_precio",
+                                  {"sucursal": sucursal_id, "producto": producto_id, "precio": precio_clp, "motivo": motivo}, operacion)
+
+    def estado_carta_publica(self, actor: Actor, empresa_id: str, sucursal_id: str) -> dict:
+        """Última revisión pública y qué productos de la carta operativa difieren de ella (precio o altas/bajas)."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        if self.c.execute("SELECT 1 FROM sucursales WHERE empresa_id = %s AND id = %s", (empresa_id, sucursal_id)).fetchone() is None:
+            raise NoEncontrado("recurso no encontrado")
+        rev = self.c.execute(
+            "SELECT revision, publicada_por, publicada_en, motivo FROM catalogo_revisiones "
+            "WHERE empresa_id = %s AND sucursal_id = %s ORDER BY revision DESC LIMIT 1", (empresa_id, sucursal_id),
+        ).fetchone()
+        publicados = {}
+        if rev:
+            publicados = {p: (v, pr) for p, v, pr in self.c.execute(
+                "SELECT i.producto_id, i.version, v.precio_clp FROM catalogo_revision_items i "
+                "JOIN producto_versiones v ON v.empresa_id = i.empresa_id AND v.producto_id = i.producto_id AND v.version = i.version "
+                "WHERE i.empresa_id = %s AND i.sucursal_id = %s AND i.revision = %s", (empresa_id, sucursal_id, rev[0]))}
+        productos = []
+        for f in self.carta(actor, empresa_id, sucursal_id):
+            pub = publicados.pop(f["producto_id"], None)
+            productos.append({**f, "precio_publicado_clp": pub[1] if pub else None, "pendiente": pub is None or pub[0] != f["version"]})
+        return {
+            "sucursal_id": sucursal_id,
+            "revision": ({"numero": rev[0], "publicada_por": rev[1], "publicada_en": rev[2].isoformat(), "motivo": rev[3]} if rev else None),
+            "productos": productos,
+            "retirados": len(publicados),  # en la revisión pública pero ya no en la carta operativa
+            "pendientes": sum(p["pendiente"] for p in productos) + len(publicados),
+        }
+
+    def estado_qr_mesas(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
+        """Estado del canal QR de cada mesa. Nunca devuelve token ni PIN: solo se ven al emitir."""
+        actor.exigir("ver", empresa_id, sucursal_id)
+        filas = self.c.execute(
+            "SELECT m.id, m.nombre, q.epoca, q.activo, q.bloqueada_hasta > clock_timestamp(), q.actualizado_en FROM mesas m "
+            "LEFT JOIN mesas_qr q ON q.empresa_id = m.empresa_id AND q.sucursal_id = m.sucursal_id AND q.mesa_id = m.id "
+            "WHERE m.empresa_id = %s AND m.sucursal_id = %s ORDER BY m.nombre", (empresa_id, sucursal_id),
+        ).fetchall()
+        return [{"mesa_id": i, "nombre": nom, "emitido": ep is not None, "epoca": ep, "canal": None if ep is None else ("abierto" if act else "cerrado"),
+                 "bloqueada": bool(blo), "actualizado_en": en.isoformat() if en else None} for i, nom, ep, act, blo, en in filas]
+
     def publicar_catalogo_publico(self, actor: Actor, empresa_id: str, sucursal_id: str, motivo: str = "",
                                   *, clave: str | None = None) -> dict:
         """Congela la carta operativa vigente de la sucursal como una revisión pública inmutable (RF-010, CP-01.03).

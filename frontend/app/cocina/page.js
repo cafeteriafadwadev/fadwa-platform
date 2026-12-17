@@ -5,6 +5,7 @@ import { api, accion, ApiCaida } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
 import { minutosDesde, nombreEstacion, nombreEstado } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
+import { ESTACIONES, leerParametros } from '../../lib/cocina.js'
 
 const CADA_MS = 5000
 const DEMORA_MIN = 15
@@ -18,6 +19,23 @@ export default function Cocina() {
   const [sinRed, setSinRed] = useState(false)
   const [ahora, setAhora] = useState(Date.now())
   const [cargado, setCargado] = useState(false)
+  const [pantalla, setPantalla] = useState(false) // monitor fijo: letra grande, sin menú (/cocina?estacion=barra&pantalla=1)
+
+  useEffect(() => {
+    const p = leerParametros(window.location.search)
+    if (p.estacion) setEstacion(p.estacion)
+    setPantalla(p.pantalla)
+  }, [])
+  // Un monitor fijo no debe apagarse solo mientras hay pedidos por salir.
+  useEffect(() => {
+    if (!pantalla || !('wakeLock' in navigator)) return undefined
+    let cerrojo = null
+    const pedir = () => navigator.wakeLock.request('screen').then((w) => { cerrojo = w }).catch(() => {})
+    pedir()
+    const volver = () => { if (document.visibilityState === 'visible') pedir() }
+    document.addEventListener('visibilitychange', volver)
+    return () => { document.removeEventListener('visibilitychange', volver); if (cerrojo) cerrojo.release().catch(() => {}) }
+  }, [pantalla])
 
   const cargar = useCallback(async () => {
     if (!sucursal) return
@@ -67,16 +85,26 @@ export default function Cocina() {
 
   return (
     <>
-      <Barra titulo="Cocina y barra" ambito={ambito} sucursal={sucursal} setSucursal={setSucursal} salir={salir}>
-        <div className="fila">
-          {['cocina', 'barra', 'vitrina'].map((e) => (
-            <button key={e} className={e === estacion ? 'primario' : ''} onClick={() => { setEstacion(e); setCargado(false) }}>{nombreEstacion(e)}</button>
-          ))}
-        </div>
-      </Barra>
-      <main className="pagina">
+      {pantalla ? (
+        <header className="barra kds-cabecera">
+          <strong>{nombreEstacion(estacion)}</strong>
+          <span className="chico">{comandas.length} {comandas.length === 1 ? 'pedido' : 'pedidos'}</span>
+          <span className="esp" />
+          {sinRed && <span className="alerta">Sin conexión</span>}
+          <span className="chico">{new Date(ahora).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' })}</span>
+        </header>
+      ) : (
+        <Barra titulo="Cocina y barra" ambito={ambito} sucursal={sucursal} setSucursal={setSucursal} salir={salir}>
+          <div className="fila">
+            {ESTACIONES.map((e) => (
+              <button key={e} className={e === estacion ? 'primario' : ''} onClick={() => { setEstacion(e); setCargado(false) }}>{nombreEstacion(e)}</button>
+            ))}
+          </div>
+        </Barra>
+      )}
+      <main className={`pagina ${pantalla ? 'kds-grande' : ''}`}>
         {(errorAmbito || error) && <div className="aviso error" role="alert">{errorAmbito || error}</div>}
-        {sinRed && <div className="aviso error" role="status">Sin conexión. Lo que ves puede estar desactualizado; se reintenta solo.</div>}
+        {sinRed && !pantalla && <div className="aviso error" role="status">Sin conexión. Lo que ves puede estar desactualizado; se reintenta solo.</div>}
         {cargado && comandas.length === 0 && <p className="chico">No hay pedidos pendientes en {nombreEstacion(estacion).toLowerCase()}.</p>}
         <section className="kds">
           {comandas.map((c) => {

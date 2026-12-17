@@ -1,0 +1,66 @@
+{
+  "ejecutado": "20261217T170816Z",
+  "ok": true,
+  "pasos": [
+    {
+      "paso": "1. Gerente abre Carta y QR y ve la carta con los precios de caja y del público",
+      "ok": true,
+      "detalle": "6 productos"
+    },
+    {
+      "paso": "2. Un precio mal escrito se rechaza en pantalla y no se puede guardar",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "3. Guardar el precio lo aplica en caja y NO en la carta pública hasta publicar",
+      "ok": true,
+      "detalle": "caja 2500, público 2200"
+    },
+    {
+      "paso": "4. Publicar crea una revisión nueva y la pantalla queda al día",
+      "ok": true,
+      "detalle": "revision 6 a 7"
+    },
+    {
+      "paso": "5. Publicar de nuevo sin cambios no duplica la revisión",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "6. Emitir QR muestra el código dibujado y un PIN de 4 dígitos, una sola vez",
+      "ok": true,
+      "detalle": "Mesa 1, PIN 3654"
+    },
+    {
+      "paso": "7. Al recargar, ni el QR ni el PIN vuelven a verse",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "8. Cerrar pedidos deja la mesa «Cerrado»",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "9. Abrir pedidos la deja «Abierto»",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "10. Caja no tiene «Carta y QR» en su menú",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "11. Si caja abre /carta a mano, ve el aviso y ningún control de precios ni de emitir",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "paso": "12. Sin errores de JavaScript en la pantalla del gerente",
+      "ok": true,
+      "detalle": ""
+    }
+  ]
+}
