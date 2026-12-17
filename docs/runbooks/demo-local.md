@@ -31,7 +31,8 @@ Código TOTP del momento: `python -c "import sys;sys.path.insert(0,'.');sys.path
 - **QR y PIN de una mesa:** `python scripts/qr_mesas.py M2 M5` emite (y rota) y deja la hoja imprimible `qr-mesas-demo.html` en la
   carpeta del workspace. La URL del cliente es `http://127.0.0.1:8080/carta.html?m=<token>`; el PIN se escribe en la pantalla.
 - **Cambiar un precio / publicar la carta:** `python scripts/demo_cambiar_precio.py espresso 2500 [--publicar]`.
-- **Guía de prueba manual:** `docs/guia-prueba-manual.html`.
+- **Guía de prueba manual:** `docs/guia-prueba-manual.html`. Se sirve con `python -m http.server 8090 --bind 127.0.0.1` desde `docs/` y se abre en http://127.0.0.1:8090/guia-prueba-manual.html.
+- **Puerto del front operativo:** si el 3001 está ocupado (Docker lo usa en este PC), levántalo en el 3002 y agrega ese origen a `ORIGEN_FRONT` al iniciar la API (`ORIGEN_FRONT=http://127.0.0.1:3001,http://127.0.0.1:3002 python scripts/demo_local.py`); sin eso el login responde 403.
 
 ## Pruebas automáticas
 - Platform: `python scripts/harness.py --env local` (toma `DEMO_PG` solo para crear bases desechables; escribe evidencia en `evidence/runs/`).
