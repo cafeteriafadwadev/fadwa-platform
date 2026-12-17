@@ -11,6 +11,7 @@ de la idempotencia, evidencia de solo inserción y eventos en la bandeja de sali
 """
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_CEILING, Decimal
 
@@ -88,6 +89,33 @@ class Abastecimiento(Nucleo):
             ).fetchone()
             self._auditar(actor, empresa_id, None, "registrar_proveedor", "proveedor", fila[0], datos={"rut": rut})
         return {"proveedor_id": fila[0], "rut": rut}
+
+    def configurar_pedido_proveedor(self, actor: Actor, empresa_id: str, proveedor_id: str, canal: str | None, *,
+                                    sitio: str | None = None, whatsapp: str | None = None) -> dict:
+        """Cómo se le hace el pedido a un proveedor directo (RF-076, ADR-0022): en su página web (con el perfil que la
+        cafetería tiene allí) o por WhatsApp. Sin canal, se borra. No guarda claves ni envía nada."""
+        actor.exigir("gestionar_proveedores", empresa_id, None)
+        sitio = (sitio or "").strip() or None
+        numero = "".join(ch for ch in (whatsapp or "") if ch.isdigit()) or None
+        if numero and len(numero) == 9 and numero.startswith("9"):
+            numero = "56" + numero  # celular chileno escrito sin el código del país
+        if canal not in (None, "web", "whatsapp"):
+            raise TransicionInvalida("el canal es «web» o «whatsapp»")
+        if canal == "web" and not (sitio and re.fullmatch(r"https://[^\s/]+\.\S+", sitio)):
+            raise TransicionInvalida("la página del proveedor debe empezar con https://")
+        if canal == "whatsapp" and not (numero and re.fullmatch(r"[1-9][0-9]{7,14}", numero)):
+            raise TransicionInvalida("el número de WhatsApp debe llevar el código del país, por ejemplo 56912345678")
+        sitio = sitio if canal == "web" else None
+        numero = numero if canal == "whatsapp" else None
+        with self.c.transaction():
+            fila = self.c.execute(
+                "UPDATE proveedores SET canal_pedido = %s, sitio_pedido = %s, whatsapp_pedido = %s "
+                "WHERE empresa_id = %s AND id = %s RETURNING id", (canal, sitio, numero, empresa_id, proveedor_id)).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            self._auditar(actor, empresa_id, None, "configurar_pedido_proveedor", "proveedor", proveedor_id,
+                          datos={"canal": canal, "sitio": sitio, "whatsapp": bool(numero)})
+        return {"proveedor_id": proveedor_id, "canal_pedido": canal, "sitio_pedido": sitio, "whatsapp_pedido": numero}
 
     def configurar_insumo(self, actor: Actor, empresa_id: str, insumo_id: str, *, plazo_interno_dias: int | None) -> dict:
         actor.exigir("configurar_estructura", empresa_id, None)
@@ -1302,9 +1330,10 @@ class Abastecimiento(Nucleo):
     # ------------------------------------------------------------------ consultas para la pantalla de bodega
     def proveedores(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
         actor.exigir("ver", empresa_id, sucursal_id)
-        filas = self.c.execute("SELECT id, rut, razon_social FROM proveedores WHERE empresa_id = %s AND activo "
-                               "ORDER BY razon_social", (empresa_id,)).fetchall()
-        return [{"proveedor_id": i, "rut": r, "razon_social": n} for i, r, n in filas]
+        filas = self.c.execute("SELECT id, rut, razon_social, canal_pedido, sitio_pedido, whatsapp_pedido FROM proveedores "
+                               "WHERE empresa_id = %s AND activo ORDER BY razon_social", (empresa_id,)).fetchall()
+        return [{"proveedor_id": i, "rut": r, "razon_social": n, "canal_pedido": cp, "sitio_pedido": sp, "whatsapp_pedido": w}
+                for i, r, n, cp, sp, w in filas]
 
     def existencias(self, actor: Actor, empresa_id: str, sucursal_id: str) -> list[dict]:
         """Por insumo: saldo físico reconocido, lo consumido sin lote, lo apartado en

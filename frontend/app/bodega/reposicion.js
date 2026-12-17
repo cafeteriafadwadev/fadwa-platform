@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
-import { edicionEncargo, factorValido, revisionEncargo, textoCambio } from '../../lib/bodega.js'
+import { edicionEncargo, enlaceWhatsapp, factorValido, revisionEncargo, textoCambio, textoPedidoProveedor } from '../../lib/bodega.js'
 import { fechaChile, pesos } from '../../lib/formato.js'
 
 const BASE = '/cafeteria/abastecimiento'
@@ -247,7 +247,10 @@ export function Encargos({ sucursal, puedeCambiar, ejecutar, version }) {
                     <div key={r.revision + r.tipo} className="chico">Cambiado por {r.por} el {fechaChile(r.en)}: {r.cambios.map(textoCambio).join('; ')}. Motivo: {r.motivo}</div>
                   ))}</td>
                 <td>{e.version}</td>
-                <td>{puedeCambiar && <button onClick={() => abrir(e)}>Cambiar</button>}</td>
+                <td><div className="fila">
+                  {puedeCambiar && <button onClick={() => abrir(e)}>Cambiar</button>}
+                  {e.tipo === 'orden' && <PedirAlProveedor encargo={e} local={sucursal} />}
+                </div></td>
               </tr>
             ))}
           </tbody>
@@ -284,6 +287,30 @@ export function Encargos({ sucursal, puedeCambiar, ejecutar, version }) {
 }
 
 // Encargado de compras: recibe los pedidos ya autorizados por los locales para comprarlos. Solo lectura.
+/** ADR-0022: abre la página del proveedor (con la lista para copiar) o WhatsApp con el mensaje escrito. No envía nada. */
+function PedirAlProveedor({ encargo, local }) {
+  const [copiado, setCopiado] = useState(null) // null, 'ok' o 'manual' (el navegador no dejó copiar)
+  const por = encargo.pedido_por
+  if (!por) return <span className="chico">Falta indicar cómo se le pide (Compras y facturas → Proveedores)</span>
+  const texto = textoPedidoProveedor(encargo, local)
+  if (por.canal === 'whatsapp') {
+    return <a className="boton" href={enlaceWhatsapp(por.whatsapp, texto)} target="_blank" rel="noopener noreferrer">Pedir por WhatsApp</a>
+  }
+  return (
+    <>
+      <button onClick={async () => {
+        try { await navigator.clipboard.writeText(texto); setCopiado('ok') } catch { setCopiado('manual') }
+      }}>{copiado === 'ok' ? 'Lista copiada' : 'Copiar lista'}</button>
+      <a className="boton" href={por.sitio} target="_blank" rel="noopener noreferrer">Abrir página del proveedor</a>
+      {copiado === 'manual' && (
+        <label className="chico" style={{ width: '100%' }}>El navegador no dejó copiar: selecciona la lista y cópiala desde aquí
+          <textarea readOnly rows={encargo.lineas.length + 2} value={texto} onFocus={(ev) => ev.target.select()} />
+        </label>
+      )}
+    </>
+  )
+}
+
 export function PedidosRecibidos() {
   const [filas, setFilas] = useState(null)
   useEffect(() => { leer(`${BASE}/pedidos-compras`).then(setFilas) }, [])

@@ -69,12 +69,13 @@ class Encargos(Abastecimiento):
         con su versión, sus líneas y lo que se les cambió."""
         actor.exigir("ver_compras", empresa_id, sucursal_id)
         filas = self.c.execute(
-            "SELECT 'orden', o.id, o.creado_en, o.version, COALESCE(o.autorizacion_id, o.id), o.proveedor_id, p.razon_social "
-            "FROM ordenes_compra o JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
+            "SELECT 'orden', o.id, o.creado_en, o.version, COALESCE(o.autorizacion_id, o.id), o.proveedor_id, p.razon_social, "
+            "p.canal_pedido, p.sitio_pedido, p.whatsapp_pedido FROM ordenes_compra o JOIN proveedores p ON p.empresa_id = o.empresa_id AND p.id = o.proveedor_id "
             "WHERE o.empresa_id = %s AND o.sucursal_id = %s AND o.canal = 'directo' AND o.estado = 'aprobada' "
             f"AND {vigente('orden', 'o')} AND NOT EXISTS (SELECT 1 FROM recepciones r WHERE r.empresa_id = o.empresa_id AND r.orden_id = o.id) "
             "UNION ALL "
-            "SELECT 'pedido', s.id, s.creado_en, s.version, COALESCE(s.autorizacion_id, s.id), NULL, NULL FROM solicitudes_compra s "
+            "SELECT 'pedido', s.id, s.creado_en, s.version, COALESCE(s.autorizacion_id, s.id), NULL, NULL, NULL, NULL, NULL "
+            "FROM solicitudes_compra s "
             f"WHERE s.empresa_id = %s AND s.sucursal_id = %s AND s.estado = 'autorizada' AND {vigente('pedido', 's')} "
             "AND NOT EXISTS (SELECT 1 FROM pedidos_compras_recibidos pr WHERE pr.empresa_id = s.empresa_id AND pr.solicitud_id = s.id) "
             "ORDER BY 3 DESC LIMIT 100", (empresa_id, sucursal_id, empresa_id, sucursal_id)).fetchall()
@@ -82,8 +83,9 @@ class Encargos(Abastecimiento):
         historial = self._revisiones(empresa_id, list(grupos))
         return [{"tipo": t, "id": i, "creado_en": c, "version": v, "autorizacion_id": g, "proveedor_id": pid,
                  "destino": prov or "Encargado de compras", "lineas": self._lineas(empresa_id, t, i),
+                 "pedido_por": {"canal": cp, "sitio": sp, "whatsapp": w} if cp else None,
                  "revisiones": [r for r in historial.get(g, []) if i in (r["nuevo_id"], r["anterior_id"])]}
-                for t, i, c, v, g, pid, prov in filas]
+                for t, i, c, v, g, pid, prov, cp, sp, w in filas]
 
     def _revisiones(self, empresa_id: str, grupos: list[str]) -> dict:
         if not grupos:
