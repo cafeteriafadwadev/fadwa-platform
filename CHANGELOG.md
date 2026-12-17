@@ -2,7 +2,13 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El contrato de la API pública (`contracts/public-api.yaml`) se versiona aparte y no cambia en esta versión (0.4.0-qr-mesa).
 
-## [0.5.0] - 2026-12-17 (PR #184, en borrador)
+## [Sin publicar]
+
+### Documentación
+- README reescrito: estado real, manual de usuario, inicio rápido, direcciones de la demo, estructura, API pública, control del proyecto y reglas de trabajo.
+- Índices nuevos: `docs/README.md` y `evidence/README.md`.
+
+## [0.5.0] - 2026-12-17
 
 ### Agregado
 - **Carta y QR** (`/carta`, gerencia y administración): cambiar precio por local con versión nueva y receta copiada, ver qué difiere de la carta pública, publicar la carta con motivo, emitir/rotar el QR y PIN de cada mesa y cerrar o abrir sus pedidos por QR (RF-010, RF-050).
