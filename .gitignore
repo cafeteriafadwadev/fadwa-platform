@@ -4,3 +4,4 @@ __pycache__/
 node_modules/
 *.sqlite
 evidence/runs/*.xml
+docs/qr-mesas-demo.html
