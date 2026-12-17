@@ -24,6 +24,10 @@ Usuarios: `cajera`, `cocina`, `bodega`, `administra` (con TOTP), `compras`, `ger
 Código TOTP del momento: `python -c "import sys;sys.path.insert(0,'.');sys.path.insert(0,'scripts');import demo_local;from servicio import totp;print(totp.codigo(demo_local.DEMO_TOTP))"`.
 
 ## Operaciones de demo
+- **Código de verificación (2FA):** `python scripts/codigo_totp.py` imprime el código de 6 dígitos del momento (caduca cada 30 s). La semilla `DEMO_TOTP` vive en el `.env` raíz.
+- **Monitor fijo de cocina:** `/cocina?estacion=barra&pantalla=1` (o `cocina`, `vitrina`) deja la pantalla sin menú, con letra grande y sin apagarse. Un monitor por estación.
+- **Comprobante interno:** en `/caja`, con la cuenta pagada, «Imprimir comprobante» (ancho de ticket; no es boleta ni factura).
+- **Carta y QR:** `/carta` (gerencia y administración). E2E: `python scripts/e2e_carta.py`; si el front corre en otro puerto, agrégalo a `ORIGEN_FRONT` al levantar la API.
 - **QR y PIN de una mesa:** `python scripts/qr_mesas.py M2 M5` emite (y rota) y deja la hoja imprimible `qr-mesas-demo.html` en la
   carpeta del workspace. La URL del cliente es `http://127.0.0.1:8080/carta.html?m=<token>`; el PIN se escribe en la pantalla.
 - **Cambiar un precio / publicar la carta:** `python scripts/demo_cambiar_precio.py espresso 2500 [--publicar]`.
