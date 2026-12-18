@@ -46,25 +46,55 @@ PERMISOS: dict[str, frozenset[str]] = {
         "pagar_proveedores",
         # RF-091: ve las correcciones de supervisor. RF-071 (SDD-08): descongela porciones de un lote congelado.
         "ver_correcciones", "descongelar",
+        # RF-081 (SDD-14): simula precios (no los cambia) y decide la recomendación.
+        "simular_precios", "aprobar_simulacion",
         # RF-063 (SDD-19): ve los fallos de integración de su ámbito y los reintenta.
         "ver_operabilidad", "reintentar_integracion",
+        # RF-084 (SDD-14): memoria y aprendizaje comercial.
+        "registrar_experiencia", "ver_experiencias",
+        # RF-083 (SDD-14): planifica, ejecuta y cierra experimentos comerciales.
+        "planear_experimento", "registrar_resultado_experimento", "ver_experimentos",
         # RF-075 (ADR-0017): precios de mercado y cotizaciones.
         "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
         # RF-076 (D-07, D-08, ADR-0021): cambia cantidad y proveedor de los encargos autorizados, con versión.
         "revisar_encargo",
+        # RF-082 (SDD-14): propone, decide (otra persona), activa y cierra promociones; ve su detalle.
+        "proponer_promocion", "aprobar_promocion", "activar_promocion", "ver_promociones",
+        # RF-073 (SDD-10): ciclo de vida del catálogo (archivo lógico y reactivación; nunca borra).
+        "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo",
+        # RF-075 / RF-053 (SDD-12, D-14): inteligencia comercial interna y estadísticas de ventas.
+        "ver_inteligencia_interna", "exportar_inteligencia_interna",
+        # RF-076..080 y RF-085 (SDD-14): inteligencia de mercado y gobernanza de fuentes e IA.
+        "gestionar_fuentes_mercado", "aprobar_fuente_mercado", "ejecutar_recoleccion_mercado",
+        "ver_inteligencia_mercado", "gestionar_eventos_mercado", "aprobar_evento_mercado",
+        # RF-051 (SDD-13): ledger de fidelización, opt-out y migración reconciliada.
+        "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion",
     }),
-    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
-                           "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
-                           "ver_precios"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
-                           "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
-                           "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad"}),
+    "finanzas": frozenset({"ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
+                           "reclamar_proveedor", "ver_compras", "ver_custodia", "conciliar_depositos", "pagar_proveedores", "ver_correcciones",
+                           "ver_precios", "ver_promociones", "ver_inteligencia_interna", "exportar_inteligencia_interna",
+                           "ver_inteligencia_mercado", "ver_fidelizacion"}),
+    "gerencia": frozenset({"ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+                           "configurar_reposicion", "reabrir_dia", "ver_custodia", "conciliar_depositos", "ver_correcciones",
+                           "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion",
+                           "simular_precios", "aprobar_simulacion",
+                           "registrar_experiencia", "ver_experiencias", "aprobar_version_modelo",
+                           "planear_experimento", "registrar_resultado_experimento", "ver_experimentos",
+                           "fijar_politica_promocion", "proponer_promocion", "aprobar_promocion", "activar_promocion",
+                           "ver_promociones",
+                           "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo",
+                           "ver_inteligencia_interna", "exportar_inteligencia_interna",
+                           "gestionar_fuentes_mercado", "aprobar_fuente_mercado", "ejecutar_recoleccion_mercado",
+                           "ver_inteligencia_mercado", "gestionar_eventos_mercado", "aprobar_evento_mercado",
+                           "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna", "ver_inteligencia_mercado", "ver_fidelizacion"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
                           # RF-075: Enrique anota precios vistos en el comercio y cotizaciones de proveedores.
-                          "ver_precios", "registrar_precio_mercado", "registrar_cotizacion"}),
+                          "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
+                          # RF-073 (SDD-10): compras evalúa y propone archivo lógico; Administración aprueba.
+                          "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo"}),
     # RF-071 (D-02, ADR-0016): supervisor autorizado (Ximena, Jocelyn, Ricardo y Linda), por sucursal o empresa.
     # Rebaja el importe reconocido de una factura y corrige cantidades ya recibidas.
     "supervisor": frozenset({"ver", "ver_correcciones", "corregir_importe", "corregir_recepcion"}),

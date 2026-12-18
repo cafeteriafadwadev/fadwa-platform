@@ -358,8 +358,9 @@ class Nucleo:
                         raise TransicionInvalida("cantidad inválida")
                     fila = self.c.execute(
                         "SELECT c.version, v.precio_clp, v.estacion FROM carta_sucursal c "
+                        "JOIN productos_venta p ON p.empresa_id = c.empresa_id AND p.id = c.producto_id "
                         "JOIN producto_versiones v ON v.empresa_id = c.empresa_id AND v.producto_id = c.producto_id AND v.version = c.version "
-                        "WHERE c.empresa_id = %s AND c.sucursal_id = %s AND c.producto_id = %s AND c.disponible",
+                        "WHERE c.empresa_id = %s AND c.sucursal_id = %s AND c.producto_id = %s AND c.disponible AND p.activo",
                         (empresa_id, cuenta["sucursal_id"], item["producto_id"]),
                     ).fetchone()
                     if fila is None:

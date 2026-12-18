@@ -15,6 +15,7 @@ import { Pagar } from './pagar.js'
 import { ListaSemanal } from './lista.js'
 import { Pedir, SolicitudesPorAprobar } from './solicitudes.js'
 import { ConfigReposicion, Encargos, PedidosRecibidos, Sugerencia } from './reposicion.js'
+import { Descongelacion } from './descongelacion.js'
 
 const BASE = '/cafeteria/abastecimiento'
 
@@ -35,6 +36,7 @@ export default function Bodega() {
   const encargaCompras = !!ambito && ambito.roles.includes('compras')
   const supervisa = !!ambito && ambito.roles.includes('supervisor')
   const veCorrecciones = supervisa || compras
+  const descongela = !!ambito && ['bodega', 'produccion', 'administracion', 'gerencia'].some((r) => ambito.roles.includes(r))
   // El encargado de compras entra directo a sus pedidos.
   useEffect(() => { if (encargaCompras && !administra) setPestana('recibidos') }, [encargaCompras, administra])
   // La supervisión entra directo a sus correcciones (RF-071).
@@ -76,6 +78,7 @@ export default function Bodega() {
 
   const pestanas = [
     ['existencias', 'Inventario total'], ['registro', 'Bodega y traslados'], ['recibir', 'Recibir mercadería'], ['contar', 'Contar'], ['temperaturas', 'Temperaturas'],
+    ...(descongela ? [['descongelacion', 'Descongelación']] : []),
     ['reportes', 'Reportes'],
     ...(pide || configura ? [['pedir', 'Pedir compra']] : []),
     ...(compras ? [['compras', 'Compras y facturas'], ['pagar', 'Pagar a proveedores']] : []),
@@ -111,6 +114,9 @@ export default function Bodega() {
         {existencias !== null && pestana === 'contar' && <Contar sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />}
         {pestana === 'temperaturas' && <Temperaturas sucursal={sucursal} ejecutar={ejecutar}
           nombreSucursal={ambito && (ambito.sucursales.find((x) => x.sucursal_id === sucursal) || {}).nombre} />}
+        {existencias !== null && pestana === 'descongelacion' && descongela && (
+          <Descongelacion sucursal={sucursal} insumos={existencias} ejecutar={ejecutar} />
+        )}
         {existencias !== null && pestana === 'pedir' && (pide || configura) && (
           <div className="bloque">
             <Sugerencia sucursal={sucursal} autoriza={administra} ejecutar={ejecutar} version={versionReposicion}

@@ -1,0 +1,38 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  decimalEnRango,
+  enteroPositivo,
+  etiquetaDisponibilidad,
+  necesidadFinanciamientoValida,
+  ofertaFinanciamientoValida,
+  promocionValida,
+  simulacionValida,
+} from '../lib/gestion.js'
+
+test('enteroPositivo y decimalEnRango validan formatos chilenos sin inventar ceros', () => {
+  assert.equal(enteroPositivo('12.500'), 12500)
+  assert.equal(enteroPositivo('0'), null)
+  assert.equal(enteroPositivo('0', true), 0)
+  assert.equal(enteroPositivo('abc'), null)
+  assert.equal(decimalEnRango('25,5', 0, 100, true, true), 25.5)
+  assert.equal(decimalEnRango('0', 0, 100, true, true), null)
+  assert.equal(decimalEnRango('100', 0, 100, true, true), null)
+})
+
+test('simulacionValida y promocionValida validan entradas de RF-081 y RF-082', () => {
+  assert.equal(simulacionValida({ precio1: '3000', unidades1: '100', precio2: '3300', unidades2: '90', costo: '', benchmark: '3200' }), true)
+  assert.equal(simulacionValida({ precio1: '0', unidades1: '100', precio2: '3300', unidades2: '90' }), false)
+  assert.equal(promocionValida({ producto_id: 'torta-1', descuento: '20', demanda: '2', incremento: '50' }), true)
+  assert.equal(promocionValida({ producto_id: '', descuento: '20', demanda: '2', incremento: '50' }), false)
+  assert.equal(promocionValida({ producto_id: 'torta-1', descuento: '100', demanda: '2', incremento: '50' }), false)
+})
+
+test('validaciones de financiamiento (RF-005) y etiquetas de disponibilidad (SDD-12)', () => {
+  assert.equal(necesidadFinanciamientoValida({ titulo: 'Horno', monto: '2.500.000', motivo: 'Ampliación cocina' }), true)
+  assert.equal(necesidadFinanciamientoValida({ titulo: '', monto: '2500000', motivo: 'x' }), false)
+  assert.equal(ofertaFinanciamientoValida({ entidad: 'Banco A', monto: '2500000', plazo: '24', tasaBps: '1200', vigenteHasta: '2027-01-31' }), true)
+  assert.equal(ofertaFinanciamientoValida({ entidad: 'Banco A', monto: '2500000', plazo: '700', tasaBps: '1200', vigenteHasta: '2027-01-31' }), false)
+  assert.equal(etiquetaDisponibilidad('quiebre_stock'), 'Quiebre de stock')
+  assert.equal(etiquetaDisponibilidad('disponible_sin_ventas'), 'Disponible (0 ventas)')
+})

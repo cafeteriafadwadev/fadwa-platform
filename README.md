@@ -1,12 +1,12 @@
 # Fadwa Platform
 
 [![CI](https://github.com/cafeteriafadwadev/fadwa-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/cafeteriafadwadev/fadwa-platform/actions/workflows/ci.yml)
-![versión](https://img.shields.io/badge/versi%C3%B3n-0.5.0%20pre--release-b69143)
+![versión](https://img.shields.io/badge/versi%C3%B3n-0.6.0%20pre--release-b69143)
 ![python](https://img.shields.io/badge/python-3.12-1f6f70)
 
-Plataforma de operación de **Cafetería Fadwa**: pedidos por QR de mesa, cocina y barra, caja con comprobante interno, carta y precios, y abastecimiento. API en FastAPI y PostgreSQL, con un front operativo en Next.js.
+Plataforma de operación y gestión de **Cafetería Fadwa**: pedidos por QR de mesa y multisucursal, cocina y barra, caja con comprobante interno y modo sin conexión, carta/ciclo de vida/simulaciones/promociones, abastecimiento/stock/gastos, fidelización, inteligencia comercial interna y de mercado, financiamiento y continuidad operativa. API en FastAPI y PostgreSQL, con un front operativo y administrativo en Next.js.
 
-> **Estado:** versión [0.5.0](CHANGELOG.md), en **validación funcional** sobre una demo local con datos de ejemplo. Los requisitos están probados (*TESTED*), ninguno aceptado aún por Gerencia. **No está desplegada en producción** y no se conecta a la web oficial `www.cafeteriafadwa.com`.
+> **Estado:** versión [0.6.0](CHANGELOG.md) en `dev`, en **validación funcional** con **401 pruebas PASS** en backend y **69 pruebas PASS** en frontend. Todos los requisitos implementables de SDD v1.1 están en estado *TESTED*; ninguno pasa a *ACCEPTED* hasta la firma del Acta v1.1 de Gerencia. **No está desplegada en producción** y no se conecta a la web oficial `www.cafeteriafadwa.com`.
 
 ## Manual de usuario
 
@@ -22,8 +22,9 @@ Para usar la plataforma, empieza por el manual, con capturas y diagramas:
 | Cliente | Web pública con el QR de su mesa | Ver la carta, pedir con el PIN de la mesa y seguir su pedido |
 | Cocina y barra | `/cocina` y monitor fijo por estación | Ver pedidos, marcar «Listo» y «Entregado» |
 | Caja | `/caja` | Abrir mesas, tomar pedidos, cobrar, imprimir **comprobante interno** y llevar el turno |
-| Gerencia y administración | `/carta` | Cambiar precios, publicar la carta, emitir y rotar los QR y PIN de las mesas |
-| Abastecimiento | `/bodega`, `/efectivo` | Inventario por lotes, compras, recepción, precios de mercado y custodia de efectivo |
+| Gerencia y administración | `/carta` | Cambiar precios, publicar carta, emitir/rotar QR y PIN, ciclo de vida/discontinuación (RF-073), simulación de precios (RF-081) y promociones anti-merma (RF-082) |
+| Abastecimiento | `/bodega`, `/efectivo` | Inventario por lotes y ubicaciones, descongelación por porciones (RF-071), compras/facturas XML, pagos a proveedores, precios de mercado, custodia y conciliación bancaria de depósitos (RF-074) |
+| Dirección, finanzas y auditoría | `/gestion` | Dashboard de ventas/márgenes (SDD-12) y estadísticas D-14 con CSV, fidelización y puntos (RF-051), financiamiento (RF-005), competidores/fuentes/tendencias/eventos/memoria (SDD-14) y salud de integraciones (RF-063) |
 
 **Todavía no hace** (ver [manual, sección 11](docs/manual/Manual-de-usuario-Fadwa.pdf)): boleta electrónica del SII (el comprobante es interno), conciliación con Getnet, carga de la carta real con recetas (la demo trae 6 productos de ejemplo), pantalla táctil de autoservicio ni delivery.
 
@@ -49,7 +50,7 @@ La API acepta el login del front solo desde los orígenes de `ORIGEN_FRONT`; si 
 | Dirección | Qué es | Quién accede |
 |---|---|---|
 | `http://127.0.0.1:3002/` | Ingreso del personal | Personal con usuario y clave (gerencia, administración, compras y supervisión además con código 2FA) |
-| `/caja`, `/cocina`, `/carta`, `/bodega`, `/efectivo` | Pantallas del personal | Según el rol |
+| `/caja`, `/cocina`, `/carta`, `/bodega`, `/efectivo`, `/gestion` | Pantallas del personal | Según el rol |
 | `http://127.0.0.1:8080/carta.html` | Carta pública y pedido por QR | Público; para pedir exige QR y PIN de la mesa |
 | `http://127.0.0.1:8000/salud` | Estado del sistema | Soporte |
 
@@ -64,19 +65,19 @@ python scripts/e2e_carta.py               # E2E en vivo con Chrome visible (demo
 ```
 
 - Las pruebas de PostgreSQL necesitan `DATABASE_URL_TEST` apuntando a un servidor **desechable**; sin ella quedan *SKIPPED*, nunca *PASS*.
-- Último resultado: **254 PASS, 0 FAIL** en el backend y 64 pruebas en el front. El CI (`.github/workflows/ci.yml`) corre `harness` y `frontend` en cada PR.
+- Último resultado: **401 PASS, 0 FAIL** en el backend ([evidencia](evidence/runs/20261218T154805Z_78438ca6.json)), **69 PASS** en el front y **50 PASS** en `fadwa-landing`. El CI (`.github/workflows/ci.yml`) corre `harness` y `frontend` en cada PR.
 - Cada corrida deja evidencia estructurada en [`evidence/`](evidence/README.md).
 
 ## Estructura del repositorio
 
 ```text
 servicio/          API y núcleo de negocio (FastAPI)
-  cafeteria/         cuentas, comandas, caja, abastecimiento, precios, carta
-  public/            API pública para la web del cliente y QR de mesa
+  cafeteria/         cuentas, comandas, caja, abastecimiento, precios, carta, ciclo de vida, inteligencia, mercado, fidelización, financiamiento, respaldo
+  public/            API pública para la web del cliente, QR de mesa y multisucursal (?branch=)
   rutas/             rutas HTTP de acceso, fidelización y apoyo
-  migraciones/       47 migraciones SQL (las recientes, con reversión en reversiones/)
-  tests/             pruebas de la base
-frontend/          front operativo (Next.js): caja, cocina, bodega, efectivo y carta
+  migraciones/       60 migraciones SQL (29 recientes con reversión probada en reversiones/)
+  tests/             pruebas de la base y guarda estática de roles
+frontend/          front operativo y administrativo (Next.js): caja, cocina, bodega, efectivo, carta y gestión
 contracts/         contrato OpenAPI público (versión 0.4.1-qr-opaco)
 scripts/           demo local, harness, E2E y utilidades (QR de mesas, código 2FA)
 docs/              manual, guías, runbooks, ADR, bitácora y seguridad (ver docs/README.md)
@@ -94,8 +95,8 @@ tests/             prueba de forma del contrato
 
 Contrato en [`contracts/public-api.yaml`](contracts/public-api.yaml) (**0.4.1-qr-opaco**, ver [ADR-0019](docs/adr/ADR-0019-api-publica-landing.md) y [ADR-0020](docs/adr/ADR-0020-qr-mesa-firmado-y-pin.md)). Prefijo `/api/v1/public`, con credencial de servicio:
 
-- `GET /catalog`, `/categories`, `/availability`: la última **revisión publicada** de la carta, no la carta operativa (ETag y 304).
-- `POST` y `GET /orders`: pedido en el núcleo real, con `Idempotency-Key`. Con mesa, exige el QR firmado y el PIN.
+- `GET /catalog`, `/categories`, `/availability`: la última **revisión publicada** de la carta, no la carta operativa (ETag y 304; admite `?branch=<sucursal_id>` para multisucursal RF-052).
+- `POST` y `GET /orders`: pedido en el núcleo real, con `Idempotency-Key` (admite `?branch=<sucursal_id>`). Con mesa, exige el QR opaco y el PIN.
 
 Las pantallas del personal usan rutas internas `/cafeteria/…` con sesión y rol; no forman parte del contrato público.
 

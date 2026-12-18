@@ -226,7 +226,7 @@ export function problemaPrecio({ insumo, precio, contenido, comercio, producto, 
 }
 
 // VT-07 (Gerencia, 2026-12-14): rangos sugeridos por tipo de alimento, sacados de la carta y del Reglamento Sanitario de
-// los Alimentos (DS 977/96). Están POR CONFIRMAR por Gerencia: al confirmarlos se cambia solo esta tabla.
+// los Alimentos (DS 977/96). Gerencia los confirmó «por el momento» el 2026-12-14: si cambian, se edita solo esta tabla.
 export const TIPOS_TEMPERATURA = [
   { id: 'refrigerado', nombre: 'Refrigerados: lácteos, quesos, jamón, pollo, hummus, salsas, ensaladas y sándwiches armados', minimo: 0, maximo: 5 },
   { id: 'pasteleria', nombre: 'Pastelería con crema o relleno: cheesecake, tortas, pies, dulces con crema árabe', minimo: 0, maximo: 5 },

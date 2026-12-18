@@ -6,12 +6,15 @@ import { Barra, useAmbito } from '../../lib/ambito.js'
 import { precioDeTexto, problemaPrecio, resumenPendiente, textoCanalQr } from '../../lib/carta.js'
 import { nombreEstacion, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
+import { CicloVida } from './ciclo_vida.js'
+import { ComercialCarta } from './comercial_carta.js'
 
 // Carta y QR de mesa (RF-010, RF-050): cambiar precios, publicar la carta que ve el público y emitir el QR de cada mesa.
 // El front no decide nada: muestra lo que responde el servicio, que valida permisos y datos igual.
 export default function Carta() {
   const { ambito, sucursal, setSucursal, error: errorAmbito, salir } = useAmbito()
   const [estado, setEstado] = useState(null)
+  const [pestana, setPestana] = useState('carta')
   const [mesas, setMesas] = useState(null)
   const [precios, setPrecios] = useState({})
   const [motivo, setMotivo] = useState('')
@@ -113,6 +116,17 @@ export default function Carta() {
         {ambito && !gestiona && <div className="aviso error" role="alert">Esta pantalla es de administración y gerencia.</div>}
         {gestiona && (
           <div className="bloque">
+            <div className="pestanas" role="tablist">
+              {[['carta', 'Carta y QR'], ['ciclo', 'Ciclo de vida'], ['comercial', 'Simulación y promociones']].map(([id, nombre]) => (
+                <button key={id} role="tab" aria-selected={pestana === id} className={pestana === id ? 'primario' : ''}
+                  onClick={() => { setPestana(id); setAviso({ tipo: '', texto: '' }) }}>{nombre}</button>
+              ))}
+            </div>
+            {pestana === 'ciclo' && <CicloVida ejecutar={ejecutar} />}
+            {pestana === 'comercial' && estado && (
+              <ComercialCarta sucursal={sucursal} productos={estado.productos} esGerencia={cambiaPrecios} ejecutar={ejecutar} />
+            )}
+            {pestana === 'carta' && <>
             <section className="panel">
               <h2>Carta y precios</h2>
               <p className="chico">Un precio nuevo rige de inmediato en caja y cocina, solo en este local; las cuentas abiertas conservan el que tenían. El público lo ve cuando publicas la carta.</p>
@@ -193,6 +207,7 @@ export default function Carta() {
                 </table>
               )}
             </section>
+            </>}
           </div>
         )}
       </main>

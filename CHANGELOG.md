@@ -4,7 +4,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-18
+
 ### Agregado
+- **Frontend administrativo y operativo completo (`frontend/`)**: nueva pantalla **`/gestion`** (Ventas y márgenes SDD-12 + estadísticas D-14 con descarga CSV, Fidelización y puntos con opt-out, Financiamiento empresarial, Competidores/fuentes/tendencias/eventos locales/experimentos/memoria y Salud de integraciones); conciliación bancaria segregada en **`/efectivo`**; pestaña **Descongelación por porciones** en **`/bodega`**; pestañas **Ciclo de vida / discontinuación** y **Simulación de precios y promociones** en **`/carta`**. 69 pruebas unitarias en `frontend/tests/` (46/46 rutas front↔back verificadas).
+- **Custodia y conciliación bancaria de depósitos (RF-074, SDD-11, CA-11.01)**: conciliación segregada por Finanzas/Gerencia contra cartola bancaria con registro de excepciones y bloqueo de auto-conciliación. Ruta `POST /cafeteria/custodia/depositos/{deposito_id}/conciliar`, permiso `conciliar_depositos` y migración `0135` reversible.
+- **Fidelización ledger de puntos y migración reconciliada (RF-051, SDD-13, CA-13.01)**: acumulación y reversa idempotentes por referencia de venta, canjes concurrentes con `FOR UPDATE` sin sobregiro, exclusión estricta por opt-out de campañas y ensayo de migración bloqueado ante discrepancias. Rutas `/cafeteria/fidelizacion/...` y migración `0136` reversible.
+- **Respaldo y restauración verificada (RF-062, CP-06.05, CA-19.07)**: utilidad `servicio/cafeteria/respaldo.py`, runbook `docs/runbooks/respaldo-restauracion.md` y prueba automatizada `pg_dump` → `psql` que concilia ventas, pagos, kardex, turnos y cierres diarios.
+- **Enrutamiento público multisucursal (RF-052, SDD-17, CA-17.02)**: parámetro opcional `?branch=<sucursal_id>` en `/api/v1/public/catalog|categories|availability|orders` para operar múltiples sucursales con cartas publicadas independientes.
+- **Inteligencia de mercado y gobernanza de fuentes e IA (RF-076..RF-080, RF-085, SDD-14, CA-14.01..05 y CA-14.10)**: competidores y fuentes comerciales con segregación de aprobación, recolección OSINT con deduplicación, cuotas y manejo 429/401/403, normalización de señales sin inferir precios ausentes, análisis de tendencias sin doble conteo de locales, eventos locales con punto de equilibrio vs aforo y cancelación con revisión, y defensa contra prompt injection / vista POS de solo lectura. Rutas `/cafeteria/mercado/...` y migración `0134` reversible.
+- **Inteligencia comercial interna y estadísticas D-14 (RF-075, RF-053, SDD-12, CA-12.01)**: métricas de unidades netas, margen histórico congelado, quiebre de stock vs disponible sin ventas, separación de cobranza diferida, exportación CSV con cobertura y estadísticas D-14 por día/semana/mes/hora/tipo sin descuentos ni devoluciones. Rutas `/cafeteria/inteligencia/...`.
+- **Ciclo de vida del catálogo y discontinuación (RF-073, SDD-10, CA-10.01)**: evaluación de inactividad en ventana configurable (propuesta inicial 90 días), bloqueo por recetas vigentes u órdenes abiertas, archivo lógico diferenciando SKU temporal vs discontinuado sin borrado y reactivación autorizada. Rutas `/cafeteria/catalogo/ciclo-vida/...` y migración `0133` reversible.
+- **Promociones y merma (RF-082, SDD-14, CA-14.07)**: política de margen mínimo aprobada por Gerencia, propuestas de descuento/combo sobre lotes aptos próximos a vencer con merma evitable y canibalización, aprobación segregada sin mutar carta. Rutas `/cafeteria/promociones/...` y migración `0130` reversible.
+- **Financiamiento empresarial (RF-005, SDD-18), simulación de precios (RF-081, SDD-14), experimentación comercial (RF-083, SDD-14) y memoria y aprendizaje (RF-084, SDD-14)**: migraciones `0128`, `0129`, `0131` y `0132` reversibles en `dev`.
 - **Operabilidad de integraciones (RF-063, SDD-19, CA-19.08)**: los fallos de un consumidor de la bandeja de salida quedan registrados con ámbito, operación e intentos (solo la clase del error, sin carga ni mensaje), al tercer intento sale un aviso a administración y gerencia, y una persona autorizada reintenta. Rutas `/cafeteria/operabilidad/...`, permisos `ver_operabilidad` y `reintentar_integracion`, runbook `docs/runbooks/operabilidad-integraciones.md` y migración `0127` reversible.
 - **Descongelación por porciones (RF-071, SDD-08, CA-08.01)**: condición de guardado de cada lote y descongelación de porciones sin crear stock, con vencimiento efectivo, propuesta por FEFO y aprobación humana. Rutas `/cafeteria/descongelacion/...`, permiso `descongelar` (producción, bodega, administración). Simulada hasta que haya protocolo sanitario aprobado (VT-07). Migración `0126` con su reversión.
 
@@ -14,8 +26,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 - Ids internos nuevos con UUID4 completo (128 bits) en lugar de 48 a 64 bits truncados. Los ids existentes no cambian; los patrones `DOC-…` aceptan de 12 a 32 hex.
 
 ### Documentación
-- README reescrito: estado real, manual de usuario, inicio rápido, direcciones de la demo, estructura, API pública, control del proyecto y reglas de trabajo.
-- Índices nuevos: `docs/README.md` y `evidence/README.md`.
+- README reescrito y actualizado a `0.6.0`: estado real, `/gestion`, 60 migraciones, pruebas (`401 PASS` backend / `69 PASS` front) y guía de integración (`docs/runbooks/integracion-ecosistema.md`).
+- Runbooks nuevos: `docs/runbooks/operabilidad-integraciones.md`, `docs/runbooks/respaldo-restauracion.md` y `docs/runbooks/integracion-ecosistema.md`.
+- Índices actualizados: `docs/README.md`, `docs/runbooks/README.md` y `evidence/README.md`.
+
+### Pruebas
+- Harness del backend: **401 PASS, 0 FAIL, 0 SKIPPED** (`evidence/runs/20261218T154805Z_78438ca6.json`).
+- Frontend: **69 PASS, 0 FAIL** (`node --test tests/*.test.mjs`) + **46/46 rutas** front↔back verificadas.
+- Landing (`fadwa-landing`): **50 PASS, 1 SKIPPED, 0 FAIL**.
+- Estado de los requisitos implementables SDD v1.1: **TESTED**; ninguno **ACCEPTED** hasta la firma del Acta v1.1 de Gerencia.
 
 ## [0.5.0] - 2026-12-17
 

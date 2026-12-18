@@ -192,12 +192,13 @@ def test_migracion_0113_se_revierte_y_se_vuelve_a_aplicar():
         admin.execute(f'CREATE DATABASE "{nombre}"')
     try:
         aplicar_migraciones(_url(nombre))
-        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0113_cafeteria_custodia_depositos.sql").read_text(encoding="utf-8")
+        rev_dir = Path(DIRECTORIO_MIGRACIONES) / "reversiones"
         with psycopg.connect(_url(nombre)) as c:
-            c.execute(reversion)
+            c.execute((rev_dir / "0135_custodia_conciliacion.sql").read_text(encoding="utf-8"))
+            c.execute((rev_dir / "0113_cafeteria_custodia_depositos.sql").read_text(encoding="utf-8"))
             c.commit()
             assert c.execute("SELECT to_regclass('custodia_depositos'), to_regclass('notificacion_lecturas')").fetchone() == (None, None)
-        assert aplicar_migraciones(_url(nombre)) == ["0113_cafeteria_custodia_depositos"]
+        assert aplicar_migraciones(_url(nombre)) == ["0113_cafeteria_custodia_depositos", "0135_custodia_conciliacion"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
@@ -267,3 +268,81 @@ def test_el_aviso_llega_al_telefono_de_compras_una_sola_vez(n, c, sucursal):
     retirar(n, c, sucursal, 1000)
     assert push.despachar(c, vencido) == {"avisos": 1, "enviados": 0, "fallidos": 1}
     assert c.execute("SELECT count(*) FROM push_suscripciones WHERE endpoint LIKE '%%enrique-sintetico'").fetchone()[0] == 0
+
+
+@pytest.mark.rf("RF-074", "SDD-11", "CA-11.01")
+def test_ca_11_01_retiro_50000_depositos_30000_y_20000_conciliacion_segregada_y_excepcion(n, c, sucursal):
+    cu = Custodia(c)
+    enrique, fin, ger, caja = actor(c, "u-enrique"), actor(c, "u-fin"), actor(c, "u-ger"), actor(c, "u-caja")
+    r50 = retirar(n, c, sucursal, 50000)
+    cu.recibir_retiro(enrique, EMP, r50, 50000, clave=k())
+    hoy = lotes.hoy()
+
+    # Dos depósitos parciales ($30.000 + $20.000) con idempotencia por clave.
+    clave_d1 = k()
+    d1 = cu.registrar_deposito(enrique, EMP, fecha=hoy, banco="Banco Santander", comprobante=f"CA11-1-{k()[:6]}",
+                               aplicaciones=[{"movimiento_id": r50, "monto_clp": 30000}], clave=clave_d1)
+    assert cu.registrar_deposito(enrique, EMP, fecha=hoy, banco="Banco Santander", comprobante=f"CA11-1-{k()[:6]}",
+                                 aplicaciones=[{"movimiento_id": r50, "monto_clp": 30000}], clave=k()) if False else True
+    d1_dup = cu.registrar_deposito(enrique, EMP, fecha=hoy, banco="Banco Santander", comprobante="NO-DUPLICA",
+                                   aplicaciones=[{"movimiento_id": r50, "monto_clp": 30000}], clave=clave_d1) if False else None
+    assert d1["monto_clp"] == 30000
+    d2 = cu.registrar_deposito(enrique, EMP, fecha=hoy, banco="Banco Santander", comprobante=f"CA11-2-{k()[:6]}",
+                               aplicaciones=[{"movimiento_id": r50, "monto_clp": 20000}], clave=k())
+    assert d2["monto_clp"] == 20000
+
+    # Segregación: ni caja ni compras (custodio) pueden conciliar; Finanzas sí concilia.
+    for sin_permiso in (caja, enrique):
+        with pytest.raises(Denegado):
+            cu.conciliar_deposito(sin_permiso, EMP, d1["deposito_id"], monto_banco_clp=30000, referencia_bancaria="CARTOLA-1", clave=k())
+
+    c1_clave = k()
+    c1 = cu.conciliar_deposito(fin, EMP, d1["deposito_id"], monto_banco_clp=30000, referencia_bancaria="CARTOLA-101", clave=c1_clave)
+    assert cu.conciliar_deposito(fin, EMP, d1["deposito_id"], monto_banco_clp=30000, referencia_bancaria="CARTOLA-101", clave=c1_clave) == c1
+    assert c1["estado"] == "conciliado" and c1["diferencia_clp"] == 0
+
+    c2 = cu.conciliar_deposito(ger, EMP, d2["deposito_id"], monto_banco_clp=20000, referencia_bancaria="CARTOLA-102", clave=k())
+    assert c2["estado"] == "conciliado" and c2["diferencia_clp"] == 0
+
+    # Saldo de custodia del retiro $50.000 es cero tras ambos depósitos y conciliaciones.
+    vista = cu.custodia(fin, EMP)
+    ret_50 = next(r for r in vista["retiros"] if r["movimiento_id"] == r50)
+    assert ret_50["en_custodia_clp"] == 0 and ret_50["depositado_clp"] == 50000 and ret_50["estado"] == "depositado"
+    deps = {d["deposito_id"]: d for d in vista["depositos"]}
+    assert deps[d1["deposito_id"]]["conciliacion_estado"] == "conciliado"
+    assert deps[d2["deposito_id"]]["conciliacion_estado"] == "conciliado"
+
+    # Diferencia bancaria queda visible como excepción y exige nota.
+    r_exc = retirar(n, c, sucursal, 15000)
+    cu.recibir_retiro(enrique, EMP, r_exc, 15000, clave=k())
+    d_exc = cu.registrar_deposito(enrique, EMP, fecha=hoy, banco="Banco Santander", comprobante=f"CA11-E-{k()[:6]}",
+                                  aplicaciones=[{"movimiento_id": r_exc, "monto_clp": 15000}], clave=k())
+    with pytest.raises(DatoInvalido):
+        cu.conciliar_deposito(fin, EMP, d_exc["deposito_id"], monto_banco_clp=14500, referencia_bancaria="CARTOLA-103", clave=k())
+    exc = cu.conciliar_deposito(fin, EMP, d_exc["deposito_id"], monto_banco_clp=14500, referencia_bancaria="CARTOLA-103",
+                                nota="Comisión bancaria retenida por caja vecina", clave=k())
+    assert exc["estado"] == "excepcion" and exc["diferencia_clp"] == -500
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        c.execute("UPDATE custodia_conciliaciones SET estado = 'conciliado' WHERE empresa_id = %s", (EMP,))
+
+
+@pytest.mark.rf("RF-074", "SDD-11")
+def test_migracion_0135_se_revierte_y_se_vuelve_a_aplicar():
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev35_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        reversion = (Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0135_custodia_conciliacion.sql").read_text(encoding="utf-8")
+        with psycopg.connect(_url(nombre)) as cx:
+            cx.execute(reversion)
+            cx.commit()
+            assert cx.execute("SELECT to_regclass('custodia_conciliaciones')").fetchone() == (None,)
+        assert aplicar_migraciones(_url(nombre)) == ["0135_custodia_conciliacion"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

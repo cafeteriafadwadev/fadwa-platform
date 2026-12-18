@@ -43,6 +43,12 @@ class Deposito(_Estricto):
     nota: str | None = Field(default=None, max_length=500)
 
 
+class ConciliacionDeposito(_Estricto):
+    monto_banco_clp: StrictInt = Field(ge=0, le=MAXIMO_CLP)
+    referencia_bancaria: str = Field(min_length=3, max_length=120)
+    nota: str | None = Field(default=None, max_length=500)
+
+
 @contextmanager
 def _custodia(sesion, conexion):
     try:
@@ -73,3 +79,14 @@ def registrar_deposito(datos: Deposito, idempotency_key: str | None = Header(def
     with _custodia(sesion, conexion) as (c, actor, empresa):
         return c.registrar_deposito(actor, empresa, fecha=datos.fecha, banco=datos.banco, comprobante=datos.comprobante,
                                     aplicaciones=[a.model_dump() for a in datos.aplicaciones], nota=datos.nota, clave=clave)
+
+
+@router.post("/depositos/{deposito_id}/conciliar")
+def conciliar_deposito(deposito_id: str, datos: ConciliacionDeposito, idempotency_key: str | None = Header(default=None),
+                       sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    clave = comun.clave_idempotencia_o_400(idempotency_key)
+    with _custodia(sesion, conexion) as (c, actor, empresa):
+        return c.conciliar_deposito(
+            actor, empresa, deposito_id, monto_banco_clp=datos.monto_banco_clp,
+            referencia_bancaria=datos.referencia_bancaria, nota=datos.nota, clave=clave,
+        )

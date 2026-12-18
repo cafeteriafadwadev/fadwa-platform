@@ -1,21 +1,17 @@
 # Estado de implementación
 
-Corte: 2026-12-16 (cierre del día), **main** platform `12fc08d` (PR #176, #179, #180, #181) + landing `8324ff2` (PR #33, #34). Bitácora: `docs/bitacora/2026-12-16.md`. Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Origen: `REUSE_MATRIX.csv`. Contrato: OpenAPI **0.3.1-orders-mesa**.
+Corte: 2026-12-18 (rama **`dev`**, harness **401 PASS / 0 FAIL / 0 SKIPPED**, evidencia `evidence/runs/20261218T154805Z_78438ca6.json`; frontend **69 PASS** incluyendo `/gestion`, conciliación en `/efectivo`, descongelación en `/bodega`, ciclo de vida y simulación/promociones en `/carta`; landing **50 PASS / 1 SKIPPED**). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Contrato: OpenAPI **0.4.1-qr-opaco**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
 | Estado | Requisitos |
 |---|---|
-| ACCEPTED | ninguno (falta el acta v1.1 de Gerencia). Revisión técnica de los 30 requisitos TESTED hecha por Cristóbal Herrera, responsable de desarrollo, el 2026-12-18 (ver DECISION_LOG, «Revisión técnica 2026-12-18») |
-| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070; RF-063 (fallos de integración simulados, runbook), RF-071 (descongelación simulada, 269 PASS) |
-| TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.1-qr-opaco** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
-| IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
-| PARTIAL | RF-062 (falta VT-06); RF-074 SDD-11 (parcial vía RF-040 + RF-078) |
-| SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-085 (RF-050 ya no es simulado) |
-| NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-034, MFA de RF-060 |
-| BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
-| RETIRED | RF-073 (D-04; no reutilizar) |
-| BACKLOG | resto (RF-063 ya probado) |
+| ACCEPTED | ninguno (falta el acta v1.1 de Gerencia). Revisión técnica registrada por Cristóbal Herrera, responsable de desarrollo, el 2026-12-18 (ver DECISION_LOG) |
+| TESTED (PostgreSQL 16 local, **401 PASS**) | RF-001..RF-005, RF-010..RF-013, RF-015, RF-020..RF-025, INV, RF-030..RF-034, RF-040, RF-050..RF-053, RF-060..RF-063, RF-070..RF-085, RF-091 (migraciones `0101` a `0136`, todas reversibles y probadas) |
+| SIMULATED | RF-014 (guía simulada hasta VT-02) |
+| BLOCKED (integraciones externas) | RF-041 (VT-03 Getnet), RF-042 (VT-01 SII), RF-043 (VT-02 SII), RF-044 (VT-04 Nubox), RF-045 (VT-04 Previred) |
+| PROPUESTA NO APROBADA (Adenda v1.2) | RF-087, RF-088, RF-090 (prohibido implementar según `AGENTS.md`) |
+| RETIRED | D-04 (bloqueo de pedidos por falta de insumos; no se implementa) |
 
 ## Repositorios
 
