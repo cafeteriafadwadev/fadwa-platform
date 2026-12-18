@@ -53,10 +53,10 @@ PERMISOS: dict[str, frozenset[str]] = {
         # RF-076 (D-07, D-08, ADR-0021): cambia cantidad y proveedor de los encargos autorizados, con versión.
         "revisar_encargo",
     }),
-    "finanzas": frozenset({"ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
+    "finanzas": frozenset({"ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
                            "ver_precios"}),
-    "gerencia": frozenset({"ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+    "gerencia": frozenset({"ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion"}),
     "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad"}),
