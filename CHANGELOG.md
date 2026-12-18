@@ -4,6 +4,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 ## [Sin publicar]
 
+### Agregado
+- **Descongelación por porciones (RF-071, SDD-08, CA-08.01)**: condición de guardado de cada lote y descongelación de porciones sin crear stock, con vencimiento efectivo, propuesta por FEFO y aprobación humana. Rutas `/cafeteria/descongelacion/...`, permiso `descongelar` (producción, bodega, administración). Simulada hasta que haya protocolo sanitario aprobado (VT-07). Migración `0126` con su reversión.
+
 ### Seguridad
 - **Token de QR de mesa opaco** (ADR-0020, enmienda 2026-12-18): deja de ser un cuerpo legible firmado (`empresa|sucursal|mesa|época|exp`) y pasa a ser un string aleatorio de 256 bits (`secrets.token_urlsafe(32)`). La base guarda solo su HMAC (`mesas_qr.token_hash`) y la expiración (`expira_en`); la migración `0124` agrega ambas columnas. **Los QR ya impresos dejan de valer: hay que emitirlos de nuevo.**
 - La respuesta pública `POST /orders` ya no devuelve `mesaId` (contrato `0.4.1-qr-opaco`).
