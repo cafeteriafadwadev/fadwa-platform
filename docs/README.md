@@ -20,10 +20,12 @@
 | [RF-001-perimetro.md](RF-001-perimetro.md), [RF-002-aislamiento.md](RF-002-aislamiento.md) | Diseño de perímetro empresarial y de aislamiento entre empresas |
 | [despliegue-railway.md](despliegue-railway.md) | Variables y verificación para desplegar en Railway |
 
-## Registro del trabajo
-| Carpeta | Contenido |
+## Registro del trabajo y auditoría
+| Carpeta o archivo | Contenido |
 |---|---|
 | [bitacora/](bitacora/) | Qué se hizo cada día, con evidencia, defectos y pendientes |
+| [auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md](auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md) | Checklist experto para auditar SDD ↔ código ↔ evidencia antes de marcar TESTED/ACCEPTED |
+| [fase-0/](fase-0/README.md) | Diagnóstico inicial y plan de la fase 0 |
 
 ## Otros documentos del proyecto
 El control de avance (estado, trazabilidad, decisiones, bloqueos y riesgos) está en la raíz del repositorio: ver la tabla «Control del proyecto» del [README](../README.md). El resumen de cambios por versión está en [CHANGELOG.md](../CHANGELOG.md).
