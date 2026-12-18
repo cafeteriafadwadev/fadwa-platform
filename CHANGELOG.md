@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-18
+
 ### Agregado
 - **Frontend administrativo y operativo completo (`frontend/`)**: nueva pantalla **`/gestion`** (Ventas y márgenes SDD-12 + estadísticas D-14 con descarga CSV, Fidelización y puntos con opt-out, Financiamiento empresarial, Competidores/fuentes/tendencias/eventos locales/experimentos/memoria y Salud de integraciones); conciliación bancaria segregada en **`/efectivo`**; pestaña **Descongelación por porciones** en **`/bodega`**; pestañas **Ciclo de vida / discontinuación** y **Simulación de precios y promociones** en **`/carta`**. 69 pruebas unitarias en `frontend/tests/` (46/46 rutas front↔back verificadas).
 - **Custodia y conciliación bancaria de depósitos (RF-074, SDD-11, CA-11.01)**: conciliación segregada por Finanzas/Gerencia contra cartola bancaria con registro de excepciones y bloqueo de auto-conciliación. Ruta `POST /cafeteria/custodia/depositos/{deposito_id}/conciliar`, permiso `conciliar_depositos` y migración `0135` reversible.
@@ -24,8 +26,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 - Ids internos nuevos con UUID4 completo (128 bits) en lugar de 48 a 64 bits truncados. Los ids existentes no cambian; los patrones `DOC-…` aceptan de 12 a 32 hex.
 
 ### Documentación
-- README reescrito: estado real, manual de usuario, inicio rápido, direcciones de la demo, estructura, API pública, control del proyecto y reglas de trabajo.
-- Índices nuevos: `docs/README.md` y `evidence/README.md`.
+- README reescrito y actualizado a `0.6.0`: estado real, `/gestion`, 60 migraciones, pruebas (`401 PASS` backend / `69 PASS` front) y guía de integración (`docs/runbooks/integracion-ecosistema.md`).
+- Runbooks nuevos: `docs/runbooks/operabilidad-integraciones.md`, `docs/runbooks/respaldo-restauracion.md` y `docs/runbooks/integracion-ecosistema.md`.
+- Índices actualizados: `docs/README.md`, `docs/runbooks/README.md` y `evidence/README.md`.
+
+### Pruebas
+- Harness del backend: **401 PASS, 0 FAIL, 0 SKIPPED** (`evidence/runs/20261218T154805Z_78438ca6.json`).
+- Frontend: **69 PASS, 0 FAIL** (`node --test tests/*.test.mjs`) + **46/46 rutas** front↔back verificadas.
+- Landing (`fadwa-landing`): **50 PASS, 1 SKIPPED, 0 FAIL**.
+- Estado de los requisitos implementables SDD v1.1: **TESTED**; ninguno **ACCEPTED** hasta la firma del Acta v1.1 de Gerencia.
 
 ## [0.5.0] - 2026-12-17
 

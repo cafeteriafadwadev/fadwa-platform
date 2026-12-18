@@ -8,6 +8,9 @@
 | [manual/Manual-de-usuario-Fadwa.pdf](manual/Manual-de-usuario-Fadwa.pdf) | **Manual de usuario**: cliente, cocina, caja y gerencia, con capturas y diagramas. Fuente: [HTML](manual/Manual-de-usuario-Fadwa.html) y capturas en `manual/img/` |
 | [guia-prueba-manual.html](guia-prueba-manual.html) | Guía corta para validar la demo: un pedido de punta a punta en 10 pasos |
 | [runbooks/demo-local.md](runbooks/demo-local.md) | Cómo levantar la demo local, direcciones y accesos, pruebas y E2E |
+| [runbooks/integracion-ecosistema.md](runbooks/integracion-ecosistema.md) | Cómo integrar `fadwa-platform` con `fadwa-landing`, `sistema_puntos` y el frontend administrativo |
+| [runbooks/respaldo-restauracion.md](runbooks/respaldo-restauracion.md) | Procedimiento verificado `pg_dump` → `psql` (RF-062, CP-06.05) |
+| [runbooks/operabilidad-integraciones.md](runbooks/operabilidad-integraciones.md) | Operabilidad de fallos de bandeja de salida y reintentos (RF-063) |
 
 ## Decisiones y diseño
 | Carpeta o archivo | Contenido |

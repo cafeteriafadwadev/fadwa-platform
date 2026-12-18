@@ -274,3 +274,18 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Pendiente: un proceso residente que invoque `procesar_con_alertas` por integración real, cuando exista contrato.
 - Reversión: `servicio/migraciones/reversiones/0127_fallos_integracion.sql`.
 
+## Corte v0.6.0 (2026-12-18) · Completitud SDD v1.1 y frontend administrativo `/gestion`
+
+- Estado: TESTED en `dev` (401 PASS backend en `evidence/runs/20261218T154805Z_78438ca6.json`, 69 PASS frontend, 50 PASS landing). Ningún requisito pasa a ACCEPTED hasta la firma del Acta v1.1 de Gerencia.
+- Alcance incorporado sobre PostgreSQL con migraciones reversibles probadas (`0128` a `0136`):
+  - `0128`: RF-005 Financiamiento empresarial (SDD-18, simulación interna).
+  - `0129`–`0132`: RF-081 Simulación de precios, RF-082 Promociones y merma, RF-083 Experimentación comercial y RF-084 Memoria y aprendizaje (SDD-14).
+  - `0133`: RF-073 Ciclo de vida del catálogo y discontinuación (SDD-10; archivo lógico y reactivación; D-04 bloqueo por insumos permanece RETIRED).
+  - `0134`: RF-076..RF-080 y RF-085 Inteligencia de mercado y gobernanza de fuentes e IA (SDD-14; segregación, dedup, cuotas, prompt injection como dato, vista POS solo lectura).
+  - `0135`: RF-074 Conciliación bancaria segregada de depósitos de efectivo (SDD-11 CA-11.01).
+  - `0136`: RF-051 Ledger de fidelización, canjes concurrentes sin sobregiro, opt-out y ensayo de migración reconciliada (SDD-13 CA-13.01).
+  - Sin esquema adicional: RF-075/RF-053 Inteligencia comercial interna (SDD-12) y estadísticas D-14; RF-062 respaldo/restauración verificada `pg_dump`/`psql` (`servicio/cafeteria/respaldo.py`); RF-052 enrutamiento público multisucursal (`?branch=`).
+- Frontend operativo/administrativo: nueva vista `/gestion` y ampliación de `/efectivo`, `/bodega` y `/carta` con 46/46 rutas front↔back verificadas.
+- Permanecen abiertos únicamente los 22 issues bloqueados por integraciones externas (`VT-01`..`VT-04`: SII, Getnet, Nubox, Previred) y los 3 issues de la Adenda v1.2 no aprobada (`RF-087`, `RF-088`, `RF-090`).
+
+
