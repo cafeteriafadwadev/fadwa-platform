@@ -60,6 +60,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         "revisar_encargo",
         # RF-082 (SDD-14): propone, decide (otra persona), activa y cierra promociones; ve su detalle.
         "proponer_promocion", "aprobar_promocion", "activar_promocion", "ver_promociones",
+        # RF-073 (SDD-10): ciclo de vida del catálogo (archivo lógico y reactivación; nunca borra).
+        "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo",
     }),
     "finanzas": frozenset({"ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
@@ -71,13 +73,16 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "registrar_experiencia", "ver_experiencias", "aprobar_version_modelo",
                            "planear_experimento", "registrar_resultado_experimento", "ver_experimentos",
                            "fijar_politica_promocion", "proponer_promocion", "aprobar_promocion", "activar_promocion",
-                           "ver_promociones"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones"}),
+                           "ver_promociones",
+                           "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
                           # RF-075: Enrique anota precios vistos en el comercio y cotizaciones de proveedores.
-                          "ver_precios", "registrar_precio_mercado", "registrar_cotizacion"}),
+                          "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
+                          # RF-073 (SDD-10): compras evalúa y propone archivo lógico; Administración aprueba.
+                          "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo"}),
     # RF-071 (D-02, ADR-0016): supervisor autorizado (Ximena, Jocelyn, Ricardo y Linda), por sucursal o empresa.
     # Rebaja el importe reconocido de una factura y corrige cantidades ya recibidas.
     "supervisor": frozenset({"ver", "ver_correcciones", "corregir_importe", "corregir_recepcion"}),

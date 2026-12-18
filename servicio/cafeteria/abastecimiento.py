@@ -156,6 +156,14 @@ class Abastecimiento(Nucleo):
                        (empresa_id, orden_id, sucursal_id, proveedor_id, actor.usuario_id, solicitud_id, canal, origen,
                         autorizacion_id, version))
         for n, l in enumerate(lineas, start=1):
+            ins_row = self.c.execute(
+                "SELECT activo FROM insumos WHERE empresa_id = %s AND id = %s",
+                (empresa_id, l["insumo_id"]),
+            ).fetchone()
+            if ins_row is None:
+                raise NoEncontrado("recurso no encontrado")
+            if not ins_row[0]:
+                raise TransicionInvalida(f"insumo archivado o discontinuado: {l['insumo_id']}")
             precio = l.get("precio_unitario_clp")
             sugerida = l.get("cantidad_sugerida")
             self.c.execute(
