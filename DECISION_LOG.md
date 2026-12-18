@@ -266,3 +266,11 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - La baja de lo vencido se hace con la baja de inventario existente; aquí solo se marca la porción como `descartada` con motivo.
 - Reversión: `servicio/migraciones/reversiones/0126_descongelacion.sql`, probada.
 
+## RF-063 · Operabilidad de integraciones (SDD-19, CA-19.08)
+
+- Estado: IMPLEMENTADO en simulación (sin integraciones reales todavía; simulación no acredita proveedor real).
+- Un fallo del consumidor no detiene a los demás eventos. Se guarda ámbito, operación, intentos y la clase del error; **nunca** la carga del evento ni el mensaje del error. Al tercer intento el evento queda `en_revision` y sale un aviso a administración y gerencia.
+- Reintentar es una acción auditada de administración o gerencia; un reintento que funciona deja el fallo `recuperado` y el efecto ocurre una vez.
+- Pendiente: un proceso residente que invoque `procesar_con_alertas` por integración real, cuando exista contrato.
+- Reversión: `servicio/migraciones/reversiones/0127_fallos_integracion.sql`.
+

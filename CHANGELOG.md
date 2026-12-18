@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 ## [Sin publicar]
 
 ### Agregado
+- **Operabilidad de integraciones (RF-063, SDD-19, CA-19.08)**: los fallos de un consumidor de la bandeja de salida quedan registrados con ámbito, operación e intentos (solo la clase del error, sin carga ni mensaje), al tercer intento sale un aviso a administración y gerencia, y una persona autorizada reintenta. Rutas `/cafeteria/operabilidad/...`, permisos `ver_operabilidad` y `reintentar_integracion`, runbook `docs/runbooks/operabilidad-integraciones.md` y migración `0127` reversible.
 - **Descongelación por porciones (RF-071, SDD-08, CA-08.01)**: condición de guardado de cada lote y descongelación de porciones sin crear stock, con vencimiento efectivo, propuesta por FEFO y aprobación humana. Rutas `/cafeteria/descongelacion/...`, permiso `descongelar` (producción, bodega, administración). Simulada hasta que haya protocolo sanitario aprobado (VT-07). Migración `0126` con su reversión.
 
 ### Seguridad
