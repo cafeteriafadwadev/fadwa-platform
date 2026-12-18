@@ -251,3 +251,10 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - No se guardan claves de esos perfiles. El número es un dato del proveedor que se anota en la pantalla, no va en el repositorio, y la auditoría registra solo que hay número.
 - Cargar el pedido solo en la página del proveedor queda pendiente: depende de que cada proveedor ofrezca una conexión para sistemas externos. Se revisará en la etapa de integraciones; no se simula.
 - Reversión: `servicio/migraciones/reversiones/0125_cafeteria_proveedor_canal_pedido.sql`, probada.
+
+## Revisión técnica 2026-12-18 · requisitos TESTED
+
+- Estado: REGISTRADA. Responsable: Cristóbal Herrera, responsable de desarrollo (indicado por él en el hilo del proyecto el 2026-12-18).
+- Alcance: los 30 requisitos con estado TESTED en `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (RF-001 a RF-004, RF-010 a RF-013, RF-015, RF-020 a RF-025, RF-030 a RF-034, RF-040, RF-050, RF-060, RF-061, RF-070, RF-072, RF-075, RF-078, RF-091 e INV). Cada fila lleva el sello en la columna `nota`.
+- Qué cubre: revisión técnica de código, pruebas y evidencia versionada. **No es la aceptación**: ningún requisito pasa a ACCEPTED hasta el acta v1.1 de Gerencia.
+- Consecuencias: se cierran las tareas «Evidencia y revisión humana» de los requisitos TESTED que las tienen; los issues padre siguen abiertos hasta el acta.

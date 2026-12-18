@@ -6,7 +6,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 
 | Estado | Requisitos |
 |---|---|
-| ACCEPTED | ninguno (falta acta v1.1, revisión técnica y aceptación humana) |
+| ACCEPTED | ninguno (falta el acta v1.1 de Gerencia). Revisión técnica de los 30 requisitos TESTED hecha por Cristóbal Herrera, responsable de desarrollo, el 2026-12-18 (ver DECISION_LOG, «Revisión técnica 2026-12-18») |
 | TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
 | TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.1-qr-opaco** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
