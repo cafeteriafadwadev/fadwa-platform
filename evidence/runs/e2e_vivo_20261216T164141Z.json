@@ -1,0 +1,118 @@
+{
+  "tipo": "e2e_vivo",
+  "fecha_utc": "2026-12-16T16:41:41.196022+00:00",
+  "ok": true,
+  "alcance": "deploy local (platform :8000, landing :8080, frontend :3001), Chrome visible, base fadwa_demo sintética",
+  "pasos": [
+    {
+      "paso": "0. Con la URL antigua ?mesa=M4 NO se obtiene mesa: pedido de mostrador y sin campo de PIN",
+      "ok": true,
+      "detalle": "Tu pedido · 1 producto · mostrador o para llevar"
+    },
+    {
+      "paso": "1. La landing muestra la carta publicada por platform con botones de pedido",
+      "ok": true,
+      "detalle": "6 productos pedibles"
+    },
+    {
+      "paso": "1b. El carrito muestra «tu mesa (QR)», 3 productos y pide el PIN",
+      "ok": true,
+      "detalle": "Tu pedido · 3 productos · tu mesa (QR)"
+    },
+    {
+      "paso": "1b2. Sin escribir el PIN el pedido no sale",
+      "ok": true,
+      "detalle": "Escribe el PIN de 4 dígitos que está en tu mesa."
+    },
+    {
+      "paso": "1b3. Con un PIN equivocado el pedido se rechaza y el campo se limpia",
+      "ok": true,
+      "detalle": "PIN incorrecto"
+    },
+    {
+      "paso": "1c. Platform confirma el pedido con total calculado por el servidor ($10.300) y pago en el local",
+      "ok": true,
+      "detalle": "errores JS=[]"
+    },
+    {
+      "paso": "1d. En la base de platform: cuenta creada en la mesa M4 por $10.300",
+      "ok": true,
+      "detalle": "CTA-a490dc3b24be4a9a Pedido web Cliente Vivo · mesa M4"
+    },
+    {
+      "paso": "1e. Un segundo cliente con el QR y PIN buenos recibe «la mesa ya tiene una cuenta abierta»",
+      "ok": true,
+      "detalle": "Esta mesa ya tiene una cuenta abierta. Pide en caja o a quien te atiende."
+    },
+    {
+      "paso": "2. Cocina ve en BARRA el pedido de la mesa elegida con 2 espressos",
+      "ok": true,
+      "detalle": "2 líneas"
+    },
+    {
+      "paso": "2b. Cocina marca listas las 3 unidades (barra y cocina)",
+      "ok": true,
+      "detalle": "{'preparada'}"
+    },
+    {
+      "paso": "3. El cliente ve «Listo para retirar» en su pantalla, sin recargar",
+      "ok": true,
+      "detalle": "Listo para retirar"
+    },
+    {
+      "paso": "4. Cocina entrega las 3 unidades",
+      "ok": true,
+      "detalle": "{'entregada'}"
+    },
+    {
+      "paso": "5. Caja abre la mesa y ve el pedido web por cobrar",
+      "ok": true,
+      "detalle": "saldo $10.300"
+    },
+    {
+      "paso": "5b. Caja registra el pago en efectivo y la cuenta queda liquidada",
+      "ok": true,
+      "detalle": "('liquidada', 10300, 10300)"
+    },
+    {
+      "paso": "5c. Al liquidar se registra la salida de inventario de las 3 unidades (kardex)",
+      "ok": true,
+      "detalle": "3 salidas"
+    },
+    {
+      "paso": "5d. El cliente ve «Entregado»",
+      "ok": true,
+      "detalle": "Entregado"
+    },
+    {
+      "paso": "6. Administración entra con contraseña + código TOTP y ve Caja, Cocina, Bodega y Efectivo",
+      "ok": true,
+      "detalle": "http://127.0.0.1:3001/caja"
+    },
+    {
+      "paso": "6b. Con un código TOTP incorrecto Administración NO entra",
+      "ok": true,
+      "detalle": "Tu sesión terminó. Vuelve a ingresar."
+    },
+    {
+      "paso": "6c. Bodega aterriza en /bodega",
+      "ok": true,
+      "detalle": "http://127.0.0.1:3001/bodega"
+    },
+    {
+      "paso": "6d. Bodega intenta abrir una cuenta desde /caja: el servicio la rechaza y no se crea nada",
+      "ok": true,
+      "detalle": "cuentas 12 -> 12; aviso: visible"
+    },
+    {
+      "paso": "6e. Producción en /caja tampoco puede cobrar",
+      "ok": true,
+      "detalle": "sin controles de cobro"
+    },
+    {
+      "paso": "7. Un solo pedido creado en toda la prueba (sin duplicados)",
+      "ok": true,
+      "detalle": "pedidos nuevos=1"
+    }
+  ]
+}
