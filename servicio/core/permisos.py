@@ -14,7 +14,7 @@ from dataclasses import dataclass
 # restringidas; finanzas concilia y gestiona deuda; gerencia aprueba cambios de
 # negocio; auditoría lee su ámbito.
 PERMISOS: dict[str, frozenset[str]] = {
-    "caja": frozenset({"cerrar_canal_qr", "ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
+    "caja": frozenset({"emitir_documento_venta", "ver_documentos_venta", "cerrar_canal_qr", "ver", "abrir_cuenta", "agregar_lineas", "enviar_comanda", "cancelar_unidad", "registrar_pago",
                        "registrar_conteo",
                        # Incremento 3 · caja y custodia (RF-040): abre, mueve y cierra su propio turno.
                        "ver_caja", "abrir_turno", "registrar_movimiento_caja", "cerrar_turno",
@@ -27,6 +27,8 @@ PERMISOS: dict[str, frozenset[str]] = {
     "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura",
                          "solicitar_compra", "trasladar_inventario", "descongelar"}),
     "administracion": frozenset({
+        # RF-042 (SDD-02, simulado hasta VT-01): documento de venta por pago.
+        "emitir_documento_venta", "conciliar_documento_venta", "ver_documentos_venta",
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
         "inventario_inicial", "configurar_estructura", "revertir_pago",
@@ -72,11 +74,11 @@ PERMISOS: dict[str, frozenset[str]] = {
         # RF-051 (SDD-13): ledger de fidelización, opt-out y migración reconciliada.
         "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion",
     }),
-    "finanzas": frozenset({"facturar_credito", "cobrar_credito", "ver_credito", "ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
+    "finanzas": frozenset({"facturar_credito", "cobrar_credito", "ver_credito", "emitir_documento_venta", "conciliar_documento_venta", "ver_documentos_venta", "ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "conciliar_depositos", "pagar_proveedores", "ver_correcciones",
                            "ver_precios", "ver_promociones", "ver_inteligencia_interna", "exportar_inteligencia_interna",
                            "ver_inteligencia_mercado", "ver_fidelizacion"}),
-    "gerencia": frozenset({"ver_credito", "anular_factura_credito", "ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+    "gerencia": frozenset({"ver_credito", "anular_factura_credito", "ver_documentos_venta", "ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "conciliar_depositos", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion",
                            "simular_precios", "aprobar_simulacion",
@@ -89,7 +91,7 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "gestionar_fuentes_mercado", "aprobar_fuente_mercado", "ejecutar_recoleccion_mercado",
                            "ver_inteligencia_mercado", "gestionar_eventos_mercado", "aprobar_evento_mercado",
                            "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion"}),
-    "auditoria": frozenset({"ver_credito", "ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna", "ver_inteligencia_mercado", "ver_fidelizacion"}),
+    "auditoria": frozenset({"ver_credito", "ver_documentos_venta", "ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna", "ver_inteligencia_mercado", "ver_fidelizacion"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
