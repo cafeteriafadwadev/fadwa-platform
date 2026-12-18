@@ -1,31 +1,36 @@
-# Documentación
+# Documentación de Fadwa Platform
 
-Índice de lo que hay en esta carpeta. Para usar la plataforma, empieza por el manual.
+Índice ordenado de toda la documentación técnica, operativa y de control del repositorio. Para una visión general con diagramas de arquitectura y flujos, parte por el [README principal](../README.md).
 
-## Para usar la plataforma
-| Documento | Qué es |
+## 1. Operación y uso
+| Documento | Qué contiene |
 |---|---|
-| [manual/Manual-de-usuario-Fadwa.pdf](manual/Manual-de-usuario-Fadwa.pdf) | **Manual de usuario**: cliente, cocina, caja y gerencia, con capturas y diagramas. Fuente: [HTML](manual/Manual-de-usuario-Fadwa.html) y capturas en `manual/img/` |
-| [guia-prueba-manual.html](guia-prueba-manual.html) | Guía corta para validar la demo: un pedido de punta a punta en 10 pasos |
-| [runbooks/demo-local.md](runbooks/demo-local.md) | Cómo levantar la demo local, direcciones y accesos, pruebas y E2E |
-| [runbooks/integracion-ecosistema.md](runbooks/integracion-ecosistema.md) | Cómo integrar `fadwa-platform` con `fadwa-landing`, `sistema_puntos` y el frontend administrativo |
+| [manual/Manual-de-usuario-Fadwa.pdf](manual/Manual-de-usuario-Fadwa.pdf) | **Manual de usuario** completo para cliente, cocina, caja, bodega y gerencia ([fuente HTML](manual/Manual-de-usuario-Fadwa.html)) |
+| [guia-prueba-manual.html](guia-prueba-manual.html) | Guía corta para validar un pedido completo en 10 pasos |
+| [runbooks/demo-local.md](runbooks/demo-local.md) | Cómo levantar la demo local, accesos, roles, QR y pruebas E2E |
+| [runbooks/integracion-ecosistema.md](runbooks/integracion-ecosistema.md) | Integración de `fadwa-platform`, `fadwa-landing`, `frontend/` y `sistema_puntos` |
 | [runbooks/respaldo-restauracion.md](runbooks/respaldo-restauracion.md) | Procedimiento verificado `pg_dump` → `psql` (RF-062, CP-06.05) |
-| [runbooks/operabilidad-integraciones.md](runbooks/operabilidad-integraciones.md) | Operabilidad de fallos de bandeja de salida y reintentos (RF-063) |
+| [runbooks/operabilidad-integraciones.md](runbooks/operabilidad-integraciones.md) | Gestión de fallos de bandeja de salida y reintentos auditados (RF-063) |
+| [despliegue-railway.md](despliegue-railway.md) | Variables de entorno, migraciones y verificación de despliegue en Railway |
 
-## Decisiones y diseño
-| Carpeta o archivo | Contenido |
+## 2. Arquitectura, seguridad y diseño
+| Documento | Qué contiene |
 |---|---|
-| [adr/](adr/README.md) | Decisiones de arquitectura (ADR): API pública, QR de mesa firmado y PIN |
-| [architecture/](architecture/README.md) y [security/](security/README.md) | Referencias de arquitectura y seguridad |
-| [RF-001-perimetro.md](RF-001-perimetro.md), [RF-002-aislamiento.md](RF-002-aislamiento.md) | Diseño de perímetro empresarial y de aislamiento entre empresas |
-| [despliegue-railway.md](despliegue-railway.md) | Variables y verificación para desplegar en Railway |
+| [architecture/README.md](architecture/README.md) | Arquitectura modular por capas, mapa de dominio y reglas invariantes |
+| [security/README.md](security/README.md) | Modelo de seguridad, 2FA, QR opaco, rate limit directo IP y alertas |
+| [adr/README.md](adr/README.md) | Decisiones de arquitectura (ADR-0019 API pública, ADR-0020 QR opaco y PIN) |
+| [diseno/RF-001-perimetro.md](diseno/RF-001-perimetro.md), [diseno/RF-002-aislamiento.md](diseno/RF-002-aislamiento.md), [diseno/RF-001-004-nucleo.md](diseno/RF-001-004-nucleo.md) | Diseño de perímetro, aislamiento multiempresa y núcleo transaccional |
+| [diseno/RF-070-fixtures.md](diseno/RF-070-fixtures.md), [diseno/RF-085-gobernanza.md](diseno/RF-085-gobernanza.md) | Fixtures sintéticos de compras/XML y gobernanza de inteligencia/IA |
 
-## Registro del trabajo y auditoría
-| Carpeta o archivo | Contenido |
+## 3. Control del proyecto y auditoría
+| Documento | Qué contiene |
 |---|---|
-| [bitacora/](bitacora/) | Qué se hizo cada día, con evidencia, defectos y pendientes |
-| [auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md](auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md) | Checklist experto para auditar SDD ↔ código ↔ evidencia antes de marcar TESTED/ACCEPTED |
-| [fase-0/](fase-0/README.md) | Diagnóstico inicial y plan de la fase 0 |
+| [control/BLOCKERS.md](control/BLOCKERS.md) | Bloqueos activos (VT-01..VT-07, permisos, decisiones de Gerencia) |
+| [control/RISK_REGISTER.md](control/RISK_REGISTER.md) | Registro de riesgos y mitigaciones vigentes |
+| [control/TEST_PLAN.md](control/TEST_PLAN.md) | Plan y cobertura de pruebas (447 backend, 70 frontend, 51 landing, E2E) |
+| [control/LEARNING_LOG.md](control/LEARNING_LOG.md) | Aprendizajes operativos y técnicos del equipo |
+| [control/REUSE_MATRIX.csv](control/REUSE_MATRIX.csv) | Matriz de reutilización desde el núcleo base |
+| [auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md](auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md) | Checklist experto de verificación SDD ↔ código ↔ evidencia |
+| [bitacora/](bitacora/) y [fase-0/README.md](fase-0/README.md) | Bitácora diaria y diagnóstico histórico de fase 0 |
 
-## Otros documentos del proyecto
-El control de avance (estado, trazabilidad, decisiones, bloqueos y riesgos) está en la raíz del repositorio: ver la tabla «Control del proyecto» del [README](../README.md). El resumen de cambios por versión está en [CHANGELOG.md](../CHANGELOG.md).
+> En la raíz del repositorio viven solo los archivos canónicos de primer nivel: [`README.md`](../README.md), [`CHANGELOG.md`](../CHANGELOG.md), [`SECURITY.md`](../SECURITY.md), [`AGENTS.md`](../AGENTS.md), [`REQUIREMENTS_TRACEABILITY_MATRIX.csv`](../REQUIREMENTS_TRACEABILITY_MATRIX.csv), [`IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md), [`DECISION_LOG.md`](../DECISION_LOG.md) y [`EVIDENCE_INDEX.md`](../EVIDENCE_INDEX.md).

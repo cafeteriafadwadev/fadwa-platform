@@ -1,4 +1,5 @@
-# Backend
+# `backend/` (módulos puros heredados de fase inicial)
 
-Monolito modular previsto, sujeto a DA-01. PostgreSQL previsto, no creado.
-identity y tenancy son adaptadores: hoy no hay implementacion ni simulador ejecutable.
+El servicio en producción y todas las rutas FastAPI + PostgreSQL viven en [`../servicio/`](../servicio/README.md).
+
+Esta carpeta conserva únicamente los 6 módulos de lógica pura sin base de datos (`analytics`, `integrations`, `inventory`, `payments`, `procurement`, `tenancy`) que aún ejercitan las pruebas unitarias rápidas en [`../tests/`](../tests/). No agregar código de runtime aquí.
