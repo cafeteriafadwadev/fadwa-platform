@@ -1,10 +1,13 @@
 openapi: 3.0.3
 info:
   title: Fadwa public contract
-  version: 0.4.1-qr-opaco
+  version: 0.5.0
   description: >
     Lectura publica de catalogo y disponibilidad. Platform es la duena. Solo sale la ultima revision publicada (RF-010).
     Auth de servicio Bearer. Solo datos comerciales publicos: sin datos operativos internos ni PII.
+    0.5.0: categorias comerciales (title/subtitle/note/extra/position), description/note/variants por item,
+    station (estacion de preparacion) y variantId opcional en pedidos. Compatible con clientes 0.4.1 si ignoran
+    campos nuevos; categoryId pasa de estacion a categoria comercial cuando hay carta comercial.
     Ver fase-0/API_CONTRACTS.md y ADR-0019.
 servers:
   - url: /
@@ -15,13 +18,18 @@ paths:
     get:
       summary: Carta versionada de la sucursal publica
       operationId: getPublicCatalog
+      parameters:
+        - in: query
+          name: branch
+          schema: {type: string}
+          description: Sucursal (RF-052). Default PUBLIC_SUCURSAL_ID.
       responses:
         "200":
-          description: Proyeccion publica agrupada por estacion
+          description: Proyeccion publica agrupada por categoria comercial
           headers:
             ETag:
               schema: {type: string}
-              description: Hash de pares producto/version
+              description: Hash de pares producto/version/variantes
           content:
             application/json:
               schema:
@@ -32,8 +40,12 @@ paths:
           description: Servicio no autenticado
   /api/v1/public/categories:
     get:
-      summary: Categorias publicadas (estaciones)
+      summary: Categorias comerciales publicadas
       operationId: getPublicCategories
+      parameters:
+        - in: query
+          name: branch
+          schema: {type: string}
       responses:
         "200":
           description: Categorias
@@ -47,6 +59,10 @@ paths:
     get:
       summary: Senal comercial sin cantidades
       operationId: getPublicAvailability
+      parameters:
+        - in: query
+          name: branch
+          schema: {type: string}
       responses:
         "200":
           description: disponible, agotado o no_publicado
@@ -76,6 +92,9 @@ paths:
           name: Idempotency-Key
           required: true
           schema: {type: string, maxLength: 128}
+        - in: query
+          name: branch
+          schema: {type: string}
       requestBody:
         required: true
         content:
@@ -96,7 +115,7 @@ paths:
         "409":
           description: Clave reutilizada con otro cuerpo (clave_reutilizada), mesa con cuenta abierta (mesa_ocupada) o canal QR de la mesa cerrado por caja (qr_cerrado)
         "422":
-          description: Producto no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)
+          description: Producto/variante no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)
         "429":
           description: Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada)
         "503":
@@ -126,17 +145,32 @@ components:
       type: http
       scheme: bearer
   schemas:
+    CatalogVariant:
+      type: object
+      required: [id, name, price]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        price: {type: integer, description: Precio entero CLP de la variante}
+      additionalProperties: false
     CatalogItem:
       type: object
-      required: [id, title, price, currency, revision, categoryId, active]
+      required: [id, title, price, currency, revision, categoryId, active, description, note, variants, station]
       properties:
         id: {type: string}
         title: {type: string}
-        price: {type: integer, description: Precio entero CLP}
+        description: {type: string}
+        price: {type: integer, description: Precio entero CLP base}
         currency: {type: string, enum: [CLP]}
         revision: {type: integer, description: Version publicada}
-        categoryId: {type: string, description: Estacion (barra, cocina, vitrina)}
+        categoryId: {type: string, description: Categoria comercial (fallback estacion si no hay carta comercial)}
+        station: {type: string, description: Estacion de preparacion (barra, cocina, vitrina)}
         active: {type: boolean}
+        note: {type: string}
+        variants:
+          type: array
+          items:
+            $ref: "#/components/schemas/CatalogVariant"
       additionalProperties: false
     Category:
       type: object
@@ -144,6 +178,10 @@ components:
       properties:
         id: {type: string}
         title: {type: string}
+        subtitle: {type: string}
+        note: {type: string}
+        extra: {type: string}
+        position: {type: integer}
         items:
           type: array
           items:
@@ -151,7 +189,7 @@ components:
       additionalProperties: false
     Catalog:
       type: object
-      required: [categories, sucursalId, catalogRevision]
+      required: [categories, sucursalId, catalogRevision, contractVersion]
       properties:
         categories:
           type: array
@@ -159,10 +197,11 @@ components:
             $ref: "#/components/schemas/Category"
         sucursalId: {type: string}
         catalogRevision: {type: integer, description: "Revisión publicada vigente (0 = nada publicado)"}
+        contractVersion: {type: string, enum: ["0.5.0"]}
       additionalProperties: false
     Categories:
       type: object
-      required: [categories]
+      required: [categories, contractVersion]
       properties:
         categories:
           type: array
@@ -172,7 +211,12 @@ components:
             properties:
               id: {type: string}
               title: {type: string}
+              subtitle: {type: string}
+              note: {type: string}
+              extra: {type: string}
+              position: {type: integer}
             additionalProperties: false
+        contractVersion: {type: string, enum: ["0.5.0"]}
       additionalProperties: false
     AvailabilityItem:
       type: object
@@ -185,7 +229,7 @@ components:
       additionalProperties: false
     Availability:
       type: object
-      required: [items, sucursalId, catalogRevision]
+      required: [items, sucursalId, catalogRevision, contractVersion]
       properties:
         items:
           type: array
@@ -193,6 +237,7 @@ components:
             $ref: "#/components/schemas/AvailabilityItem"
         sucursalId: {type: string}
         catalogRevision: {type: integer, description: "Revisión publicada vigente (0 = nada publicado)"}
+        contractVersion: {type: string, enum: ["0.5.0"]}
       additionalProperties: false
     OrderRequest:
       type: object
@@ -208,6 +253,7 @@ components:
             properties:
               id: {type: string}
               quantity: {type: integer, minimum: 1, maximum: 20}
+              variantId: {type: string, description: Variante publicada; el precio sale de catalogo_revision_variantes}
             additionalProperties: false
         name: {type: string, maxLength: 40, description: "Nombre de pila para llamar al cliente; sin contacto"}
         mesaToken:

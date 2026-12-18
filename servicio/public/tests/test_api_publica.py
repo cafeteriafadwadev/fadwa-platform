@@ -189,8 +189,11 @@ def test_3_catalog_sin_costo_stock_pii(clientes):
     assert "ETag" in r.headers
     assert body["sucursalId"] == "CENTRO" and body["catalogRevision"] == 1
     espresso = _items(r)["espresso"]
-    assert espresso == {"id": "espresso", "title": "Espresso", "price": 2200, "currency": "CLP",
-                        "revision": 1, "categoryId": "barra", "active": True}
+    assert espresso == {
+        "id": "espresso", "title": "Espresso", "description": "", "price": 2200, "currency": "CLP",
+        "revision": 1, "categoryId": "barra", "station": "barra", "active": True, "note": "", "variants": [],
+    }
+    assert body.get("contractVersion") == "0.5.0"
 
 
 @pytest.mark.rf("RF-010")

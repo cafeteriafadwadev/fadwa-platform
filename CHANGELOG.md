@@ -1,8 +1,16 @@
 # Registro de cambios
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El contrato de la API pública (`contracts/public-api.yaml`) se versiona aparte (hoy 0.4.1-qr-opaco).
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El contrato de la API pública (`contracts/public-api.yaml`) se versiona aparte (hoy 0.5.0).
 
 ## [Sin publicar]
+
+### Agregado
+- **Carta comercial pública (contrato `0.5.0`)**: categorías comerciales (`subtitle`/`note`/`extra`/`position`), presentación de producto (`description`/`note`/`orden`/`externo_id`), variantes congeladas en la revisión publicada y `station` (estación de preparación). Migración `0137` reversible.
+- **Importador idempotente** del snapshot real `database/seeds/carta/fadwa-menu-snapshot-2026-12-18.json` (7 categorías, 137 ítems, 11 variantes) vía `python -m servicio.importar_carta`; carga en borrador operativo **sin** autopublicar (RF-010).
+
+### Corregido
+- **Respaldo/restauración PG 16 ↔ dumps pg_dump 17+**: sanitiza `SET transaction_timeout` en dump y restore (`servicio/cafeteria/respaldo.py`).
+- **Aislamiento de `test_importacion_productos`**: base desechable obligatoria con `DATABASE_URL_TEST` (v1-issue-11).
 
 ## [0.6.0] - 2026-12-18
 

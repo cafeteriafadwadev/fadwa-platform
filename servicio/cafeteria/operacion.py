@@ -288,7 +288,21 @@ class Nucleo:
                     "SELECT producto_id, version FROM catalogo_revision_items WHERE empresa_id = %s AND sucursal_id = %s "
                     "AND revision = %s ORDER BY producto_id", (empresa_id, sucursal_id, ultima),
                 ).fetchall()
-                if [tuple(f) for f in previa] == [tuple(f) for f in vigente]:
+                prev_vars = self.c.execute(
+                    "SELECT producto_id, variante_id, name, precio_clp, orden FROM catalogo_revision_variantes "
+                    "WHERE empresa_id = %s AND sucursal_id = %s AND revision = %s "
+                    "ORDER BY producto_id, orden, variante_id",
+                    (empresa_id, sucursal_id, ultima),
+                ).fetchall()
+                vig_vars = self.c.execute(
+                    "SELECT v.producto_id, v.id, v.name, v.precio_clp, v.orden FROM producto_variantes v "
+                    "JOIN carta_sucursal c ON c.empresa_id = v.empresa_id AND c.producto_id = v.producto_id "
+                    "WHERE c.empresa_id = %s AND c.sucursal_id = %s AND v.activo "
+                    "ORDER BY v.producto_id, v.orden, v.id",
+                    (empresa_id, sucursal_id),
+                ).fetchall()
+                if ([tuple(f) for f in previa] == [tuple(f) for f in vigente]
+                        and [tuple(f) for f in prev_vars] == [tuple(f) for f in vig_vars]):
                     return {"sucursal_id": sucursal_id, "revision": ultima, "cambio": False}
             revision = ultima + 1
             self.c.execute(
@@ -300,6 +314,17 @@ class Nucleo:
                     "INSERT INTO catalogo_revision_items (empresa_id, sucursal_id, revision, producto_id, version) "
                     "VALUES (%s, %s, %s, %s, %s)", (empresa_id, sucursal_id, revision, producto_id, version),
                 )
+                for variante_id, name, precio_clp, orden in self.c.execute(
+                    "SELECT id, name, precio_clp, orden FROM producto_variantes "
+                    "WHERE empresa_id = %s AND producto_id = %s AND activo ORDER BY orden, id",
+                    (empresa_id, producto_id),
+                ):
+                    self.c.execute(
+                        "INSERT INTO catalogo_revision_variantes "
+                        "(empresa_id, sucursal_id, revision, producto_id, variante_id, name, precio_clp, orden) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                        (empresa_id, sucursal_id, revision, producto_id, variante_id, name, precio_clp, orden),
+                    )
             self._auditar(actor, empresa_id, sucursal_id, "publicar_catalogo_publico", "catalogo", f"{sucursal_id}:{revision}",
                           motivo=motivo, datos={"revision": revision, "productos": len(vigente)})
             self._evento(empresa_id, "CatalogoPublicado", f"{sucursal_id}:{revision}", sucursal_id,
