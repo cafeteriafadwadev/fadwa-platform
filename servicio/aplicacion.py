@@ -107,6 +107,7 @@ from .cafeteria import rutas_correcciones  # noqa: E402
 from .cafeteria import rutas_financiamiento  # noqa: E402
 from .cafeteria import rutas_fidelizacion_ledger  # noqa: E402
 from .cafeteria import rutas_descongelacion  # noqa: E402
+from .cafeteria import rutas_contabilidad, rutas_personal  # noqa: E402
 from .cafeteria import rutas_memoria  # noqa: E402
 from .cafeteria import rutas_experimentacion  # noqa: E402
 from .cafeteria import rutas_operabilidad  # noqa: E402
@@ -266,6 +267,8 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.include_router(rutas_financiamiento.router)
     app.include_router(rutas_fidelizacion_ledger.router)
     app.include_router(rutas_descongelacion.router)
+    app.include_router(rutas_contabilidad.router)
+    app.include_router(rutas_personal.router)
     app.include_router(rutas_experimentacion.router)
     app.include_router(rutas_operabilidad.router)
     app.include_router(rutas_promociones.router)

@@ -101,6 +101,17 @@ PERMISOS: dict[str, frozenset[str]] = {
 }
 
 
+# RF-044 y RF-045 (SDD-16, simulación; VT-04): contabilidad exportable y personal. Contabilidad es de finanzas y gerencia; los turnos
+# los registra administración o gerencia; las remuneraciones solo las ve, calcula y exporta gerencia (caja y el resto, nada).
+for _rol, _extra in {
+    "finanzas": {"ver_contabilidad", "exportar_contabilidad"},
+    "gerencia": {"ver_contabilidad", "exportar_contabilidad", "registrar_turno_personal", "ver_turnos_personal",
+                 "ver_remuneraciones", "calcular_remuneraciones", "exportar_remuneraciones"},
+    "administracion": {"registrar_turno_personal", "ver_turnos_personal"},
+    "auditoria": {"ver_contabilidad"},
+}.items():
+    PERMISOS[_rol] = PERMISOS[_rol] | frozenset(_extra)
+
 # RF-060: cuentas privilegiadas con autenticación reforzada (segundo factor TOTP de Herencia).
 ROLES_CON_DOBLE_FACTOR = frozenset({"administracion", "finanzas", "gerencia", "compras", "supervisor"})
 
