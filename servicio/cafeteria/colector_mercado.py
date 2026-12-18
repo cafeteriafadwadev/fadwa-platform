@@ -2,8 +2,9 @@
 
 Reglas estrictas de cumplimiento y seguridad:
 - Solo sincroniza fuentes en estado `aprobada`, con `uso_comercial = true`, vigentes y con método `api_oficial`.
-- Rechaza explícitamente `osintgram_experimental` y cualquier intento de scraping no autorizado o perfiles personales
-  (RF-085 / CA-14.10).
+- `osintgram_experimental` solo corre con OSINTGRAM_EXPERIMENTAL_HABILITADO=1 y HIKERAPI_KEY, sobre fuentes aprobadas
+  con licencia comercial, vía proveedor HTTPS (HikerAPI) y solo métricas agregadas de la publicación (texto, enlace,
+  interacciones, fecha). Nunca ubicaciones, listas de personas ni seguimiento de individuos (RF-085 / CA-14.10).
 - Protección SSRF: exige HTTPS, bloquea hosts locales/privados/link-local, acota tamaño (512 KB) y timeout (8 s).
 - Normaliza respuestas JSON de APIs oficiales (p. ej. Meta/Instagram Graph API comercial `data[]` o catálogos públicos
   `categories[].items[]`) y delega siempre en `InteligenciaMercado.ejecutar_recoleccion` (cuotas, deduplicación SHA-256,
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import socket
 import urllib.error
 import urllib.request
@@ -127,10 +129,10 @@ def parsear_payload_oficial(url_base: str, payload: Any) -> list[dict[str, Any]]
     return items
 
 
-def _fetch_https_json(url: str, bearer: str | None = None) -> tuple[int, Any]:
+def _fetch_https_json(url: str, bearer: str | None = None, cabecera: str = "Authorization") -> tuple[int, Any]:
     headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     if bearer:
-        headers["Authorization"] = f"Bearer {bearer}"
+        headers[cabecera] = f"Bearer {bearer}" if cabecera == "Authorization" else bearer
     req = urllib.request.Request(url, headers=headers, method="GET")
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT_SEGUNDOS) as resp:
@@ -165,18 +167,27 @@ def sincronizar_fuente_oficial(
     if fila is None:
         raise NoEncontrado("recurso no encontrado")
     url, metodo, estado, uso_comercial = fila
-    if metodo == "osintgram_experimental":
-        raise TransicionInvalida(
-            "osintgram_experimental está bloqueado para ejecución automática (RF-085): "
-            "usa api_oficial (p. ej. Meta Graph API comercial) o carga manual autorizada"
-        )
-    if metodo != "api_oficial":
+    experimental = metodo == "osintgram_experimental"
+    if experimental:
+        if os.environ.get("OSINTGRAM_EXPERIMENTAL_HABILITADO") != "1":
+            raise TransicionInvalida(
+                "osintgram_experimental está bloqueado: requiere OSINTGRAM_EXPERIMENTAL_HABILITADO=1 (RF-085)"
+            )
+        bearer = bearer or os.environ.get("HIKERAPI_KEY")
+        if not bearer:
+            raise TransicionInvalida("osintgram_experimental requiere HIKERAPI_KEY en el entorno")
+    elif metodo != "api_oficial":
         raise TransicionInvalida(f"la sincronización automática solo aplica a fuentes 'api_oficial' (actual: '{metodo}')")
     if estado != "aprobada" or not uso_comercial:
         raise TransicionInvalida("la fuente debe estar aprobada y contar con licencia de uso comercial")
 
     url_segura = validar_url_publica_https(url)
-    llamar = fetcher or _fetch_https_json
+    if fetcher is not None:
+        llamar = fetcher
+    elif experimental:
+        llamar = lambda u, b: _fetch_https_json(u, b, "x-access-key")  # noqa: E731 - HikerAPI usa x-access-key
+    else:
+        llamar = _fetch_https_json
     status, payload = llamar(url_segura, bearer)
     if status in (401, 403, 429):
         return mi.ejecutar_recoleccion(actor, empresa_id, fuente_id, items=[], http_status=status)
@@ -184,4 +195,4 @@ def sincronizar_fuente_oficial(
         raise TransicionInvalida(f"la fuente oficial respondió HTTP {status}")
     items = parsear_payload_oficial(url_segura, payload)
     res = mi.ejecutar_recoleccion(actor, empresa_id, fuente_id, items=items, http_status=status)
-    return {**res, "adaptador_ejecutado": "api_oficial", "items_recibidos": len(items)}
+    return {**res, "adaptador_ejecutado": metodo, "items_recibidos": len(items)}

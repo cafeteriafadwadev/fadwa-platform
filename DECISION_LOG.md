@@ -295,3 +295,10 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Modelo de ramas decidido por Cristóbal Herrera: solo `dev`, `qa` y `main` (producción). No hay ramas de feature. Lo que no se llevó a producción (servidor HTTP en memoria, copias del sitio público) queda en las etiquetas `archivo/linea-en-memoria-servidor-api` y `archivo/fase-0-evidencia-publica`.
 - Verificación: harness local 447 PASS, E2E público y por roles (104/104). Evidencia: `evidence/runs/20261218T171725Z_0948ae3d.json`.
 
+## Corte 2026-12-18 · OSINTgram experimental para seguimiento comercial
+
+- Decisión de Cristóbal Herrera: el método `osintgram_experimental` (RF-077) puede ejecutarse **solo** para seguimiento comercial de tiendas y fuentes abiertas, nunca perfiles personales ni seguimiento de individuos.
+- Condiciones: `OSINTGRAM_EXPERIMENTAL_HABILITADO=1` y `HIKERAPI_KEY` en el entorno; fuente aprobada por una persona distinta de quien la registra, con licencia de uso comercial y vigente; URL HTTPS pública (anti-SSRF); proveedor HikerAPI (cabecera `x-access-key`).
+- Solo se guardan métricas de la publicación (texto, enlace, interacciones, fecha). Ubicaciones y listas de personas se descartan. La deduplicación, el 429 diferido, la suspensión en 401/403 y el aislamiento del POS no cambian.
+- Esto matiza RF-085/CA-14.10, que prohibía la ejecución automática. Pendiente: confirmación de Gerencia en el acta. Prueba: `test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403`.
+

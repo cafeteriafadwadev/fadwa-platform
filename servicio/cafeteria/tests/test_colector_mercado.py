@@ -61,7 +61,7 @@ def test_ssrf_rechaza_http_y_direcciones_locales_o_privadas():
 @pytest.mark.postgres
 @pytest.mark.skipif(not URL_SERVIDOR, reason="define DATABASE_URL_TEST (servidor PostgreSQL)")
 @pytest.mark.rf("RF-077", "RF-085", "CA-14.02", "CA-14.10")
-def test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403(c, sucursal):  # noqa: F811
+def test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403(c, sucursal, monkeypatch):  # noqa: F811
     mi = InteligenciaMercado(c)
     admin, ger = actor(c, "u-admin"), actor(c, "u-ger")
     vig = date.today() + timedelta(days=90)
@@ -76,6 +76,23 @@ def test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403(c, sucur
     mi.aprobar_fuente(ger, EMP, f_osint["fuente_id"], "solo prueba de bloqueo")
     with pytest.raises(TransicionInvalida, match="osintgram_experimental está bloqueado"):
         sincronizar_fuente_oficial(mi, admin, EMP, f_osint["fuente_id"], fetcher=lambda u, b: (200, {"data": []}))
+
+    # 1b. Con indicador y clave corre, y solo guarda métricas agregadas (sin ubicación ni personas)
+    monkeypatch.setenv("OSINTGRAM_EXPERIMENTAL_HABILITADO", "1")
+    with pytest.raises(TransicionInvalida, match="HIKERAPI_KEY"):
+        sincronizar_fuente_oficial(mi, admin, EMP, f_osint["fuente_id"], fetcher=lambda u, b: (200, {"data": []}))
+    monkeypatch.setenv("HIKERAPI_KEY", "clave-prueba")
+    post = {"data": [{"id": "p1", "caption": "Promo 2x1 en latte #cafe", "permalink": "https://example.com/p/1",
+                      "like_count": 5, "comments_count": 1, "timestamp": "2026-12-01T10:00:00+0000",
+                      "location": {"name": "Casa de alguien", "lat": -36.6, "lng": -72.1}}]}
+    visto = {}
+    r0 = sincronizar_fuente_oficial(
+        mi, admin, EMP, f_osint["fuente_id"], fetcher=lambda u, b: (visto.setdefault("b", b), (200, post))[1],
+    )
+    assert visto["b"] == "clave-prueba" and r0["adaptador_ejecutado"] == "osintgram_experimental"
+    assert r0["items_nuevos"] == 1
+    assert "Casa de alguien" not in str(mi.listar_observaciones(admin, EMP, fuente_id=f_osint["fuente_id"]))
+    monkeypatch.delenv("OSINTGRAM_EXPERIMENTAL_HABILITADO")
 
     # 2. Fuente api_oficial aprobada: 200 guarda y deduplica, 429 difiere, 403 suspende
     f_api = mi.registrar_fuente(
