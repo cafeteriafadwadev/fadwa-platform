@@ -258,3 +258,11 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Alcance: los 30 requisitos con estado TESTED en `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (RF-001 a RF-004, RF-010 a RF-013, RF-015, RF-020 a RF-025, RF-030 a RF-034, RF-040, RF-050, RF-060, RF-061, RF-070, RF-072, RF-075, RF-078, RF-091 e INV). Cada fila lleva el sello en la columna `nota`.
 - Qué cubre: revisión técnica de código, pruebas y evidencia versionada. **No es la aceptación**: ningún requisito pasa a ACCEPTED hasta el acta v1.1 de Gerencia.
 - Consecuencias: se cierran las tareas «Evidencia y revisión humana» de los requisitos TESTED que las tienen; los issues padre siguen abiertos hasta el acta.
+
+## RF-071 · Descongelación por porciones (SDD-08, CA-08.01)
+
+- Estado: IMPLEMENTADA en simulación. No define plazos sanitarios: el plazo interno lo indica quien descongela y el modo `real` exige `PROTOCOLO_DESCONGELACION_APROBADO=1` (VT-07, decisión de Gerencia).
+- Descongelar no crea stock: el kardex no cambia; el lote reparte su saldo entre porciones congeladas y asignadas (`descongelaciones`). La condición de guardado es un historial aparte (`lote_condiciones`) porque `lotes` es de solo inserción.
+- La baja de lo vencido se hace con la baja de inventario existente; aquí solo se marca la porción como `descartada` con motivo.
+- Reversión: `servicio/migraciones/reversiones/0126_descongelacion.sql`, probada.
+

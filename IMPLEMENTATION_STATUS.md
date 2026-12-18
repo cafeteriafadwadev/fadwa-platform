@@ -7,7 +7,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta el acta v1.1 de Gerencia). Revisión técnica de los 30 requisitos TESTED hecha por Cristóbal Herrera, responsable de desarrollo, el 2026-12-18 (ver DECISION_LOG, «Revisión técnica 2026-12-18») |
-| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
+| TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070; RF-071 (descongelación simulada, 265 PASS) |
 | TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.1-qr-opaco** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06); RF-074 SDD-11 (parcial vía RF-040 + RF-078) |
@@ -15,7 +15,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 | NOT_VERIFIED (código de Herencia sin pruebas en Fadwa, PR #147) | RF-034, MFA de RF-060 |
 | BLOCKED | RF-041 (VT-03), RF-042 (VT-01), RF-043 (VT-02), RF-044 y RF-045 (VT-04) |
 | RETIRED | RF-073 (D-04; no reutilizar) |
-| BACKLOG | RF-071 SDD-08; resto |
+| BACKLOG | resto |
 
 ## Repositorios
 
@@ -82,6 +82,8 @@ Pendiente: respaldo y restauración probada (CP-06.05) y la política de operaci
 - Pedido al proveedor directo por su página web o por WhatsApp (RF-076, ADR-0022): en «Compras y facturas» se indica cómo se le pide a cada proveedor; la orden directa trae los botones para abrir su página y copiar la lista, o para abrir WhatsApp con el mensaje escrito. Nada se envía solo y no se guardan claves. Cargar el pedido solo en la página queda para la etapa de integraciones. Migración `0125` reversible y probada. Evidencia: `evidence/runs/20261216T233551Z_53f0dc20.json` (246 PASS). Recorrido el 2026-12-16 (`evidence/capturas/20261216_inc2_pedido_proveedor_botones.jpg`, `..._config.jpg`).
 - Encargos de compra versionados (RF-076, D-07, D-08, ADR-0021): una autorización reparte lo pedido en encargos vinculados (órdenes directas a cada proveedor y pedido a Enrique). En «Pedir compra», Administración cambia la cantidad y el proveedor de cada línea sin otra aprobación; cada cambio crea la versión siguiente con su revisión (quién, cuándo, motivo y qué cambió) y avisa a Enrique y a contabilidad. Para el proveedor queda en la bandeja de salida, pendiente del correo de compras (D-11). CP-C01.03 en `servicio/cafeteria/tests/test_encargos.py`. Migración `0123` reversible y probada. Evidencia: `evidence/runs/20261216T230722Z_4aff661c.json` (244 PASS, tras ponerse al día con main); recorrido el 2026-12-14 (`evidence/capturas/20261214_inc2_encargo_versionado_administracion.jpg`, `..._enrique.jpg`).
 - Precio pagado contra precio de mercado (RF-075, D-06, ADR-0017): pestaña «Precios» en `/bodega` con el último costo recibido junto a la referencia más baja de Chillán (comercio, producto, fecha y diferencia), historial por insumo, cotizaciones por proveedor y planilla para Excel. Todo sin IVA y por litro, kilo o unidad. CP-C01.02 en `servicio/cafeteria/tests/test_precios.py`. Migración `0119` reversible y probada. Evidencia: `evidence/runs/20261214T183417Z_a7aba7f4.json` (204 PASS); recorrido el 2026-12-13 (`evidence/capturas/20261213_inc2_precios_mercado.jpg`).
+
+- Descongelación por porciones (RF-071, SDD-08, CA-08.01): condición de guardado del lote (ambiente, refrigerado, congelado) y descongelación de porciones sin crear stock. El vencimiento efectivo es el menor entre inicio + plazo interno y la fecha límite del lote; un lote vencido, en cuarentena o bloqueado no se descongela; lo asignado vencido no cuenta como apto y se descarta con motivo. La propuesta de qué descongelar sale por FEFO y siempre pide aprobación de una persona. **Simulada**: sin protocolo sanitario aprobado (VT-07) el modo `real` se rechaza. Migración `0126` reversible y probada. Evidencia: `evidence/runs/20261218T135608Z_bcff9c2c.json` (265 PASS).
 
 Pendiente del Incremento 2: plazos sanitarios definitivos (VT-07, decisión de Gerencia).
 

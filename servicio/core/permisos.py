@@ -21,9 +21,11 @@ PERMISOS: dict[str, frozenset[str]] = {
                        # INV (ADR-0015): cualquier trabajador anota lo que lleva de la bodega a la cocina.
                        "trasladar_inventario"}),
     "produccion": frozenset({"ver", "marcar_preparada", "confirmar_entrega", "registrar_temperatura", "solicitar_compra",
-                             "trasladar_inventario"}),
+                             "trasladar_inventario",
+                             # RF-071 (SDD-08): descongela porciones de un lote congelado.
+                             "descongelar"}),
     "bodega": frozenset({"ver", "inventario_inicial", "registrar_recepcion", "registrar_conteo", "registrar_temperatura",
-                         "solicitar_compra", "trasladar_inventario"}),
+                         "solicitar_compra", "trasladar_inventario", "descongelar"}),
     "administracion": frozenset({
         "ver", "abrir_cuenta", "abrir_cuenta_virtual", "abrir_cuenta_credito", "agregar_lineas",
         "enviar_comanda", "cancelar_unidad", "registrar_pago", "dar_de_baja", "confirmar_entrega",
@@ -42,8 +44,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         "trasladar_inventario", "corregir_traslado",
         # RF-034 (ADR-0013): anota los pagos hechos a proveedores.
         "pagar_proveedores",
-        # RF-071: ve las correcciones de supervisor.
-        "ver_correcciones",
+        # RF-091: ve las correcciones de supervisor. RF-071 (SDD-08): descongela porciones de un lote congelado.
+        "ver_correcciones", "descongelar",
         # RF-075 (ADR-0017): precios de mercado y cotizaciones.
         "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
         # RF-076 (D-07, D-08, ADR-0021): cambia cantidad y proveedor de los encargos autorizados, con versión.
