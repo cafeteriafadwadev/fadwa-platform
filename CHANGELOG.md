@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 ## [Sin publicar]
 
+### Agregado (cierre de integraciones, simuladas)
+- **Conciliación Getnet (RF-041, SDD-02, SDD-11)**: lote sintético idempotente conciliado contra los pagos con tarjeta, diferencias con decisión humana, confirmación incierta pendiente sin duplicar el efecto, subtotal por turno. Migración `0138`. Modo real bloqueado hasta VT-03.
+- **Documento de venta (RF-042, SDD-02, CP-02.04)**: un documento por pago (voucher, DTE simulado, transferencia sin tratamiento), sin duplicar, conciliación única del resultado incierto; no válido tributariamente. Migración `0139`. Bloqueado hasta VT-01.
+- **Crédito empresarial: facturación mensual y cobranza (RF-014, RF-043, SDD-04)**: factura mensual por cliente y período, doble facturación rechazada, abonos de solo inserción, cuenta corriente y documentos simulados. Migración `0140`. Bloqueado hasta VT-02.
+- **Contabilidad en Nubox y personal en Previred (RF-044, RF-045, SDD-16)**: lotes de exportación sin duplicar con reverso, turnos con historia, remuneraciones estimadas sin valor legal solo para gerencia. Migración `0141`. Bloqueado hasta VT-04.
+- **Financiamiento empresarial (RF-005, SDD-18)** (`0128`), **simulación de precios (RF-081)** (`0129`), **experimentación comercial (RF-083)** (`0131`) y **memoria y aprendizaje (RF-084)** (`0132`), todos simulados y sin tocar carta ni precios.
+- **Modelo de ramas**: solo `dev`, `qa` y `main`. La línea en memoria (#143 a #146) quedó archivada en las etiquetas `archivo/*`.
+
 ### Agregado
 - **Carta comercial pública (contrato `0.5.0`)**: categorías comerciales (`subtitle`/`note`/`extra`/`position`), presentación de producto (`description`/`note`/`orden`/`externo_id`), variantes congeladas en la revisión publicada y `station` (estación de preparación). Migración `0137` reversible.
 - **Importador idempotente** del snapshot real `database/seeds/carta/fadwa-menu-snapshot-2026-12-18.json` (7 categorías, 137 ítems, 11 variantes) vía `python -m servicio.importar_carta`; carga en borrador operativo **sin** autopublicar (RF-010).

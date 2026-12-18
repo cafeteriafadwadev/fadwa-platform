@@ -288,4 +288,10 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Frontend operativo/administrativo: nueva vista `/gestion` y ampliación de `/efectivo`, `/bodega` y `/carta` con 46/46 rutas front↔back verificadas.
 - Permanecen abiertos únicamente los 22 issues bloqueados por integraciones externas (`VT-01`..`VT-04`: SII, Getnet, Nubox, Previred) y los 3 issues de la Adenda v1.2 no aprobada (`RF-087`, `RF-088`, `RF-090`).
 
+## Corte 2026-12-18 · integraciones externas en simulación y modelo de ramas
+
+- RF-041 (Getnet, VT-03), RF-042 (documento de venta, VT-01), RF-014 y RF-043 (crédito y documentación, VT-02), RF-044 (Nubox, VT-04) y RF-045 (Previred, VT-04) quedan implementados **solo en simulación** (migraciones `0138` a `0141`, reversibles y probadas). Todo documento o archivo es sintético, marcado `simulado` y sin validez tributaria o legal; el modo real se rechaza por configuración (`GETNET_REAL_HABILITADO`, `EMISION_DTE_REAL_APROBADA`, `EMISION_CREDITO_REAL_APROBADA`, `NUBOX_INTEGRACION_APROBADA`, `PREVIRED_INTEGRACION_APROBADA`) y aun con ellas no hay integración conectada. **Simulación no acredita integración real**: cada VT sigue abierta hasta tener su evidencia externa.
+- RF-087, RF-088 y RF-090 (adenda v1.2 no aprobada) no se implementan.
+- Modelo de ramas decidido por Cristóbal Herrera: solo `dev`, `qa` y `main` (producción). No hay ramas de feature. Lo que no se llevó a producción (servidor HTTP en memoria, copias del sitio público) queda en las etiquetas `archivo/linea-en-memoria-servidor-api` y `archivo/fase-0-evidencia-publica`.
+- Verificación: harness local 447 PASS, E2E público y por roles (104/104). Evidencia: `evidence/runs/20261218T171725Z_0948ae3d.json`.
 
