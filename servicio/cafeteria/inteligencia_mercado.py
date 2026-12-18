@@ -121,6 +121,47 @@ class VistaPosSoloLectura:
 class InteligenciaMercado(Nucleo):
     """Pipeline completo SDD-14 sobre PostgreSQL: competidores, fuentes, OSINT, señales, tendencias, eventos y gobernanza."""
 
+    def listar_fuentes_y_competidores(self, actor: Actor, empresa_id: str) -> dict:
+        actor.exigir("ver_inteligencia_mercado", empresa_id, None)
+        comp = [
+            {"competidor_id": r[0], "nombre": r[1], "categoria": r[2], "zona": r[3], "url_publica": r[4], "activo": bool(r[5])}
+            for r in self.c.execute(
+                "SELECT id, nombre, categoria, zona, url_publica, activo FROM mi_competidores "
+                "WHERE empresa_id = %s ORDER BY creado_en DESC LIMIT 200", (empresa_id,),
+            ).fetchall()
+        ]
+        fnts = [
+            {"fuente_id": r[0], "competidor_id": r[1], "url": r[2], "metodo": r[3], "estado": r[4],
+             "vigencia_hasta": r[5].isoformat(), "registrado_por": r[6], "aprobado_por": r[7]}
+            for r in self.c.execute(
+                "SELECT id, competidor_id, url, metodo, estado, vigencia_hasta, registrado_por, aprobado_por "
+                "FROM mi_fuentes WHERE empresa_id = %s ORDER BY creado_en DESC LIMIT 200", (empresa_id,),
+            ).fetchall()
+        ]
+        return {"competidores": comp, "fuentes": fnts}
+
+    def listar_eventos_locales(self, actor: Actor, empresa_id: str, sucursal_id: str) -> dict:
+        actor.exigir("ver_inteligencia_mercado", empresa_id, sucursal_id)
+        evs = [
+            {"evento_id": r[0], "titulo": r[1], "organizador": r[2], "fecha_inicio": r[3].isoformat(),
+             "estado": r[4], "capacidad_publicada": r[5]}
+            for r in self.c.execute(
+                "SELECT id, titulo, organizador, fecha_inicio, estado, capacidad_publicada FROM mi_eventos_locales "
+                "WHERE empresa_id = %s AND sucursal_id = %s ORDER BY fecha_inicio DESC LIMIT 100",
+                (empresa_id, sucursal_id),
+            ).fetchall()
+        ]
+        props = [
+            {"propuesta_id": r[0], "evento_id": r[1], "titulo_actividad": r[2], "aforo": r[3],
+             "punto_equilibrio": r[4], "estado": r[5], "motivo_bloqueo": r[6]}
+            for r in self.c.execute(
+                "SELECT id, evento_id, titulo_actividad, aforo, punto_equilibrio, estado, motivo_bloqueo "
+                "FROM mi_evento_propuestas WHERE empresa_id = %s AND sucursal_id = %s ORDER BY creado_en DESC LIMIT 100",
+                (empresa_id, sucursal_id),
+            ).fetchall()
+        ]
+        return {"eventos": evs, "propuestas": props}
+
     # ------------------------------------------------------------------ RF-076: Competidores y fuentes (CA-14.01, CA-14.10)
     def registrar_competidor(
         self, actor: Actor, empresa_id: str, nombre: str, categoria: str, zona: str, *,

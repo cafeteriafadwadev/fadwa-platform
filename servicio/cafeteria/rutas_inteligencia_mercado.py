@@ -84,6 +84,18 @@ class PropuestaEventoNueva(_Estricto):
     stock_apto_verificado: StrictBool = True
 
 
+@router.get("/fuentes")
+def listar_fuentes(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return mi.listar_fuentes_y_competidores(actor, empresa)
+
+
+@router.get("/sucursales/{sucursal_id}/eventos")
+def listar_eventos(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return mi.listar_eventos_locales(actor, empresa, sucursal_id)
+
+
 @router.post("/competidores")
 def registrar_competidor(datos: CompetidorNuevo, idempotency_key: str | None = Header(default=None),
                          sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:

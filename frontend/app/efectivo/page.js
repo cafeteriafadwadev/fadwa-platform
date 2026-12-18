@@ -5,11 +5,12 @@ import { api, accion } from '../../lib/api.js'
 import { Barra, useAmbito } from '../../lib/ambito.js'
 import { fechaChile, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
-import { aplicacionesValidas, montoEnteroPositivo } from '../../lib/efectivo.js'
+import { aplicacionesValidas, conciliacionValida, montoEnteroPositivo } from '../../lib/efectivo.js'
 
 const BASE = '/cafeteria/custodia'
 const BANCO_DEPOSITO = 'Banco Santander'
 const ESTADO = { por_recoger: 'Por recoger', en_custodia: 'En custodia', depositado: 'Depositado' }
+const ESTADO_CONC = { pendiente: 'Pendiente', conciliado: 'Conciliado', excepcion: 'Excepción' }
 
 // Efectivo retirado de las cajas (Incremento 3, D-12, SDD-11): el encargado de compras recoge cada retiro,
 // confirma lo que recibió y lo deposita con su comprobante. Finanzas, gerencia y auditoría ven la conciliación.
@@ -18,6 +19,7 @@ export default function Efectivo() {
   const [datos, setDatos] = useState(null)
   const [aviso, setAviso] = useState({ tipo: '', texto: '' })
   const custodia = !!ambito && ['compras', 'administracion'].some((r) => ambito.roles.includes(r))
+  const concilia = !!ambito && ['finanzas', 'gerencia'].some((r) => ambito.roles.includes(r))
 
   const cargar = useCallback(async () => {
     try {
@@ -62,7 +64,7 @@ export default function Efectivo() {
             </section>
             <Retiros retiros={datos.retiros} custodia={custodia} ejecutar={ejecutar} />
             {custodia && <NuevoDeposito retiros={datos.retiros.filter((r) => r.estado === 'en_custodia')} ejecutar={ejecutar} />}
-            <Depositos depositos={datos.depositos} />
+            <Depositos depositos={datos.depositos} concilia={concilia} ejecutar={ejecutar} />
           </div>
         )}
       </main>
@@ -173,17 +175,70 @@ function NuevoDeposito({ retiros, ejecutar }) {
   )
 }
 
-function Depositos({ depositos }) {
+function Depositos({ depositos, concilia, ejecutar }) {
+  const [abierto, setAbierto] = useState(null)
+  const [montoBanco, setMontoBanco] = useState('')
+  const [refBanco, setRefBanco] = useState('')
+  const [nota, setNota] = useState('')
+  const intento = useRef(crypto.randomUUID())
+
   if (!depositos.length) return null
+
+  async function confirmarConciliacion(d) {
+    const monto = montoEnteroPositivo(montoBanco, true)
+    const ok = await ejecutar(
+      `conciliar:${d.deposito_id}:${intento.current}`,
+      `${BASE}/depositos/${d.deposito_id}/conciliar`,
+      { monto_banco_clp: monto, referencia_bancaria: refBanco.trim(), ...(nota.trim() ? { nota: nota.trim() } : {}) },
+      'Conciliación bancaria registrada.',
+    )
+    if (ok) { setAbierto(null); setMontoBanco(''); setRefBanco(''); setNota(''); intento.current = crypto.randomUUID() }
+  }
+
   return (
     <section className="panel">
-      <h2>Depósitos</h2>
+      <h2>Depósitos y conciliación bancaria (SDD-11)</h2>
       <table className="tabla">
-        <thead><tr><th>Fecha</th><th>Banco y comprobante</th><th>Monto</th><th>Registró</th></tr></thead>
+        <thead><tr><th>Fecha</th><th>Banco y comprobante</th><th>Monto</th><th>Registró</th><th>Conciliación</th><th /></tr></thead>
         <tbody>
-          {depositos.map((d) => (
-            <tr key={d.deposito_id}><td>{d.fecha}</td><td>{d.banco} · {d.comprobante}</td><td>{pesos(d.monto_clp)}</td><td>{d.registrado_por}</td></tr>
-          ))}
+          {depositos.map((d) => {
+            const est = d.conciliacion_estado || 'pendiente'
+            const monto = montoEnteroPositivo(montoBanco, true)
+            return (
+              <tr key={d.deposito_id}>
+                <td>{d.fecha}</td>
+                <td>{d.banco} · {d.comprobante}</td>
+                <td>{pesos(d.monto_clp)}</td>
+                <td>{d.registrado_por}</td>
+                <td>
+                  <span className={est === 'excepcion' ? 'alerta' : ''}>{ESTADO_CONC[est] || est}</span>
+                  {d.referencia_bancaria && <div className="chico">ref. {d.referencia_bancaria} · banco {pesos(d.monto_banco_clp)}</div>}
+                  {d.diferencia_banco_clp ? <div className="chico alerta">diferencia {pesos(d.diferencia_banco_clp)}: {d.nota_conciliacion}</div> : null}
+                </td>
+                <td>
+                  {concilia && est === 'pendiente' && abierto !== d.deposito_id && (
+                    <button onClick={() => { setAbierto(d.deposito_id); setMontoBanco(String(d.monto_clp)); setRefBanco(''); setNota('') }}>
+                      Conciliar
+                    </button>
+                  )}
+                  {abierto === d.deposito_id && (
+                    <div className="bloque">
+                      <label>Monto en cartola<input inputMode="numeric" value={montoBanco} onChange={(e) => setMontoBanco(e.target.value)} /></label>
+                      <label>Referencia bancaria<input value={refBanco} placeholder="CARTOLA-..." onChange={(e) => setRefBanco(e.target.value)} /></label>
+                      {monto !== null && monto !== d.monto_clp && (
+                        <label>Motivo de diferencia (mínimo 10 caracteres)<input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+                      )}
+                      <div className="fila">
+                        <button className="primario" disabled={!conciliacionValida(d.monto_clp, montoBanco, refBanco, nota)}
+                          onClick={() => confirmarConciliacion(d)}>Confirmar</button>
+                        <button onClick={() => setAbierto(null)}>Cancelar</button>
+                      </div>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </section>

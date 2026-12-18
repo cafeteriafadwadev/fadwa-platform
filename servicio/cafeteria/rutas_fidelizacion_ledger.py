@@ -56,6 +56,12 @@ class EnsayoMigracion(_Estricto):
     puntos_esperados_total: StrictInt = Field(ge=0)
 
 
+@router.get("/socios")
+def listar_socios(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    with _nucleo(sesion, conexion, FidelizacionLedger) as (fl, actor, empresa):
+        return {"socios": fl.listar_socios(actor, empresa)}
+
+
 @router.post("/socios")
 def registrar_socio(datos: SocioNuevo, idempotency_key: str | None = Header(default=None),
                     sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:

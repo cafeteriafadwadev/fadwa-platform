@@ -186,6 +186,20 @@ class FidelizacionLedger(Nucleo):
             return self._ejecutar(empresa_id, clave, "canjear_puntos",
                                   {"socio_id": socio_id, "puntos": puntos, "recompensa": rec}, operacion)
 
+    def listar_socios(self, actor: Actor, empresa_id: str) -> list[dict]:
+        """Lista todos los socios de fidelización de la empresa con su saldo y estado opt-out."""
+        actor.exigir("ver_fidelizacion", empresa_id, None)
+        filas = self.c.execute(
+            "SELECT id, identificador, nombre, nivel, saldo_puntos, opt_out_campanas FROM fidelizacion_socios "
+            "WHERE empresa_id = %s ORDER BY creado_en DESC, id DESC LIMIT 200",
+            (empresa_id,),
+        ).fetchall()
+        return [
+            {"socio_id": r[0], "identificador": r[1], "nombre": r[2], "nivel": r[3],
+             "saldo_puntos": int(r[4]), "opt_out_campanas": bool(r[5])}
+            for r in filas
+        ]
+
     def elegibles_campana(self, actor: Actor, empresa_id: str) -> list[dict]:
         """Lista socios elegibles para campañas comerciales, excluyendo estrictamente opt-out."""
         actor.exigir("ver_fidelizacion", empresa_id, None)

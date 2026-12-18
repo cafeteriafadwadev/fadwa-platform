@@ -93,6 +93,7 @@ def test_http_fidelizacion_ledger_opt_out_y_migracion(clientes):
 
     assert adm.post(f"{BASE}/socios/{sid}/opt-out", json={"opt_out_campanas": True}).status_code == 200
     assert all(e["socio_id"] != sid for e in ger.get(f"{BASE}/campanas/elegibles").json()["elegibles"])
+    assert any(x["socio_id"] == sid and x["opt_out_campanas"] is True for x in ger.get(f"{BASE}/socios").json()["socios"])
 
     mig = ger.post(f"{BASE}/migraciones/ensayo", json={
         "origen": "club-v1",

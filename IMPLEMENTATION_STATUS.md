@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Corte: 2026-12-18 (rama **`dev`**, harness **401 PASS / 0 FAIL / 0 SKIPPED**, evidencia `evidence/runs/20261218T154805Z_78438ca6.json`; frontend **65 PASS**; landing **50 PASS / 1 SKIPPED**). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Contrato: OpenAPI **0.4.1-qr-opaco**.
+Corte: 2026-12-18 (rama **`dev`**, harness **401 PASS / 0 FAIL / 0 SKIPPED**, evidencia `evidence/runs/20261218T154805Z_78438ca6.json`; frontend **69 PASS** incluyendo `/gestion`, conciliación en `/efectivo`, descongelación en `/bodega`, ciclo de vida y simulación/promociones en `/carta`; landing **50 PASS / 1 SKIPPED**). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Contrato: OpenAPI **0.4.1-qr-opaco**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 

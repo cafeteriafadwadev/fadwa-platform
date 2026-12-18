@@ -108,6 +108,8 @@ def test_flujo_http_sdd14_completo(clientes):
 
     tend = ger.get(f"{BASE}/sucursales/A/tendencias")
     assert tend.status_code == 200 and tend.json()["observaciones"][0]["competidores_distintos"] == 1
+    cat_mi = ger.get(f"{BASE}/fuentes")
+    assert cat_mi.status_code == 200 and len(cat_mi.json()["competidores"]) == 1 and len(cat_mi.json()["fuentes"]) == 1
 
     ev = adm.post(f"{BASE}/sucursales/A/eventos", json={
         "titulo": "Encuentro Baristas", "organizador": "Asociación", "fecha_inicio": "2026-12-23T18:00:00-03:00",
@@ -118,6 +120,7 @@ def test_flujo_http_sdd14_completo(clientes):
         "titulo_actividad": "Barra de filtrado", "aforo": 20, "costo_fijo_clp": 60000, "contribucion_unitaria_clp": 4000,
     }, headers=h())
     assert prop.status_code == 200 and prop.json()["punto_equilibrio"] == 15
+    assert len(ger.get(f"{BASE}/sucursales/A/eventos").json()["propuestas"]) == 1
     assert ger.post(f"{BASE}/propuestas-evento/{prop.json()['propuesta_id']}/decision",
                     json={"aprobar": True, "motivo": "Aprobado por gerencia"}).status_code == 200
     assert adm.post(f"{BASE}/eventos/{eid}/cancelar", json={"motivo": "Cancelado por organizador"}).json()["propuestas_en_revision"] == 1
