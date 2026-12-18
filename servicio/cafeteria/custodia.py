@@ -60,13 +60,24 @@ class Custodia(Nucleo):
             depositos = self.c.execute(
                 "SELECT d.id, d.fecha, d.banco, d.comprobante, d.monto_clp, u.nombre, d.nota, d.creado_en, "
                 " (SELECT json_agg(json_build_object('movimiento_id', a.movimiento_id, 'monto_clp', a.monto_clp)) "
-                "  FROM custodia_aplicaciones a WHERE a.empresa_id = d.empresa_id AND a.deposito_id = d.id) "
-                "FROM custodia_depositos d LEFT JOIN usuarios u ON u.id = d.registrado_por WHERE d.empresa_id = %s "
+                "  FROM custodia_aplicaciones a WHERE a.empresa_id = d.empresa_id AND a.deposito_id = d.id), "
+                " cc.estado, cc.monto_banco_clp, cc.diferencia_clp, cc.referencia_bancaria, cc.conciliado_por, cc.nota "
+                "FROM custodia_depositos d LEFT JOIN usuarios u ON u.id = d.registrado_por "
+                "LEFT JOIN custodia_conciliaciones cc ON cc.empresa_id = d.empresa_id AND cc.deposito_id = d.id "
+                "WHERE d.empresa_id = %s "
                 "ORDER BY d.fecha DESC, d.creado_en DESC LIMIT 200", (empresa_id,)).fetchall()
         return {
             "retiros": retiros,
-            "depositos": [{"deposito_id": i, "fecha": _iso(f), "banco": b, "comprobante": cp, "monto_clp": m, "registrado_por": u,
-                           "nota": n, "registrado_en": _iso(c), "aplicaciones": ap or []} for i, f, b, cp, m, u, n, c, ap in depositos],
+            "depositos": [
+                {
+                    "deposito_id": i, "fecha": _iso(f), "banco": b, "comprobante": cp, "monto_clp": m, "registrado_por": u,
+                    "nota": n, "registrado_en": _iso(c), "aplicaciones": ap or [],
+                    "conciliacion_estado": cc_est or "pendiente",
+                    "monto_banco_clp": cc_mb, "diferencia_banco_clp": cc_dif,
+                    "referencia_bancaria": cc_ref, "conciliado_por": cc_por, "nota_conciliacion": cc_nota,
+                }
+                for i, f, b, cp, m, u, n, c, ap, cc_est, cc_mb, cc_dif, cc_ref, cc_por, cc_nota in depositos
+            ],
             "totales": {
                 "por_recoger_clp": sum(r["retirado_clp"] for r in retiros if r["estado"] == "por_recoger"),
                 "en_custodia_clp": sum(r["en_custodia_clp"] for r in retiros),
@@ -165,3 +176,57 @@ class Custodia(Nucleo):
             return self._ejecutar(empresa_id, clave, "registrar_deposito",
                                   {"fecha": fecha.isoformat(), "banco": banco, "comprobante": comprobante,
                                    "aplicaciones": sorted(limpias), "nota": nota}, operacion)
+
+    def conciliar_deposito(self, actor: Actor, empresa_id: str, deposito_id: str, *, monto_banco_clp: int,
+                           referencia_bancaria: str, nota: str | None = None, clave: str | None = None) -> dict:
+        """Concilia un depósito contra el movimiento bancario (SDD-11, CA-11.01) con segregación de funciones."""
+        actor.exigir("conciliar_depositos", empresa_id, None)
+        monto_banco = _monto(monto_banco_clp, "el monto bancario", minimo=0)
+        ref = _texto(referencia_bancaria, "la referencia bancaria", 120, requerido=True, minimo=3)
+        nota = _texto(nota, "la nota", 500)
+
+        def operacion():
+            fila = self.c.execute(
+                "SELECT monto_clp, registrado_por FROM custodia_depositos WHERE empresa_id = %s AND id = %s FOR UPDATE",
+                (empresa_id, deposito_id),
+            ).fetchone()
+            if fila is None:
+                raise NoEncontrado("recurso no encontrado")
+            monto_dep, registrado_por = int(fila[0]), fila[1]
+            if registrado_por == actor.usuario_id:
+                raise TransicionInvalida("segregación de funciones: quien registró el depósito no puede conciliarlo")
+            if self.c.execute(
+                "SELECT 1 FROM custodia_conciliaciones WHERE empresa_id = %s AND deposito_id = %s",
+                (empresa_id, deposito_id),
+            ).fetchone():
+                raise TransicionInvalida("ese depósito ya fue conciliado")
+            diferencia = monto_banco - monto_dep
+            estado = "conciliado" if diferencia == 0 else "excepcion"
+            if estado == "excepcion" and (not nota or len(nota) < MIN_JUSTIFICACION):
+                raise DatoInvalido(f"diferencia bancaria de {_pesos(abs(diferencia))}: explica la excepción "
+                                   f"(mínimo {MIN_JUSTIFICACION} caracteres)")
+            cid = _id("CON")
+            self.c.execute(
+                "INSERT INTO custodia_conciliaciones "
+                "(empresa_id, id, deposito_id, estado, monto_deposito_clp, monto_banco_clp, diferencia_clp, "
+                "referencia_bancaria, nota, conciliado_por) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (empresa_id, cid, deposito_id, estado, monto_dep, monto_banco, diferencia, ref, nota, actor.usuario_id),
+            )
+            self._auditar(actor, empresa_id, None, "conciliar_deposito", "deposito", deposito_id, nota or "",
+                          datos={"conciliacion_id": cid, "estado": estado, "monto_deposito_clp": monto_dep,
+                                 "monto_banco_clp": monto_banco, "diferencia_clp": diferencia, "referencia_bancaria": ref})
+            self._evento(empresa_id, "DepositoConciliado", cid, deposito_id,
+                         {"deposito_id": deposito_id, "estado": estado, "diferencia_clp": diferencia})
+            return {
+                "conciliacion_id": cid, "deposito_id": deposito_id, "estado": estado,
+                "monto_deposito_clp": monto_dep, "monto_banco_clp": monto_banco,
+                "diferencia_clp": diferencia, "referencia_bancaria": ref,
+            }
+
+        with self.c.transaction():
+            return self._ejecutar(
+                empresa_id, clave, "conciliar_deposito",
+                {"deposito": deposito_id, "monto_banco": monto_banco, "ref": ref, "nota": nota},
+                operacion,
+            )

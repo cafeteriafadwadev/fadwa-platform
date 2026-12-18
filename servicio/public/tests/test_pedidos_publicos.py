@@ -142,3 +142,51 @@ def test_tokens_son_opacos_y_distintos(clientes):
     a = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}]}).json()["orderToken"]
     b = _post(clientes, {"items": [{"id": "espresso", "quantity": 1}]}).json()["orderToken"]
     assert a != b and len(a) >= 30
+
+
+@pytest.mark.rf("RF-052", "SDD-17", "CA-17.02")
+def test_ca_17_02_dos_sucursales_con_carta_distinta_enrutan_y_concilian_en_su_local(clientes):
+    """SDD-17 CA-17.02: dos sucursales con carta distinta; el pedido web va al local correcto y se concilia."""
+    from servicio.cafeteria.operacion import Nucleo
+    from servicio.core.permisos import cargar_actor
+
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        c.execute(
+            "INSERT INTO sucursales (empresa_id, id, unidad_id, nombre, pos_habilitado) "
+            "VALUES (%s, 'NORTE', 'CAFETERIA', 'Local Norte', true) ON CONFLICT DO NOTHING", (EMP,),
+        )
+        n = Nucleo(c)
+        ger = cargar_actor(c, clientes["ger_id"])
+        n.publicar_producto(ger, EMP, "matcha-norte", "Matcha Norte", 4800, "barra", {}, ["NORTE"])
+        n.publicar_catalogo_publico(ger, EMP, "NORTE", "carta inicial norte", clave=uuid.uuid4().hex)
+
+    # Cada sucursal expone su propia carta publicada.
+    cat_centro = clientes["cliente"].get("/api/v1/public/catalog", headers=_auth())
+    cat_norte = clientes["cliente"].get("/api/v1/public/catalog?branch=NORTE", headers=_auth())
+    assert cat_centro.status_code == 200 and cat_norte.status_code == 200
+    ids_centro = {i["id"] for cat in cat_centro.json()["categories"] for i in cat["items"]}
+    ids_norte = {i["id"] for cat in cat_norte.json()["categories"] for i in cat["items"]}
+    assert "matcha-norte" in ids_norte and "matcha-norte" not in ids_centro
+    assert "espresso" in ids_centro and "espresso" not in ids_norte
+
+    # Sucursal inexistente da 404.
+    assert clientes["cliente"].get("/api/v1/public/catalog?branch=INEXISTENTE", headers=_auth()).status_code == 404
+
+    # Pedido web con ?branch=NORTE entra en la cuenta y comanda de NORTE, nunca en CENTRO.
+    headers = {**_auth(), "Idempotency-Key": uuid.uuid4().hex}
+    r_norte = clientes["cliente"].post(
+        "/api/v1/public/orders?branch=NORTE",
+        json={"items": [{"id": "matcha-norte", "quantity": 2}], "name": "Camila"},
+        headers=headers,
+    )
+    assert r_norte.status_code == 202 and r_norte.json()["total"] == 9600
+    tok = r_norte.json()["orderToken"]
+    with psycopg.connect(clientes["url"]) as c:
+        row = c.execute(
+            "SELECT p.sucursal_id, cu.sucursal_id, cu.total_clp FROM pedidos_publicos p "
+            "JOIN cuentas cu ON cu.empresa_id = p.empresa_id AND cu.id = p.cuenta_id WHERE p.token = %s",
+            (tok,),
+        ).fetchone()
+        assert row == ("NORTE", "NORTE", 9600)
+    # Producto exclusivo de NORTE se rechaza al pedirlo en CENTRO.
+    assert _post(clientes, {"items": [{"id": "matcha-norte", "quantity": 1}]}).status_code == 422

@@ -13,13 +13,23 @@ from .auth import exigir_bearer_publico
 router = APIRouter(prefix="/api/v1/public", dependencies=[Depends(exigir_bearer_publico)])
 
 
-def _ambito(request: Request) -> tuple[str, str]:
+def _ambito(request: Request, conexion=None, branch: str | None = None) -> tuple[str, str]:
     config = request.app.state.configuracion
     empresa_id = (getattr(config, "empresa_id", None) or "").strip()
     if not empresa_id:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=503, detail="EMPRESA_ID no configurada para la API pública")
+    if branch is not None:
+        suc = branch.strip()
+        if not suc or len(suc) > 80:
+            raise HTTPException(status_code=422, detail="sucursal inválida")
+        if conexion is not None:
+            existe = conexion.execute(
+                "SELECT 1 FROM sucursales WHERE empresa_id = %s AND id = %s AND pos_habilitado",
+                (empresa_id, suc),
+            ).fetchone()
+            if existe is None:
+                raise HTTPException(status_code=404, detail="sucursal no encontrada")
+        return empresa_id, suc
     sucursal_id = (getattr(config, "public_sucursal_id", None) or "CENTRO").strip() or "CENTRO"
     return empresa_id, sucursal_id
 
@@ -28,10 +38,11 @@ def _ambito(request: Request) -> tuple[str, str]:
 def catalog(
     request: Request,
     response: Response,
+    branch: str | None = None,
     conexion=Depends(comun.conexion),
     if_none_match: str | None = Header(default=None),
 ):
-    empresa_id, sucursal_id = _ambito(request)
+    empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
     filas = proyeccion.leer_filas_carta(conexion, empresa_id, sucursal_id, revision)
     etag = f'"{proyeccion.etag_de_filas(revision, filas)}"'
@@ -42,16 +53,16 @@ def catalog(
 
 
 @router.get("/categories")
-def categories(request: Request, conexion=Depends(comun.conexion)) -> dict:
-    empresa_id, sucursal_id = _ambito(request)
+def categories(request: Request, branch: str | None = None, conexion=Depends(comun.conexion)) -> dict:
+    empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
     filas = proyeccion.leer_filas_carta(conexion, empresa_id, sucursal_id, revision)
     return proyeccion.categorias(filas)
 
 
 @router.get("/availability")
-def availability(request: Request, conexion=Depends(comun.conexion)) -> dict:
-    empresa_id, sucursal_id = _ambito(request)
+def availability(request: Request, branch: str | None = None, conexion=Depends(comun.conexion)) -> dict:
+    empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
     return proyeccion.disponibilidad(conexion, empresa_id, sucursal_id, revision)
 
@@ -63,12 +74,13 @@ def _servicio_pedidos(conexion):
 
 
 @router.post("/orders", status_code=202)
-def crear_pedido(request: Request, datos: dict = Body(...), idempotency_key: str | None = Header(default=None),
+def crear_pedido(request: Request, datos: dict = Body(...), branch: str | None = None,
+                 idempotency_key: str | None = Header(default=None),
                  conexion=Depends(comun.conexion)) -> dict:
     clave = comun.clave_idempotencia_o_400(idempotency_key)
     if len(clave) > 128:
         raise HTTPException(status_code=400, detail="Idempotency-Key demasiado larga")
-    empresa_id, sucursal_id = _ambito(request)
+    empresa_id, sucursal_id = _ambito(request, conexion, branch)
     try:
         secreto = getattr(request.app.state.configuracion, "mesa_qr_secret", None)
         return _servicio_pedidos(conexion).recibir(empresa_id, sucursal_id, datos, clave, secreto)
