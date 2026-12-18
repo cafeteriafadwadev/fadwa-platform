@@ -8,6 +8,7 @@ import { nombreEstacion, nombreEstado, pesos } from '../../lib/formato.js'
 import { mensajeError } from '../../lib/mensajes.js'
 import { ColaSinConexion, NOMBRE_ACCION, esLocal, estimarCuenta } from '../../lib/cola.js'
 import { Turno } from './turno.js'
+import { AVISO_COMPROBANTE, lineasComprobante, pagosComprobante, puedeImprimir } from '../../lib/comprobante.js'
 
 // Caja: pestaña Venta (mesas, cuenta abierta, carta, envío a cocina y cobro) y pestaña Turno
 // (apertura, movimientos, arqueo y cierre, Incremento 3).
@@ -411,10 +412,43 @@ function Cuenta({ detalle, carta, carrito, ocupado, onSumar, onRestar, onAgregar
               </li>
             ))}
           </ul>
+          {puedeImprimir(detalle) && <button className="no-imprimir" onClick={imprimirComprobante}>Imprimir comprobante</button>}
         </>
       )}
+      {puedeImprimir(detalle) && <Comprobante detalle={detalle} />}
     </section>
   )
+}
+
+/** Recibo interno de la cuenta, en ancho de ticket. Solo se ve al imprimir; no es boleta ni factura (VT-01, RF-042). */
+function Comprobante({ detalle }) {
+  const ahora = new Date().toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short' })
+  return (
+    <div className="comprobante solo-imprimir" aria-hidden="true">
+      <h2 style={{ textAlign: 'center' }}>Cafetería Fadwa</h2>
+      <p className="chico" style={{ textAlign: 'center' }}>{ahora} · cuenta {String(detalle.cuenta_id || detalle.id || '').slice(-6)}</p>
+      <table className="tabla">
+        <tbody>
+          {lineasComprobante(detalle).map((l) => (
+            <tr key={`${l.producto}|${l.precio_clp}`}><td>{l.cantidad} × {l.producto}</td><td style={{ textAlign: 'right' }}>{pesos(l.subtotal_clp)}</td></tr>
+          ))}
+          <tr><td><strong>Total</strong></td><td style={{ textAlign: 'right' }}><strong>{pesos(detalle.total_clp)}</strong></td></tr>
+          {pagosComprobante(detalle).map((p, i) => (
+            <tr key={i}><td>Pagado con {p.medio}{p.cambio_clp ? ` (vuelto ${pesos(p.cambio_clp)})` : ''}</td><td style={{ textAlign: 'right' }}>{pesos(p.aplicado_clp)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="chico" style={{ textAlign: 'center', marginTop: '.6rem' }}><strong>{AVISO_COMPROBANTE}</strong></p>
+    </div>
+  )
+}
+
+/** Imprime solo el comprobante: el resto de la pantalla se oculta mientras dura la impresión (ver globals.css). */
+function imprimirComprobante() {
+  const quitar = () => { document.body.classList.remove('imprime-comprobante'); window.removeEventListener('afterprint', quitar) }
+  window.addEventListener('afterprint', quitar)
+  document.body.classList.add('imprime-comprobante')
+  window.print()
 }
 
 function Cobro({ saldo, ocupado, onCobrar }) {

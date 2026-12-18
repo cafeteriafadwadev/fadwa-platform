@@ -1,12 +1,11 @@
-"""QR de mesa firmado y PIN de presencia (ADR-0020, SDD-17 / RF-050).
+"""QR de mesa con token opaco y PIN de presencia (ADR-0020, SDD-17 / RF-050).
 
-El QR no lleva el id de la mesa suelto: lleva un token firmado (empresa, sucursal, mesa, época, expiración).
-Además cada mesa tiene un PIN de 4 dígitos (guardado solo como HMAC). Un pedido con mesa exige las dos cosas.
-Nada de este módulo imprime ni registra el token, el PIN ni el secreto.
+El QR no lleva el id de la mesa ni nada legible: lleva un token aleatorio de 256 bits. Platform guarda solo su HMAC y
+resuelve la mesa por esa huella. Además cada mesa tiene un PIN de 4 dígitos (guardado solo como HMAC). Un pedido con
+mesa exige las dos cosas. Nada de este módulo imprime ni registra el token, el PIN ni el secreto.
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import hmac
 import re
@@ -57,43 +56,20 @@ class QrNoConfigurado(ErrorPublico):
     estado, codigo = 503, "qr_no_configurado"
 
 
-def _b64(datos: bytes) -> str:
-    return base64.urlsafe_b64encode(datos).rstrip(b"=").decode("ascii")
-
-
-def _b64d(texto: str) -> bytes:
-    return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
-
-
 def _exigir_secreto(secreto: str | None) -> bytes:
     if not secreto or len(secreto) < SECRETO_MIN:
         raise QrNoConfigurado("MESA_QR_SECRET no está configurado (mínimo 32 caracteres)")
     return secreto.encode("utf-8")
 
 
-def firmar(secreto: str | None, empresa: str, sucursal: str, mesa: str, epoca: int, expira: int) -> str:
-    clave = _exigir_secreto(secreto)
-    cuerpo = _b64("|".join((empresa, sucursal, mesa, str(epoca), str(expira))).encode("utf-8"))
-    firma = _b64(hmac.new(clave, cuerpo.encode("ascii"), hashlib.sha256).digest()[:20])
-    return f"{cuerpo}.{firma}"
+def nuevo_token() -> str:
+    """Token de QR: 256 bits aleatorios, sin contenido legible (no revela empresa, sucursal ni mesa)."""
+    return secrets.token_urlsafe(32)
 
 
-def leer(secreto: str | None, token: str, ahora: float | None = None) -> tuple[str, str, str, int]:
-    """Valida firma y caducidad. Devuelve (empresa, sucursal, mesa, época). Cualquier defecto = QrInvalido."""
-    clave = _exigir_secreto(secreto)
-    try:
-        cuerpo, firma = token.split(".", 1)
-        esperada = _b64(hmac.new(clave, cuerpo.encode("ascii"), hashlib.sha256).digest()[:20])
-        if not hmac.compare_digest(firma, esperada):
-            raise QrInvalido("QR no válido")
-        empresa, sucursal, mesa, epoca, expira = _b64d(cuerpo).decode("utf-8").split("|")
-        if int(expira) < (ahora if ahora is not None else time.time()):
-            raise QrInvalido("QR vencido")
-        return empresa, sucursal, mesa, int(epoca)
-    except QrInvalido:
-        raise
-    except (ValueError, UnicodeError):
-        raise QrInvalido("QR no válido") from None
+def hash_token(secreto: str | None, token: str) -> str:
+    """Huella del token. En la base solo se guarda esto: una filtración de la tabla no entrega QR válidos."""
+    return hmac.new(_exigir_secreto(secreto), f"tok|{token}".encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def _hash_pin(secreto: str | None, empresa: str, sucursal: str, mesa: str, epoca: int, pin: str) -> str:
@@ -108,22 +84,25 @@ def emitir(n, secreto, actor, empresa: str, sucursal: str, mesa: str, dias: int 
     if n.c.execute("SELECT 1 FROM mesas WHERE empresa_id = %s AND sucursal_id = %s AND id = %s", (empresa, sucursal, mesa)).fetchone() is None:
         raise NoEncontrado("recurso no encontrado")
     pin = f"{secrets.randbelow(10000):04d}"
+    token = nuevo_token()
+    huella = hash_token(secreto, token)
+    expira = int(time.time()) + dias * 86400
     with n.c.transaction():
         previa = n.c.execute("SELECT epoca FROM mesas_qr WHERE empresa_id = %s AND sucursal_id = %s AND mesa_id = %s FOR UPDATE",
                              (empresa, sucursal, mesa)).fetchone()
         epoca = (previa[0] + 1) if previa else 1
-        valores = (_hash_pin(secreto, empresa, sucursal, mesa, epoca, pin), actor.usuario_id)
+        pin_hash = _hash_pin(secreto, empresa, sucursal, mesa, epoca, pin)
         if previa:
-            n.c.execute("UPDATE mesas_qr SET epoca = %s, pin_hash = %s, activo = true, fallos = 0, bloqueada_hasta = NULL, "
-                        "actualizado_por = %s, actualizado_en = clock_timestamp() WHERE empresa_id = %s AND sucursal_id = %s AND mesa_id = %s",
-                        (epoca, valores[0], valores[1], empresa, sucursal, mesa))
+            n.c.execute("UPDATE mesas_qr SET epoca = %s, pin_hash = %s, token_hash = %s, expira_en = to_timestamp(%s), activo = true, "
+                        "fallos = 0, bloqueada_hasta = NULL, actualizado_por = %s, actualizado_en = clock_timestamp() "
+                        "WHERE empresa_id = %s AND sucursal_id = %s AND mesa_id = %s",
+                        (epoca, pin_hash, huella, expira, actor.usuario_id, empresa, sucursal, mesa))
         else:
-            n.c.execute("INSERT INTO mesas_qr (empresa_id, sucursal_id, mesa_id, epoca, pin_hash, actualizado_por) VALUES (%s, %s, %s, %s, %s, %s)",
-                        (empresa, sucursal, mesa, epoca, valores[0], valores[1]))
+            n.c.execute("INSERT INTO mesas_qr (empresa_id, sucursal_id, mesa_id, epoca, pin_hash, token_hash, expira_en, actualizado_por) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, to_timestamp(%s), %s)",
+                        (empresa, sucursal, mesa, epoca, pin_hash, huella, expira, actor.usuario_id))
         n._auditar(actor, empresa, sucursal, "emitir_qr_mesa", "mesa", mesa, datos={"epoca": epoca, "vigencia_dias": dias})
-    expira = int(time.time()) + dias * 86400
-    return {"mesa_id": mesa, "epoca": epoca, "token": firmar(secreto, empresa, sucursal, mesa, epoca, expira),
-            "pin": pin, "expira": expira}
+    return {"mesa_id": mesa, "epoca": epoca, "token": token, "pin": pin, "expira": expira}
 
 
 def cambiar_canal(n, actor, empresa: str, sucursal: str, mesa: str, activo: bool) -> dict:
@@ -150,19 +129,21 @@ def gestionar(n, secreto, actor, empresa: str, sucursal: str, mesa: str, accion:
 
 def verificar(conexion, secreto, empresa: str, sucursal_publica: str, token: str, pin: str) -> str:
     """Comprueba token + PIN de un pedido con mesa y devuelve el id de mesa. Los fallos de PIN se cuentan y persisten."""
-    e, s, mesa, epoca = leer(secreto, token)
-    if e != empresa or s != sucursal_publica:
-        raise QrInvalido("QR de otra sucursal")
     fila = conexion.execute(
-        "SELECT epoca, pin_hash, activo, bloqueada_hasta > clock_timestamp() FROM mesas_qr "
-        "WHERE empresa_id = %s AND sucursal_id = %s AND mesa_id = %s", (e, s, mesa)).fetchone()
-    if fila is None or fila[0] != epoca:
-        raise QrInvalido("QR rotado o no emitido")
-    if not fila[2]:
+        "SELECT empresa_id, sucursal_id, mesa_id, epoca, pin_hash, activo, bloqueada_hasta > clock_timestamp(), "
+        "expira_en < clock_timestamp() FROM mesas_qr WHERE token_hash = %s", (hash_token(secreto, token),)).fetchone()
+    if fila is None:  # token inventado, rotado o nunca emitido: mismo error para no dar pistas
+        raise QrInvalido("QR no válido")
+    e, s, mesa, epoca = fila[0], fila[1], fila[2], fila[3]
+    if e != empresa or s != sucursal_publica:
+        raise QrInvalido("QR no válido")
+    if fila[7]:
+        raise QrInvalido("QR vencido")
+    if not fila[5]:
         raise QrCerrado("El canal QR de esta mesa está cerrado")
-    if fila[3]:
+    if fila[6]:
         raise MesaBloqueada("Mesa bloqueada por intentos fallidos")
-    if not _PIN.match(pin or "") or not hmac.compare_digest(_hash_pin(secreto, e, s, mesa, epoca, pin), fila[1]):
+    if not _PIN.match(pin or "") or not hmac.compare_digest(_hash_pin(secreto, e, s, mesa, epoca, pin), fila[4]):
         # Un UPDATE atómico cuenta el fallo y, al llegar al límite, bloquea (autocommit: persiste aunque se rechace el pedido).
         bloqueada = conexion.execute(
             "UPDATE mesas_qr SET fallos = CASE WHEN fallos + 1 >= %s THEN 0 ELSE fallos + 1 END, "

@@ -1,8 +1,7 @@
-"""QR de mesa firmado y PIN de presencia (ADR-0020, SDD-17 / RF-050): firma, caducidad, rotación, PIN, bloqueo, canal."""
+"""QR de mesa con token opaco y PIN de presencia (ADR-0020, SDD-17 / RF-050): opacidad, caducidad, rotación, PIN, bloqueo, canal."""
 from __future__ import annotations
 
 import json
-import time
 import uuid
 
 import psycopg
@@ -56,30 +55,26 @@ def _carta(clientes):
 
 # ------------------------------------------------------------------ capa A: firma, caducidad, rotación
 @pytest.mark.rf("RF-050", "SDD-17")
-def test_token_firmado_ida_y_vuelta_y_rechaza_manipulacion():
-    ahora = int(time.time())
-    t = mesa_qr.firmar(SECRETO, EMP, "CENTRO", "M1", 3, ahora + 100)
-    assert mesa_qr.leer(SECRETO, t) == (EMP, "CENTRO", "M1", 3)
-    cuerpo, firma = t.split(".")
-    malos = [
-        f"{cuerpo}.{firma[:-2]}AA",                                           # firma alterada
-        mesa_qr.firmar(SECRETO, EMP, "CENTRO", "M7", 3, ahora + 100).split(".")[0] + "." + firma,  # cuerpo de otra mesa, firma vieja
-        mesa_qr.firmar("otro-secreto-distinto-de-32-caracteres-aaaa", EMP, "CENTRO", "M1", 3, ahora + 100),
-        "basura", "", "a.b", cuerpo,
-    ]
-    for malo in malos:
-        with pytest.raises(mesa_qr.QrInvalido):
-            mesa_qr.leer(SECRETO, malo)
+def test_token_es_opaco_aleatorio_y_solo_se_guarda_su_huella(clientes):
+    _liberar_mesa(clientes)
+    a, b = _emitir(clientes), _emitir(clientes)
+    assert a["token"] != b["token"] and len(a["token"]) >= 43
+    for legible in ("M1", EMP, "CENTRO", "|"):                       # no revela empresa, sucursal ni mesa
+        assert legible not in a["token"]
+    with psycopg.connect(clientes["url"]) as c:
+        huella = c.execute("SELECT token_hash FROM mesas_qr WHERE mesa_id = 'M1'").fetchone()[0]
+    assert huella == mesa_qr.hash_token(SECRETO, b["token"]) and b["token"] not in huella and len(huella) == 64
+    with psycopg.connect(clientes["url"], autocommit=True) as c:      # deja la mesa como estaba: sin QR emitido
+        c.execute("DELETE FROM mesas_qr WHERE mesa_id = 'M1'")
 
 
 @pytest.mark.rf("RF-050", "SDD-17")
-def test_token_vencido_y_secreto_ausente_o_corto():
-    vencido = mesa_qr.firmar(SECRETO, EMP, "CENTRO", "M1", 1, int(time.time()) - 5)
-    with pytest.raises(mesa_qr.QrInvalido):
-        mesa_qr.leer(SECRETO, vencido)
+def test_hash_token_depende_del_secreto_y_exige_secreto_valido():
+    t = mesa_qr.nuevo_token()
+    assert mesa_qr.hash_token(SECRETO, t) != mesa_qr.hash_token("otro-secreto-distinto-de-32-caracteres-aaaa", t)
     for secreto in (None, "", "corto"):
         with pytest.raises(mesa_qr.QrNoConfigurado):
-            mesa_qr.firmar(secreto, EMP, "CENTRO", "M1", 1, 1)
+            mesa_qr.hash_token(secreto, t)
 
 
 @pytest.mark.rf("RF-050", "SDD-17")
@@ -89,7 +84,7 @@ def test_pedido_con_qr_firmado_y_pin_va_a_la_mesa_y_replay_es_idempotente(client
     clave = uuid.uuid4().hex
     r1 = _pedido(clientes, qr["token"], qr["pin"], clave=clave)
     assert r1.status_code == 202, r1.text
-    assert r1.json()["mesaId"] == "M1"
+    assert "mesa" not in json.dumps(r1.json()).lower()           # la respuesta pública no revela la mesa
     r2 = _pedido(clientes, qr["token"], qr["pin"], clave=clave)  # reintento con la misma clave: no es "mesa ocupada"
     assert r2.status_code == 202 and r2.json() == r1.json()
     with psycopg.connect(clientes["url"]) as c:
@@ -122,23 +117,27 @@ def test_rotar_invalida_el_qr_anterior(clientes):
 
 
 @pytest.mark.rf("RF-050", "SDD-17")
-def test_qr_falsificado_ajeno_o_vencido_se_rechaza_por_http(clientes):
+def test_qr_inventado_ajeno_o_vencido_se_rechaza_por_http(clientes):
     _liberar_mesa(clientes)
     qr = _emitir(clientes)
-    ahora = int(time.time())
     casos = {
-        "firma alterada": qr["token"][:-2] + "AA",
-        "otra sucursal": mesa_qr.firmar(SECRETO, EMP, "OTRO", "M1", qr["epoca"], ahora + 99),
-        "otra empresa": mesa_qr.firmar(SECRETO, "EMP-OTRA", "CENTRO", "M1", qr["epoca"], ahora + 99),
-        "vencido": mesa_qr.firmar(SECRETO, EMP, "CENTRO", "M1", qr["epoca"], ahora - 5),
-        "mesa sin QR emitido": mesa_qr.firmar(SECRETO, EMP, "CENTRO", "M99", 1, ahora + 99),
+        "un carácter cambiado": qr["token"][:-1] + ("A" if qr["token"][-1] != "A" else "B"),
+        "token aleatorio nunca emitido": mesa_qr.nuevo_token(),
         "formato basura": "x" * 30,
+        "token legible de la versión anterior": "TTEtQ0VOVFJPfE0xfDF8OTk5OTk5OTk5OQ.firmaantigua0123456789",
     }
     for nombre, token in casos.items():
         r = _pedido(clientes, token, qr["pin"])
         assert r.status_code == 422 and _codigo(r) == "qr_invalido", f"{nombre}: {r.status_code} {r.text}"
+    with psycopg.connect(clientes["url"], autocommit=True) as c:             # vencido
+        c.execute("UPDATE mesas_qr SET expira_en = clock_timestamp() - interval '1 second' WHERE mesa_id = 'M1'")
+    r = _pedido(clientes, qr["token"], qr["pin"])
+    assert r.status_code == 422 and _codigo(r) == "qr_invalido"
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        c.execute("UPDATE mesas_qr SET expira_en = clock_timestamp() + interval '1 day' WHERE mesa_id = 'M1'")
     with psycopg.connect(clientes["url"]) as c:
         assert c.execute("SELECT count(*) FROM cuentas WHERE mesa_id = 'M1' AND estado = 'abierta'").fetchone()[0] == 0
+    _liberar_mesa(clientes)
 
 
 # ------------------------------------------------------------------ capa B: PIN de presencia y bloqueo

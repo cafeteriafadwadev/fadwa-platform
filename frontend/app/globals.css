@@ -14,7 +14,7 @@ button.peligro { color: var(--danger); border-color: var(--danger); }
 a.boton { display: inline-flex; align-items: center; font: inherit; border: 1px solid var(--line); background: var(--paper); color: var(--brown); border-radius: 10px; padding: .7rem 1rem; min-height: 48px; text-decoration: none; }
 input, select { font: inherit; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-height: 44px; width: 100%; }
 label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
-.barra { display: flex; align-items: center; gap: 1rem; padding: .8rem 1.2rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+.barra { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .8rem 1.2rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 .barra .marca { font-family: var(--serif), serif; font-size: 1.5rem; font-weight: 600; }
 .barra .esp { flex: 1; }
 .avisos { position: relative; }
@@ -64,3 +64,27 @@ label { display: grid; gap: .25rem; font-size: .9rem; color: var(--muted); }
   .tabla { font-size: 11pt; }
   .tabla th, .tabla td { border: 1px solid #999; }
 }
+
+/* Comprobante interno: al imprimir solo se ve el recibo, en ancho de ticket (80 mm). */
+@media print {
+  body.imprime-comprobante * { visibility: hidden; }
+  body.imprime-comprobante .comprobante, body.imprime-comprobante .comprobante * { visibility: visible; }
+  body.imprime-comprobante .comprobante { position: absolute; left: 0; top: 0; width: 72mm; font-size: 10pt; }
+  body.imprime-comprobante .comprobante .tabla th, body.imprime-comprobante .comprobante .tabla td { border: none; padding: 1mm 0; }
+}
+
+/* Monitor fijo de cocina (?pantalla=1): letra grande, tarjetas anchas, botones fáciles de tocar. */
+.kds-cabecera { font-size: 1.6rem; }
+.kds-grande .kds { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.kds-grande .ticket { font-size: 1.35rem; }
+.kds-grande .ticket h3 { font-size: 1.8rem; }
+.kds-grande .ticket button { min-height: 3.2rem; font-size: 1.2rem; padding: .4rem 1.1rem; }
+
+/* Celular: botones y selectores con tamaño táctil y nada que desborde. */
+@media (max-width: 600px) {
+  .barra { padding: .6rem .8rem; }
+  .pagina { padding: .8rem; }
+  button, select, input { min-height: 2.5rem; }
+  .tabla { display: block; overflow-x: auto; }
+}
+.bloque > *, .panel { min-width: 0; }

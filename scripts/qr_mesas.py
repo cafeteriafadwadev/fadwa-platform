@@ -3,8 +3,8 @@
     python scripts/qr_mesas.py            # todas las mesas del local CENTRO
     python scripts/qr_mesas.py M2 M4      # solo esas
 
-Cada ejecución ROTA el QR y el PIN de las mesas pedidas (los anteriores dejan de valer). La hoja queda en la carpeta del
-workspace como `qr-mesas-demo.html` (fuera de los repos; contiene tokens y PIN válidos, no se sube a git).
+Cada ejecución ROTA el QR y el PIN de las mesas pedidas (los anteriores dejan de valer). La hoja queda en `docs/qr-mesas-demo.html`
+(ignorada por git: contiene tokens y PIN válidos). Se ve en http://127.0.0.1:8090/qr-mesas-demo.html.
 Solo contra la demo local. En producción emitir y rotar es una acción de administración o gerencia por la API.
 """
 from __future__ import annotations
@@ -49,16 +49,25 @@ def hoja(qrs: list[dict], landing: str) -> str:
     for q in qrs:
         url = url_qr(q["token"], landing)
         svg = uri_a_svg(url).decode("utf-8")
-        tarjetas.append(f'<article><h2>{html.escape(q["nombre"])}</h2><div class="qr">{svg}</div>'
-                        f'<p class="pin">PIN <b>{q["pin"]}</b></p><p class="u">{html.escape(url)}</p></article>')
-    return ("<!DOCTYPE html><html lang='es-CL'><meta charset='utf-8'><title>QR de mesas · demo</title><style>"
-            "body{font:16px system-ui;background:#f8f4eb;color:#362114;margin:20px}h1{font-size:22px}"
-            ".g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}"
-            "article{background:#fffdf7;border:1px solid #dfd8ca;border-radius:6px;padding:14px;text-align:center;break-inside:avoid}"
-            "h2{margin:0 0 6px}.qr svg{width:200px;height:200px}.pin{font-size:22px;margin:6px 0}.pin b{letter-spacing:.2em}"
-            ".u{font-size:10px;word-break:break-all;color:#746557}</style>"
-            "<h1>QR de mesas · demo local (QR firmado + PIN de presencia)</h1>"
-            "<p>En el local el QR se imprime en la mesa y el PIN va en la mesa (impreso o en un display). Cada vez que se emite, el QR y el PIN anteriores dejan de valer.</p>"
+        tarjetas.append(f'<article><h2>{html.escape(q["nombre"])}</h2><p class="pide">Escanea para pedir desde tu mesa</p>'
+                        f'<div class="qr">{svg}</div><p class="pin">PIN de la mesa <b>{q["pin"]}</b></p>'
+                        f'<p class="u"><a href="{html.escape(url)}" target="_blank" rel="noopener">Abrir en este equipo</a></p></article>')
+    return ("<!DOCTYPE html><html lang='es-CL'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>QR de mesas · demo</title><style>"
+            "body{font:17px/1.5 system-ui;background:#f8f4eb;color:#362114;margin:0;padding:20px}h1{font-size:24px;margin:0 0 6px}"
+            ".ayuda{background:#fffdf7;border:1px solid #dfd8ca;border-radius:8px;padding:12px 16px;margin:12px 0 20px;max-width:46rem}"
+            ".ayuda ol{margin:6px 0 0;padding-left:1.2rem}"
+            ".g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}"
+            "article{background:#fffdf7;border:1px solid #dfd8ca;border-radius:8px;padding:16px;text-align:center;break-inside:avoid}"
+            "h2{margin:0;font-size:26px}.pide{margin:2px 0 8px;color:#746557;font-size:14px}.qr svg{width:210px;height:210px}"
+            ".pin{font-size:20px;margin:8px 0 4px}.pin b{font-size:30px;letter-spacing:.25em;margin-left:.3em}.u{font-size:13px;margin:0}"
+            "@media print{body{background:#fff}.ayuda,.u{display:none}article{border:2px solid #000}}</style>"
+            "<h1>QR y PIN de cada mesa</h1>"
+            "<div class='ayuda'><b>Cómo se usa (demo)</b><ol>"
+            "<li>Escanea el QR de una mesa con la cámara del celular (debe estar en la misma WiFi que este PC).</li>"
+            "<li>Elige productos, escribe tu nombre y el <b>PIN de esa mesa</b>, y envía el pedido.</li>"
+            "<li>En el local, el QR y el PIN se imprimen y se dejan en la mesa. Esta hoja se puede imprimir tal cual.</li>"
+            "<li>Si emites otra vez los QR, los de esta hoja dejan de funcionar.</li></ol></div>"
             f"<div class='g'>{''.join(tarjetas)}</div></html>")
 
 
@@ -68,7 +77,7 @@ def main() -> int:
     ap.add_argument("--landing", default="http://127.0.0.1:8080")
     args = ap.parse_args()
     qrs = emitir_mesas(args.mesas or None)
-    destino = Path(__file__).resolve().parents[2] / "qr-mesas-demo.html"
+    destino = Path(__file__).resolve().parents[1] / "docs" / "qr-mesas-demo.html"
     destino.write_text(hoja(qrs, args.landing), encoding="utf-8")
     for q in qrs:
         print(f"{q['nombre']}: PIN {q['pin']}  ->  {url_qr(q['token'], args.landing)}")

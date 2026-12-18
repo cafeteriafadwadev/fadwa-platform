@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fadwa · Prueba manual del pedido</title>
+<title>Fadwa · Guía de prueba manual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -205,6 +205,13 @@
     color: var(--muted);
     font-size: 0.92rem;
   }
+  code { overflow-wrap: anywhere; }
+  .paso-n { color: var(--accent); }
+  .mini { color: var(--muted); font-size: .92rem; }
+  @media (max-width: 600px) {
+    table { display: block; overflow-x: auto; }
+    .wrap { padding: 20px 14px 56px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     .start a { transition: none; }
@@ -213,202 +220,205 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Prueba manual del pedido Fadwa</h1>
+  <h1>Guía de prueba de Fadwa</h1>
   <p class="lead">
-    Recorre un pedido completo como en el local: el cliente pide, cocina prepara y entrega, caja cobra.
-    Marca cada paso cuando lo termines. No hace falta leer el diagrama primero.
+    Aquí pruebas el local completo en tu computador: un cliente pide desde su celular, cocina prepara, caja cobra e imprime,
+    y gerencia cambia un precio. Son <b>datos de ejemplo</b>: no toca la web oficial ni cobra de verdad.
+    Marca cada paso al terminarlo; tu avance queda guardado en este navegador.
   </p>
 
-  <h2>1. Abre estas tres pestañas</h2>
+  <h2>Antes de empezar</h2>
   <div class="start">
-    <a href="../../qr-mesas-demo.html" target="_blank" rel="noopener">
+    <a href="http://127.0.0.1:8090/qr-mesas-demo.html" target="_blank" rel="noopener">
       <span class="n">1</span>
-      <strong>QR y PIN de las mesas</strong>
-      <span>Hoja imprimible (la crea el paso 0)</span>
+      <strong>QR y PIN de cada mesa</strong>
+      <span>Una tarjeta por mesa, lista para imprimir</span>
     </a>
-    <a href="http://127.0.0.1:3001/" target="_blank" rel="noopener">
+    <a href="http://127.0.0.1:3002/" target="_blank" rel="noopener">
       <span class="n">2</span>
-      <strong>Personal</strong>
-      <span>Login · luego Cocina o Caja</span>
+      <strong>Personal del local</strong>
+      <span>Caja, cocina y gerencia (con usuario)</span>
     </a>
-    <a href="http://127.0.0.1:8000/salud" target="_blank" rel="noopener">
+    <a href="http://127.0.0.1:8080/carta.html" target="_blank" rel="noopener">
       <span class="n">3</span>
-      <strong>¿Está vivo?</strong>
-      <span>Debe decir estado ok</span>
+      <strong>Web del cliente</strong>
+      <span>La carta pública (sin mesa, solo mirar)</span>
     </a>
   </div>
-
   <div class="callout">
-    <h3>Datos de acceso</h3>
-    <p style="margin:0">
-      Usuarios: <code>cajera</code>, <code>cocina</code>, <code>bodega</code>, <code>administra</code>, <code>compras</code>, <code>gerente</code>, <code>supervisora</code>.<br>
-      Clave: la de <code>DEMO_CLAVE</code> en el archivo <code>.env</code> de la carpeta Fadwa.<br>
-      <b>Paso 0, una vez:</b> en una terminal, desde <code>fadwa-platform</code>, ejecuta <code>python scripts/qr_mesas.py M2</code>. Emite el QR firmado de la mesa 2 y te imprime la URL y el <b>PIN de 4 dígitos</b> (la hoja imprimible queda en <code>qr-mesas-demo.html</code>). Cada vez que lo ejecutas, el QR y el PIN anteriores dejan de valer.<br>
-      Mesas libres: <code>M2</code>, <code>M4</code>–<code>M8</code>. Evita la mesa 3 (quedó con pruebas viejas).
+    <h3>Usuarios</h3>
+    <p style="margin:0 0 8px">La clave de todos es <code>DEMO_CLAVE</code>, en el archivo <code>.env</code> de la carpeta Fadwa.</p>
+    <table>
+      <thead><tr><th>Usuario</th><th>Para qué lo usas</th></tr></thead>
+      <tbody>
+        <tr><td><code>cocina</code></td><td>Ver y preparar los pedidos</td></tr>
+        <tr><td><code>cajera</code></td><td>Cobrar e imprimir el comprobante</td></tr>
+        <tr><td><code>gerente</code></td><td>Cambiar precios, publicar la carta y emitir QR · <b>pide código</b></td></tr>
+      </tbody>
+    </table>
+    <p class="mini" style="margin:10px 0 0">
+      <b>Código de verificación:</b> en una terminal, dentro de <code>fadwa-platform</code>, escribe <code>python scripts/codigo_totp.py</code>.
+      Salen 6 dígitos que valen 30 segundos y no se pueden usar dos veces: si falla, espera al siguiente.
     </p>
   </div>
 
-  <div class="callout warn">
-    <strong>Comprueba pedidos activos:</strong>
-    abre <a href="http://127.0.0.1:8080/api/config" target="_blank" rel="noopener"><code>/api/config</code></a>
-    y debe verse <code>"ordersEnabled": true</code>. Si no, avisa: la demo local no está con pedidos encendidos.
+  <h2>Parte 1 · Un pedido de principio a fin</h2>
+  <div class="callout">
+    <b>El ejemplo:</b> un cliente se sienta en la <b>Mesa 5</b> y pide <b>2 espressos y 1 sándwich de pollo</b>. Debe salir <b>$10.300</b>.
+    Necesitas el celular (o el computador) para el cliente, y este computador para cocina y caja.
+    <p class="mini" style="margin:6px 0 0">Mesas libres: 4 a 8. Evita la 1, 2 y 3: tienen pedidos de pruebas anteriores.</p>
   </div>
-
-  <h2>2. Ciclo feliz (en orden)</h2>
-  <ol class="checklist" id="pasos">
+  <ol class="checklist">
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cliente: abrir la carta</span></label>
+      <label class="head"><input type="checkbox"> <span>1. El cliente escanea el QR de su mesa</span></label>
       <div class="body">
-        <div class="where">Landing</div>
-        <p>Abre la URL que imprimió <code>qr_mesas.py</code> (empieza con <code>http://127.0.0.1:8080/carta.html?m=</code>). Es lo que haría el QR pegado en la mesa.</p>
-        <p class="expect">Debes ver ~6 productos y un botón <b>Agregar</b> en cada uno.</p>
+        <div class="where">Celular del cliente</div>
+        <p>Abre <a href="http://127.0.0.1:8090/qr-mesas-demo.html" target="_blank" rel="noopener">la hoja de QR y PIN</a> en el computador y escanea con la cámara del celular el QR de la <b>Mesa 5</b>. El celular debe estar en la misma WiFi. Si no tienes celular, pulsa «Abrir en este equipo» en esa tarjeta.</p>
+        <p class="expect"><b>Verás</b> la carta con 6 productos y un botón «Agregar» en cada uno.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cliente: armar el pedido</span></label>
+      <label class="head"><input type="checkbox"> <span>2. El cliente arma el pedido y lo envía</span></label>
       <div class="body">
-        <div class="where">Landing</div>
-        <p>Agrega <b>2 Espresso</b> y <b>1 Sándwich de pollo</b>. Escribe un nombre de pila.</p>
-        <p class="expect">Aparece el panel «Tu pedido · 3 productos · tu mesa (QR)» y un campo <b>PIN de tu mesa</b>. Escribe el PIN que imprimió el script. <b>No muestra total</b>: el total lo calcula el servidor.</p>
+        <div class="where">Celular del cliente</div>
+        <p>Agrega 2 Espresso y 1 Sándwich de pollo. Escribe un nombre. Escribe el <b>PIN de la Mesa 5</b> (está en su tarjeta, debajo del QR). Pulsa «Enviar pedido».</p>
+        <p class="expect"><b>Verás</b> «¡Recibimos tu pedido!», el total <b>$10.300</b> y «Pagas en el local». Deja esa pantalla abierta: se actualiza sola.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cliente: enviar</span></label>
+      <label class="head"><input type="checkbox"> <span>3. Cocina ve el pedido</span></label>
       <div class="body">
-        <div class="where">Landing</div>
-        <p>Pulsa <b>Enviar pedido</b>.</p>
-        <p class="expect">«¡Recibimos tu pedido!», <b>Total $10.300</b>, «Pagas en el local» y un código. La URL pasa a <code>#pedido=…</code>. Si recargas, el pedido sigue.</p>
+        <div class="where">Computador · usuario cocina</div>
+        <p>Entra en <a href="http://127.0.0.1:3002/" target="_blank" rel="noopener">Personal del local</a> como <code>cocina</code>. Mira «Barra» y luego «Cocina» (botones de arriba).</p>
+        <p class="expect"><b>Verás</b> un ticket «Mesa 5»: los 2 espressos en Barra y el sándwich en Cocina.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cocina: ver el ticket</span></label>
+      <label class="head"><input type="checkbox"> <span>4. Cocina lo deja listo y lo entrega</span></label>
       <div class="body">
-        <div class="where">Front · cocina</div>
-        <p>En <a href="http://127.0.0.1:3001/" target="_blank" rel="noopener">:3001</a> entra como <code>cocina</code>. Elige <b>Barra</b> y luego <b>Cocina</b>.</p>
-        <p class="expect">Ticket «Mesa 2»: 2 Espresso en Barra y el sándwich en Cocina.</p>
+        <div class="where">Computador · cocina</div>
+        <p>Pulsa «Listo» en cada producto, y después «Entregado».</p>
+        <p class="expect"><b>Verás</b> en el celular del cliente «Listo para retirar» y luego «Entregado» (puede tardar hasta 15 segundos). El ticket desaparece de cocina.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cocina: marcar Listo</span></label>
+      <label class="head"><input type="checkbox"> <span>5. Caja cobra</span></label>
       <div class="body">
-        <div class="where">Cocina + cliente</div>
-        <p>Pulsa <b>Listo</b> en las 3 líneas. Mira la pestaña del cliente (sin recargar; espera hasta ~15 s).</p>
-        <p class="expect">Líneas «Lista para entregar». Cliente: <b>Listo para retirar</b>.</p>
+        <div class="where">Computador · usuario cajera</div>
+        <p>Pulsa «Salir» y entra como <code>cajera</code>. Toca «Mesa 5», deja «Efectivo» y pulsa «Registrar pago».</p>
+        <p class="expect"><b>Verás</b> «Pago registrado», la cuenta «liquidada» y saldo $0.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cocina: entregar</span></label>
+      <label class="head"><input type="checkbox"> <span>6. Caja imprime el comprobante</span></label>
       <div class="body">
-        <div class="where">Cocina + cliente</div>
-        <p>Pulsa <b>Entregado</b> en las 3 líneas.</p>
-        <p class="expect">El ticket desaparece. Cliente: <b>Entregado</b>.</p>
-      </div>
-    </li>
-    <li data-step>
-      <label class="head"><input type="checkbox"> <span>Caja: cobrar</span></label>
-      <div class="body">
-        <div class="where">Front · caja</div>
-        <p>Cierra sesión. Entra como <code>cajera</code>. Abre <b>Mesa 2</b>. Elige <b>Efectivo</b> y <b>Registrar pago</b>.</p>
-        <p class="expect">Antes: saldo $10.300. Después: «Pago registrado», cuenta <b>liquidada</b>, saldo $0.</p>
+        <div class="where">Computador · cajera</div>
+        <p>En la misma cuenta pulsa «Imprimir comprobante». En la ventana de impresión elige tu impresora, o «Guardar como PDF» para solo mirarlo.</p>
+        <p class="expect"><b>Verás</b> un recibo con «Cafetería Fadwa», los productos, el total, cómo se pagó y la frase <b>«Comprobante interno. No es boleta ni factura.»</b></p>
       </div>
     </li>
   </ol>
 
-  <h2>3. Precio operativo vs carta publicada</h2>
-  <ol class="checklist" start="8">
+  <h2>Parte 2 · Gerencia: cambiar un precio</h2>
+  <p class="mini">Entra como <code>gerente</code> (usuario, clave y código de verificación) y abre «Carta y QR» en el menú de arriba.</p>
+  <ol class="checklist">
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Cambiar precio sin publicar</span></label>
+      <label class="head"><input type="checkbox"> <span>7. Cambiar el precio del Espresso</span></label>
       <div class="body">
-        <div class="where">Terminal · fadwa-platform</div>
-        <p><code>python scripts/demo_cambiar_precio.py espresso 2500</code></p>
-        <p class="expect">Caja/cocina ya usan $2.500. La carta del cliente <b>sigue en $2.200</b> (recarga la landing).</p>
+        <div class="where">Computador · gerente · Carta y QR</div>
+        <p>En la fila «Espresso», escribe <code>2500</code> en «Nuevo precio» y pulsa «Guardar».</p>
+        <p class="expect"><b>Verás</b> «En caja» con $2.500, pero «Público» sigue en $2.200, y un aviso de «1 producto con cambios sin publicar». Caja y cocina ya cobran $2.500; la web del cliente todavía no.</p>
       </div>
     </li>
     <li data-step>
-      <label class="head"><input type="checkbox"> <span>Publicar la carta</span></label>
+      <label class="head"><input type="checkbox"> <span>8. Publicar la carta</span></label>
       <div class="body">
-        <div class="where">Terminal · fadwa-platform</div>
-        <p><code>python scripts/demo_cambiar_precio.py espresso 2500 --publicar</code></p>
-        <p class="expect">En ≤30 s la landing muestra Espresso a <b>$2.500</b>. Un pedido nuevo se cobra a ese precio.</p>
+        <div class="where">Computador · gerente · Carta y QR</div>
+        <p>Pulsa «Publicar carta». Después recarga la carta del cliente.</p>
+        <p class="expect"><b>Verás</b> «Carta publicada» y, en menos de 30 segundos, el Espresso a $2.500 en la web del cliente.</p>
       </div>
     </li>
   </ol>
-
-  <h2>4. Lo que no debe pasar</h2>
-  <table>
-    <thead>
-      <tr><th>Acción</th><th>Resultado esperado</th></tr>
-    </thead>
-    <tbody class="negativa">
-      <tr>
-        <td>Envía un pedido, apaga platform y vuelve a pulsar Enviar</td>
-        <td>No se guarda nada · sin código de confirmación</td>
-      </tr>
-      <tr>
-        <td>Escribe un <b>PIN equivocado</b> y envía</td>
-        <td>«El PIN no es correcto» · no se crea cuenta · con 5 fallos seguidos la mesa se bloquea 10 minutos</td>
-      </tr>
-      <tr>
-        <td>Cambia una letra del código de la URL (<code>?m=…</code>) y envía</td>
-        <td>«Este QR no es válido…» · no se crea cuenta</td>
-      </tr>
-      <tr>
-        <td>Abre la URL vieja <code>carta.html?mesa=M2</code></td>
-        <td>El panel dice «mostrador o para llevar» y <b>no pide PIN</b>: sin QR firmado no hay mesa</td>
-      </tr>
-      <tr>
-        <td>Con la cuenta de la mesa aún abierta, otro cliente envía con el mismo QR y PIN</td>
-        <td>«Esta mesa ya tiene una cuenta abierta. Pide en caja»</td>
-      </tr>
-      <tr>
-        <td>Como <b>cajera</b>, en Caja elige la mesa en «Pedidos por QR» y pulsa <b>Cerrar QR</b>; luego envía un pedido con el QR</td>
-        <td>«El pedido por QR está cerrado en esta mesa» · con <b>Abrir QR</b> vuelve a funcionar · cocina y bodega no pueden cerrarlo</td>
-      </tr>
-      <tr>
-        <td><code>cocina</code> o <code>bodega</code> intenta abrir mesa en <code>/caja</code></td>
-        <td>Rechazado · sin cuenta nueva</td>
-      </tr>
-      <tr>
-        <td><code>administra</code> con TOTP <code>000000</code></td>
-        <td>No entra</td>
-      </tr>
-    </tbody>
-  </table>
-
   <details>
-    <summary>Cómo sacar el TOTP correcto de administra</summary>
-    <p>Desde la carpeta <code>fadwa-platform</code> (cambia cada 30 s):</p>
-    <p><code>python -c "import sys;sys.path.insert(0,'.');sys.path.insert(0,'scripts');import demo_local;from servicio import totp;print(totp.codigo(demo_local.DEMO_TOTP))"</code></p>
-    <p>Con ese código, <code>administra</code> debe entrar y ver Caja, Cocina, Bodega y Efectivo.</p>
+    <summary>Más pruebas de gerencia (opcional)</summary>
+    <ul>
+      <li><b>Emitir un QR nuevo:</b> en «QR de mesas», «Emitir nuevo» en una mesa. Muestra el QR y el PIN una sola vez y anula los anteriores. Después hay que volver a imprimir la hoja (o usarlo desde ahí).</li>
+      <li><b>Cerrar los pedidos por QR de una mesa:</b> «Cerrar pedidos». El cliente verá que está cerrado. «Abrir pedidos» lo deshace.</li>
+      <li><b>Precio mal escrito:</b> escribe <code>dos mil</code>: avisa y no deja guardar.</li>
+      <li><b>Otro rol:</b> <code>administra</code> (también pide código) puede publicar y manejar QR, pero no cambiar precios. <code>cajera</code> no ve «Carta y QR».</li>
+    </ul>
   </details>
 
-  <h2>Mapa rápido (opcional)</h2>
-  <div class="flow" aria-label="Flujo resumido">
-    <div class="row"><div class="who">Cliente</div><div>Pide en la landing con el QR firmado y el PIN de la mesa</div></div>
-    <div class="row"><div class="who">Platform</div><div>Fija precios, crea cuenta y comanda</div></div>
-    <div class="row"><div class="who">Cocina</div><div>Listo → Entregado · el cliente lo ve solo</div></div>
-    <div class="row"><div class="who">Caja</div><div>Cobra en el local · liquida la cuenta</div></div>
-    <div class="row"><div class="who">Gerencia</div><div>Publicar carta (hoy: comando; no hay pantalla)</div></div>
-  </div>
+  <h2>Parte 3 · Pantallas para el local</h2>
+  <p>Cada puesto abre su propia dirección. Entra con el usuario que corresponde.</p>
+  <table>
+    <thead><tr><th>Puesto</th><th>Qué usar</th><th>Dirección</th></tr></thead>
+    <tbody>
+      <tr><td>Monitor de cocina</td><td>Usuario <code>cocina</code>. Pantalla completa (F11)</td><td><a href="http://127.0.0.1:3002/cocina?estacion=cocina&amp;pantalla=1" target="_blank" rel="noopener">/cocina?estacion=cocina&amp;pantalla=1</a></td></tr>
+      <tr><td>Monitor de barra</td><td>Usuario <code>cocina</code></td><td><a href="http://127.0.0.1:3002/cocina?estacion=barra&amp;pantalla=1" target="_blank" rel="noopener">/cocina?estacion=barra&amp;pantalla=1</a></td></tr>
+      <tr><td>Caja en tablet o celular</td><td>Usuario <code>cajera</code></td><td><a href="http://127.0.0.1:3002/caja" target="_blank" rel="noopener">/caja</a></td></tr>
+    </tbody>
+  </table>
+  <ol class="checklist" style="margin-top:12px">
+    <li data-step>
+      <label class="head"><input type="checkbox"> <span>9. Ver un monitor de cocina</span></label>
+      <div class="body">
+        <div class="where">Computador · cocina</div>
+        <p>Abre la dirección del monitor de barra y pulsa F11.</p>
+        <p class="expect"><b>Verás</b> solo el nombre de la estación, cuántos pedidos hay y la hora, con letra grande. Sin menús. Un pedido de más de 15 minutos se marca en rojo.</p>
+      </div>
+    </li>
+    <li data-step>
+      <label class="head"><input type="checkbox"> <span>10. Ver caja como tablet o celular</span></label>
+      <div class="body">
+        <div class="where">Navegador Chrome</div>
+        <p>En <b>Caja</b> pulsa F12 y después Ctrl+Mayús+M (activa la vista de celular). Elige un celular, y después una tablet.</p>
+        <p class="expect"><b>Verás</b> la pantalla ajustada, sin cortarse hacia los lados.</p>
+      </div>
+    </li>
+  </ol>
 
   <details>
-    <summary>Reglas que conviene tener claras</summary>
+    <summary>Pruebas de seguridad (opcional, para quien revisa)</summary>
+    <p class="mini">Cada una debe ser rechazada. Hazlas con una mesa libre.</p>
+    <table>
+      <thead><tr><th>Haz esto</th><th>Debe pasar esto</th></tr></thead>
+      <tbody class="negativa">
+        <tr><td>Pedir con un PIN equivocado</td><td>«El PIN no es correcto». Con 5 fallos seguidos la mesa se bloquea 10 minutos.</td></tr>
+        <tr><td>Cambiar una letra del enlace del QR</td><td>«Este QR no es válido». No se crea el pedido.</td></tr>
+        <tr><td>Pedir de nuevo en una mesa que ya tiene cuenta abierta</td><td>«Esta mesa ya tiene una cuenta abierta. Pide en caja».</td></tr>
+        <tr><td>Entrar a <code>/carta</code> con el usuario <code>cajera</code></td><td>Aviso de que es solo para administración y gerencia, sin controles.</td></tr>
+        <tr><td>Entrar con <code>gerente</code> y código <code>000000</code></td><td>No entra.</td></tr>
+        <tr><td>Imprimir comprobante de una cuenta sin pagos</td><td>El botón no aparece.</td></tr>
+      </tbody>
+    </table>
+  </details>
+
+  <details>
+    <summary>Si algo no responde</summary>
     <ul>
-      <li><b>Platform es dueña de los precios.</b> La landing solo muestra y reenvía.</li>
-      <li>El cliente <b>nunca</b> ve costos, stock, recetas ni datos de contacto.</li>
-      <li>Una venta cerrada <b>conserva su precio</b> aunque después cambies el producto.</li>
-      <li>Pago siempre en el local · no hay pago en línea.</li>
-      <li>No hay push al celular del cliente · solo la pantalla que se actualiza sola.</li>
-      <li><span style="color:var(--warn);font-weight:700">Pendiente:</span> hoy una mesa con cuenta abierta rechaza otro pedido por QR. Falta decidir si debe poder sumarse a la cuenta existente. El delivery será un canal aparte, no reutiliza la mesa ni el PIN.</li>
+      <li>Revisa que estas direcciones abran: <a href="http://127.0.0.1:8000/salud" target="_blank" rel="noopener">el sistema</a> (debe decir «ok») y <a href="http://127.0.0.1:8080/api/config" target="_blank" rel="noopener">los pedidos</a> (debe decir <code>"ordersEnabled": true</code>).</li>
+      <li>El celular no abre el QR: debe estar en la misma WiFi que este computador. Si Windows pregunta por el firewall al usar Python, permite «redes privadas».</li>
+      <li>El QR de una mesa dice que no es válido: alguien emitió uno nuevo después de imprimir la hoja. Vuelve a generar la hoja con <code>python scripts/qr_mesas.py --landing http://IP-DE-ESTE-PC:8080</code>.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>Qué falta todavía</summary>
+    <ul>
+      <li><b>La carta real:</b> hoy hay 6 productos de ejemplo. Falta el listado oficial con precios y recetas; sin recetas el inventario no baja al vender.</li>
+      <li><b>Boleta electrónica (SII):</b> no se emite. El comprobante es interno. El voucher de tarjeta lo sigue entregando la máquina Getnet.</li>
+      <li><b>Pedido en pantalla táctil del local</b> y pedir a una mesa que ya tiene cuenta: no existen; los decide Gerencia.</li>
+      <li><b>Sonido al llegar un pedido a cocina:</b> no hay.</li>
     </ul>
   </details>
 
   <footer>
-    Guía local de demo · no publica nada en www · servicios en 127.0.0.1:8000 / 8080 / 3001
+    Guía de la demo local · no publica nada en www · servicios en 127.0.0.1: 8000 (sistema), 8080 (cliente), 3002 (personal), 8090 (esta guía)
   </footer>
 </main>
 <script>
-  const key = "fadwa-guia-manual-v2";
+  const key = "fadwa-guia-manual-v4";
   const saved = JSON.parse(localStorage.getItem(key) || "{}");
   document.querySelectorAll("[data-step]").forEach((li, i) => {
     const box = li.querySelector('input[type="checkbox"]');

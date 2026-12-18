@@ -318,7 +318,7 @@ def importar_y_conciliar_cartola(
 
     comisiones = obtener_comisiones(conexion, empresa_id)
     tasa = iva.tasa(conexion)
-    cartola_id = f"CRT-{uuid.uuid4().hex[:12]}"
+    cartola_id = f"CRT-{uuid.uuid4().hex}"
     conciliados_auto = 0
 
     with conexion.transaction():
@@ -336,7 +336,7 @@ def importar_y_conciliar_cartola(
         usados: set[str] = set()
 
         for mov in parsed["movimientos"]:
-            mov_id = f"CMO-{uuid.uuid4().hex[:12]}"
+            mov_id = f"CMO-{uuid.uuid4().hex}"
             fecha_mov = date.fromisoformat(mov["fecha_movimiento"])
             conexion.execute(
                 "INSERT INTO cartola_movimientos "
@@ -386,7 +386,7 @@ def importar_y_conciliar_cartola(
                     "monto_asignado_clp, comision_clp, modo, justificacion, actor) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,'automatico',%s,%s)",
                     (
-                        f"CON-{uuid.uuid4().hex[:12]}", empresa_id, mov_id,
+                        f"CON-{uuid.uuid4().hex}", empresa_id, mov_id,
                         cand["caja_movimiento_id"], cand["pago_id"], abono_esp, com_clp,
                         f"Cruce automático ({cand['medio']}, comisión {com_clp} CLP)", actor,
                     ),
@@ -469,7 +469,7 @@ def emparejar_manual(
             f"monto + comisión ({monto_asignado_clp + comision_clp} CLP) supera el monto disponible del movimiento interno ({disp_im} CLP)"
         )
 
-    conc_id = f"CON-{uuid.uuid4().hex[:12]}"
+    conc_id = f"CON-{uuid.uuid4().hex}"
     with conexion.transaction():
         conexion.execute(
             "INSERT INTO conciliaciones_bancarias "
