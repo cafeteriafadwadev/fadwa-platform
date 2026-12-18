@@ -230,3 +230,57 @@ def test_sin_secreto_configurado_no_se_emite_ni_se_acepta_mesa(clientes):
     c, n, gerente = _nucleo(clientes)
     with c, pytest.raises(mesa_qr.QrNoConfigurado):
         mesa_qr.emitir(n, None, gerente, EMP, "CENTRO", "M1")
+
+
+@pytest.mark.rf("RF-050", "RF-052", "SDD-17")
+def test_qr_de_otra_sucursal_se_rechaza_y_cada_sucursal_opera_aislada(clientes):
+    from servicio.cafeteria.operacion import Nucleo
+    from servicio.core.permisos import cargar_actor
+
+    _liberar_mesa(clientes)
+    qr_centro = _emitir(clientes, mesa="M1")
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        c.execute(
+            "INSERT INTO sucursales (empresa_id, id, unidad_id, nombre, pos_habilitado) "
+            "VALUES (%s, 'NORTE', 'CAFETERIA', 'Local Norte', true) ON CONFLICT DO NOTHING",
+            (EMP,),
+        )
+        c.execute(
+            "INSERT INTO mesas (empresa_id, sucursal_id, id, nombre) "
+            "VALUES (%s, 'NORTE', 'M1', 'Mesa 1 Norte') ON CONFLICT DO NOTHING",
+            (EMP,),
+        )
+        n = Nucleo(c)
+        gerente = cargar_actor(c, clientes["ger_id"])
+        n.publicar_producto(gerente, EMP, "espresso_norte", "Espresso Norte", 2300, "barra", {"cafe": 9}, ["NORTE"])
+        n.publicar_catalogo_publico(gerente, EMP, "NORTE", motivo="carta norte para prueba QR")
+        qr_norte = mesa_qr.emitir(n, SECRETO, gerente, EMP, "NORTE", "M1")
+
+    # Token emitido para NORTE presentado en CENTRO -> 422 qr_invalido
+    r_norte_en_centro = _pedido(clientes, qr_norte["token"], qr_norte["pin"])
+    assert r_norte_en_centro.status_code == 422 and _codigo(r_norte_en_centro) == "qr_invalido"
+
+    # Token emitido para CENTRO presentado en ?branch=NORTE -> 422 qr_invalido
+    r_centro_en_norte = clientes["cliente"].post(
+        "/api/v1/public/orders?branch=NORTE",
+        json={"items": [{"id": "espresso_norte", "quantity": 1}], "mesaToken": qr_centro["token"], "mesaPin": qr_centro["pin"]},
+        headers={**_auth(), "Idempotency-Key": uuid.uuid4().hex},
+    )
+    assert r_centro_en_norte.status_code == 422 and _codigo(r_centro_en_norte) == "qr_invalido"
+
+    # Token emitido para NORTE presentado en ?branch=NORTE -> 202 y abre cuenta solo en NORTE
+    r_norte_ok = clientes["cliente"].post(
+        "/api/v1/public/orders?branch=NORTE",
+        json={"items": [{"id": "espresso_norte", "quantity": 1}], "mesaToken": qr_norte["token"], "mesaPin": qr_norte["pin"]},
+        headers={**_auth(), "Idempotency-Key": uuid.uuid4().hex},
+    )
+    assert r_norte_ok.status_code == 202, r_norte_ok.text
+    with psycopg.connect(clientes["url"], autocommit=True) as c:
+        abiertas_centro = c.execute(
+            "SELECT count(*) FROM cuentas WHERE sucursal_id = 'CENTRO' AND mesa_id = 'M1' AND estado = 'abierta'"
+        ).fetchone()[0]
+        abiertas_norte = c.execute(
+            "SELECT count(*) FROM cuentas WHERE sucursal_id = 'NORTE' AND mesa_id = 'M1' AND estado = 'abierta'"
+        ).fetchone()[0]
+        assert abiertas_centro == 0 and abiertas_norte == 1
+        c.execute("UPDATE cuentas SET estado = 'anulada' WHERE sucursal_id = 'NORTE' AND estado = 'abierta'")

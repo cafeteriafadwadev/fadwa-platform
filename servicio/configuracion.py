@@ -33,6 +33,9 @@ class Configuracion:
     public_sucursal_id: str = "CENTRO"
     mesa_qr_secret: str | None = None
     publico_max_por_minuto: int = 6
+    public_orders_rate_max: int = 60
+    public_read_rate_max: int = 180
+    public_abuse_alert_umbral: int = 10
     agente_guion_json: str | None = None
     # Modelo del agente vía HTTP (spec 005, #319): con ambas variables el
     # proceso arranca con ModeloHttp contra un endpoint OpenAI-compatible;
@@ -125,6 +128,9 @@ def cargar_desde_entorno() -> Configuracion:
         public_sucursal_id=(os.environ.get("PUBLIC_SUCURSAL_ID") or "CENTRO").strip() or "CENTRO",
         mesa_qr_secret=(os.environ.get("MESA_QR_SECRET") or "").strip() or None,
         publico_max_por_minuto=int(os.environ.get("PUBLICO_MAX_POR_MINUTO", "6")),
+        public_orders_rate_max=int(os.environ.get("PUBLIC_ORDERS_RATE_MAX", "60")),
+        public_read_rate_max=int(os.environ.get("PUBLIC_READ_RATE_MAX", "180")),
+        public_abuse_alert_umbral=int(os.environ.get("PUBLIC_ABUSE_ALERT_UMBRAL", "10")),
         agente_guion_json=os.environ.get("AGENTE_GUION_JSON"),
         modelo_base_url=os.environ.get("MODELO_BASE_URL"),
         modelo_api_key=os.environ.get("MODELO_API_KEY"),

@@ -38,6 +38,8 @@ paths:
           description: Sin cambios (If-None-Match coincide con el ETag vigente)
         "401":
           description: Servicio no autenticado
+        "429":
+          description: Limite de tasa por IP excedido (limite_tasa)
   /api/v1/public/categories:
     get:
       summary: Categorias comerciales publicadas
@@ -55,6 +57,8 @@ paths:
                 $ref: "#/components/schemas/Categories"
         "401":
           description: Servicio no autenticado
+        "429":
+          description: Limite de tasa por IP excedido (limite_tasa)
   /api/v1/public/availability:
     get:
       summary: Senal comercial sin cantidades
@@ -72,6 +76,8 @@ paths:
                 $ref: "#/components/schemas/Availability"
         "401":
           description: Servicio no autenticado
+        "429":
+          description: Limite de tasa por IP excedido (limite_tasa)
   /api/v1/public/promotions:
     get:
       summary: Promociones aprobadas (propuesto)
@@ -117,7 +123,7 @@ paths:
         "422":
           description: Producto/variante no publicado o no disponible, cantidad invalida, campo no admitido (incluido mesaId en claro), QR inventado, vencido, rotado o de otra sucursal (qr_invalido) o PIN incorrecto (pin_incorrecto)
         "429":
-          description: Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada)
+          description: Mesa bloqueada 10 minutos tras 5 PIN incorrectos (mesa_bloqueada) o limite de tasa por IP excedido (limite_tasa)
         "503":
           description: Platform no disponible; el borde NO guarda el pedido ni lo inventa
   /api/v1/public/orders/{token}:
@@ -139,6 +145,8 @@ paths:
           description: Servicio no autenticado
         "404":
           description: Token desconocido
+        "429":
+          description: Limite de tasa por IP excedido (limite_tasa)
 components:
   securitySchemes:
     bearerAuth:
