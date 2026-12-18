@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 - **Modelo de ramas**: solo `dev`, `qa` y `main`. La línea en memoria (#143 a #146) quedó archivada en las etiquetas `archivo/*`.
 
 ### Agregado
+- **Paneles operativos completos en `/gestion` para integraciones simuladas (`frontend/app/gestion/`)**: nuevas pestañas **Getnet y DTE (sim.)** (`RF-041` / `RF-042`), **Crédito empresas (sim.)** (`RF-014` / `RF-043`) y **Nubox y personal (sim.)** (`RF-044` / `RF-045`) con aviso explícito de modo simulación, validaciones en `frontend/lib/gestion.js` y **26/26 rutas** verificadas contra OpenAPI (**70 pruebas PASS** en `frontend/tests/`).
+- **Integraciones externas simuladas (migraciones `0138`–`0141`)**: conciliación Getnet (`RF-041`), documentos de venta (`RF-042`), crédito empresarial y facturación mensual (`RF-014`/`RF-043`), contabilidad Nubox (`RF-044`) y personal/Previred (`RF-045`); modo real bloqueado por configuración hasta evidencia VT-01..VT-04.
 - **Carta comercial pública (contrato `0.5.0`)**: categorías comerciales (`subtitle`/`note`/`extra`/`position`), presentación de producto (`description`/`note`/`orden`/`externo_id`), variantes congeladas en la revisión publicada y `station` (estación de preparación). Migración `0137` reversible.
 - **Importador idempotente** del snapshot real `database/seeds/carta/fadwa-menu-snapshot-2026-12-18.json` (7 categorías, 137 ítems, 11 variantes) vía `python -m servicio.importar_carta`; carga en borrador operativo **sin** autopublicar (RF-010).
 

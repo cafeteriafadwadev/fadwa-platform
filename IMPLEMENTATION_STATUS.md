@@ -1,6 +1,6 @@
 # Estado de implementación
 
-Corte: 2026-12-18 (rama **`dev`**, harness **401 PASS / 0 FAIL / 0 SKIPPED**, evidencia `evidence/runs/20261218T154805Z_78438ca6.json`; frontend **69 PASS** incluyendo `/gestion`, conciliación en `/efectivo`, descongelación en `/bodega`, ciclo de vida y simulación/promociones en `/carta`; landing **50 PASS / 1 SKIPPED**). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Contrato: OpenAPI **0.4.1-qr-opaco**.
+Corte: 2026-12-18 (`main`/`dev`/`qa`, harness **447 PASS / 0 FAIL / 0 SKIPPED**, evidencia `evidence/runs/20261218T171725Z_0948ae3d.json`; frontend **70 PASS** incluyendo `/gestion` completo con paneles de integraciones simuladas, conciliación en `/efectivo`, descongelación en `/bodega`, ciclo de vida y simulación/promociones en `/carta`; landing **51 PASS / 1 SKIPPED** con variantes `variantId`; E2E público **14/14** y roles **104/104**). Fuente: `REQUIREMENTS_TRACEABILITY_MATRIX.csv` (SDD v1.1 canónica; CR-0002). Contrato: OpenAPI **0.5.0**.
 
 Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, REVIEW_REQUIRED, ACCEPTED, BLOCKED, más SIMULATED, NOT_VERIFIED y RETIRED. Implementado no es aceptado.
 
@@ -16,8 +16,8 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 
 | Repo | main | Ramas / PRs activos | CI | Despliegue |
 |---|---|---|---|---|
-| fadwa-platform | `12fc08d` (#181 mergeado) | #177 RF-076 (otro proceso); #143–#146/#151 no fusionar | CI verde en main post-#176 | sin activar API publica en staging |
-| fadwa-landing | `8324ff2` (#34 mergeado) | sin PR propios abiertos | CI verde en main post-#33 | Railway staging: `MENU_SOURCE=legacy`, `ORDERS_ENABLED` off; www/DNS sin tocar |
+| fadwa-platform | `main` sincronizada con `dev` y `qa` | 0 PRs abiertos; 13 issues abiertos (10 integraciones reales VT-01..04 + 3 Adenda v1.2) | CI verde (`harness` + `frontend`) | Railway `faithful-flexibility / production` en verde (API); `www` sin conectar |
+| fadwa-landing | `ff9652f` en GitHub (`28565c2`+variantes listo en local pendiente permiso `push`) | contrato `0.5.0` y variantes listos en local | 51 PASS / 1 SKIPPED local | pendiente despliegue con `MENU_SOURCE=platform` y `ORDERS_ENABLED=1` cuando Gerencia autorice |
 
 Dos líneas de trabajo divergentes en platform:
 

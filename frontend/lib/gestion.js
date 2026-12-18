@@ -60,3 +60,20 @@ export function etiquetaDisponibilidad(estado) {
   }
   return mapa[estado] || estado || '—'
 }
+
+export function periodoValido(texto) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(String(texto ?? '').trim())
+}
+
+export function lineaGetnetValida({ fecha_liquidacion, referencia, monto_clp, comision_clp = '0' }) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(fecha_liquidacion ?? '').trim())
+    && String(referencia ?? '').trim().length >= 1
+    && enteroPositivo(monto_clp) !== null
+    && enteroPositivo(comision_clp, true) !== null
+}
+
+export function abonoCreditoValido({ factura_id, monto_clp, referencia }) {
+  return String(factura_id ?? '').trim().length >= 1
+    && enteroPositivo(monto_clp) !== null
+    && String(referencia ?? '').trim().length >= 3
+}

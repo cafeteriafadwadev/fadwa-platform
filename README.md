@@ -1,12 +1,12 @@
 # Fadwa Platform
 
 [![CI](https://github.com/cafeteriafadwadev/fadwa-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/cafeteriafadwadev/fadwa-platform/actions/workflows/ci.yml)
-![versión](https://img.shields.io/badge/versi%C3%B3n-0.6.0%20pre--release-b69143)
+![versión](https://img.shields.io/badge/versi%C3%B3n-0.6.2%20pre--release-b69143)
 ![python](https://img.shields.io/badge/python-3.12-1f6f70)
 
 Plataforma de operación y gestión de **Cafetería Fadwa**: pedidos por QR de mesa y multisucursal, cocina y barra, caja con comprobante interno y modo sin conexión, carta/ciclo de vida/simulaciones/promociones, abastecimiento/stock/gastos, fidelización, inteligencia comercial interna y de mercado, financiamiento y continuidad operativa. API en FastAPI y PostgreSQL, con un front operativo y administrativo en Next.js.
 
-> **Estado:** versión [0.6.0](CHANGELOG.md) en `dev`, en **validación funcional** con **401 pruebas PASS** en backend y **69 pruebas PASS** en frontend. Todos los requisitos implementables de SDD v1.1 están en estado *TESTED*; ninguno pasa a *ACCEPTED* hasta la firma del Acta v1.1 de Gerencia. **No está desplegada en producción** y no se conecta a la web oficial `www.cafeteriafadwa.com`.
+> **Estado:** versión [0.6.2](CHANGELOG.md) en `main`/`dev`/`qa` (**447 pruebas PASS** en backend, **70 pruebas PASS** en frontend, **52 pruebas** en `fadwa-landing`, E2E público 14/14 y roles 104/104). Todos los requisitos implementables de SDD v1.1 están en estado *TESTED* y los 6 de integraciones externas (`RF-014`, `RF-041`–`RF-045`) en *TESTED en simulación* (modo real bloqueado por VT-01..VT-04); ninguno pasa a *ACCEPTED* hasta la firma del Acta v1.1 de Gerencia. API desplegada en Railway (`faithful-flexibility / production`); sin conectar aún a `www.cafeteriafadwa.com`.
 
 ## Manual de usuario
 
@@ -24,9 +24,9 @@ Para usar la plataforma, empieza por el manual, con capturas y diagramas:
 | Caja | `/caja` | Abrir mesas, tomar pedidos, cobrar, imprimir **comprobante interno** y llevar el turno |
 | Gerencia y administración | `/carta` | Cambiar precios, publicar carta, emitir/rotar QR y PIN, ciclo de vida/discontinuación (RF-073), simulación de precios (RF-081) y promociones anti-merma (RF-082) |
 | Abastecimiento | `/bodega`, `/efectivo` | Inventario por lotes y ubicaciones, descongelación por porciones (RF-071), compras/facturas XML, pagos a proveedores, precios de mercado, custodia y conciliación bancaria de depósitos (RF-074) |
-| Dirección, finanzas y auditoría | `/gestion` | Dashboard de ventas/márgenes (SDD-12) y estadísticas D-14 con CSV, fidelización y puntos (RF-051), financiamiento (RF-005), competidores/fuentes/tendencias/eventos/memoria (SDD-14) y salud de integraciones (RF-063) |
+| Dirección, finanzas y auditoría | `/gestion` | Dashboard de ventas/márgenes (SDD-12) y estadísticas D-14 con CSV, fidelización y puntos (RF-051), financiamiento (RF-005), competidores/fuentes/tendencias/eventos/memoria (SDD-14), paneles simulados de Getnet/DTE (RF-041/042), crédito empresarial (RF-014/043) y Nubox/personal (RF-044/045), y salud de integraciones (RF-063) |
 
-**Todavía no hace** (ver [manual, sección 11](docs/manual/Manual-de-usuario-Fadwa.pdf)): boleta electrónica del SII (el comprobante es interno), conciliación con Getnet, carga de la carta real con recetas (la demo trae 6 productos de ejemplo), pantalla táctil de autoservicio ni delivery.
+**Todavía en modo simulado o fuera de alcance** (ver [manual, sección 11](docs/manual/Manual-de-usuario-Fadwa.pdf)): emisión real SII (VT-01), Getnet real (VT-02/VT-03), Nubox/Previred reales (VT-04), migración productiva de puntos (VT-05), pantalla táctil de autoservicio y delivery.
 
 ## Inicio rápido (demo local)
 
