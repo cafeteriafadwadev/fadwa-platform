@@ -162,7 +162,7 @@ def test_cada_proveedor_directo_guarda_como_se_le_pide_por_web_o_whatsapp(enc, c
     assert len(acciones) == 2 and all("5690" not in str(d) for (d,) in acciones)  # el número no queda en la auditoría
 
 
-def test_migracion_0124_se_revierte_y_se_vuelve_a_aplicar():
+def test_migracion_0125_se_revierte_y_se_vuelve_a_aplicar():
     import uuid
     from pathlib import Path
 
@@ -174,12 +174,12 @@ def test_migracion_0124_se_revierte_y_se_vuelve_a_aplicar():
     try:
         aplicar_migraciones(_url(nombre))
         with psycopg.connect(_url(nombre)) as conexion:
-            conexion.execute((Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0124_cafeteria_proveedor_canal_pedido.sql")
+            conexion.execute((Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0125_cafeteria_proveedor_canal_pedido.sql")
                              .read_text(encoding="utf-8"))
             conexion.commit()
             assert conexion.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'proveedores' "
                                     "AND column_name = 'canal_pedido'").fetchone() == (0,)
-        assert aplicar_migraciones(_url(nombre)) == ["0124_cafeteria_proveedor_canal_pedido"]
+        assert aplicar_migraciones(_url(nombre)) == ["0125_cafeteria_proveedor_canal_pedido"]
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
