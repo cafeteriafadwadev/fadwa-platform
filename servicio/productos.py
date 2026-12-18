@@ -169,7 +169,7 @@ def listar(conexion: psycopg.Connection, texto: str | None = None, categoria: st
 def crear(conexion: psycopg.Connection, nombre: str, categoria: str, precio_clp: int,
           controla_stock: bool, stock: int, actor: str, codigo: str | None = None,
           stock_minimo: int = 0) -> dict:
-    producto_id = f"PRD-{uuid.uuid4().hex[:10]}"
+    producto_id = f"PRD-{uuid.uuid4().hex}"
     stock_inicial = stock if controla_stock else 0
     minimo = max(0, int(stock_minimo or 0)) if controla_stock else 0
     try:
@@ -379,5 +379,5 @@ def _movimiento(
     conexion.execute(
         "INSERT INTO movimientos_stock (id, producto_id, delta, motivo, actor, cargo_id, importacion_id, bodega_codigo, tipo) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-        (f"MOV-{uuid.uuid4().hex[:12]}", producto_id, delta, motivo[:200], actor, cargo_id, importacion_id, bod, tipo_mov),
+        (f"MOV-{uuid.uuid4().hex}", producto_id, delta, motivo[:200], actor, cargo_id, importacion_id, bod, tipo_mov),
     )

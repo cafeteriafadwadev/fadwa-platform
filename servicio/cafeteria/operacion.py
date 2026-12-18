@@ -39,7 +39,7 @@ class ConflictoVersion(RuntimeError):
 
 
 def _id(prefijo: str) -> str:
-    return f"{prefijo}-{uuid.uuid4().hex[:16]}"
+    return f"{prefijo}-{uuid.uuid4().hex}"
 
 
 class Nucleo:

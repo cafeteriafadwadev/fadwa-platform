@@ -53,7 +53,7 @@ def _aplicar(conexion: psycopg.Connection, usuario_id: str, rol_nuevo: str) -> N
 
 def solicitar(conexion: psycopg.Connection, empresa_id: str, usuario_id: str, rol_anterior: str | None,
               rol_nuevo: str, motivo: str | None, solicitante_id: str, solicitante: str) -> dict:
-    cambio_id = f"CRL-{uuid.uuid4().hex[:12]}"
+    cambio_id = f"CRL-{uuid.uuid4().hex}"
     directo = not hay_aprobador(conexion, empresa_id, [solicitante_id, usuario_id])
     conexion.execute(
         "INSERT INTO cambios_rol (id, empresa_id, usuario_id, rol_anterior, rol_nuevo, motivo, solicitado_por, "

@@ -338,7 +338,7 @@ def obtener_borrador(conexion: psycopg.Connection, empresa_id: str, actor: str) 
     (siguiente,) = conexion.execute(
         "SELECT coalesce(max(version), 0) + 1 FROM fidelizacion_reglas WHERE empresa_id = %s", (empresa_id,)
     ).fetchone()
-    nuevo_id = f"FID-{uuid.uuid4().hex[:12]}"
+    nuevo_id = f"FID-{uuid.uuid4().hex}"
     conexion.execute(
         "INSERT INTO fidelizacion_reglas (id, empresa_id, version, estado, reglas, huella, creado_por)"
         " VALUES (%s, %s, %s, 'borrador', %s, %s, %s)",

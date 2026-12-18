@@ -77,7 +77,7 @@ servicio/          API y núcleo de negocio (FastAPI)
   migraciones/       47 migraciones SQL (las recientes, con reversión en reversiones/)
   tests/             pruebas de la base
 frontend/          front operativo (Next.js): caja, cocina, bodega, efectivo y carta
-contracts/         contrato OpenAPI público (versión 0.4.0-qr-mesa)
+contracts/         contrato OpenAPI público (versión 0.4.1-qr-opaco)
 scripts/           demo local, harness, E2E y utilidades (QR de mesas, código 2FA)
 docs/              manual, guías, runbooks, ADR, bitácora y seguridad (ver docs/README.md)
 evidence/          resultados de pruebas y capturas de respaldo
@@ -92,7 +92,7 @@ tests/             prueba de forma del contrato
 
 ## API pública
 
-Contrato en [`contracts/public-api.yaml`](contracts/public-api.yaml) (**0.4.0-qr-mesa**, ver [ADR-0019](docs/adr/ADR-0019-api-publica-landing.md) y [ADR-0020](docs/adr/ADR-0020-qr-mesa-firmado-y-pin.md)). Prefijo `/api/v1/public`, con credencial de servicio:
+Contrato en [`contracts/public-api.yaml`](contracts/public-api.yaml) (**0.4.1-qr-opaco**, ver [ADR-0019](docs/adr/ADR-0019-api-publica-landing.md) y [ADR-0020](docs/adr/ADR-0020-qr-mesa-firmado-y-pin.md)). Prefijo `/api/v1/public`, con credencial de servicio:
 
 - `GET /catalog`, `/categories`, `/availability`: la última **revisión publicada** de la carta, no la carta operativa (ETag y 304).
 - `POST` y `GET /orders`: pedido en el núcleo real, con `Idempotency-Key`. Con mesa, exige el QR firmado y el PIN.

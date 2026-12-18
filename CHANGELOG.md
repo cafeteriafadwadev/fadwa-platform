@@ -1,8 +1,13 @@
 # Registro de cambios
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El contrato de la API pública (`contracts/public-api.yaml`) se versiona aparte y no cambia en esta versión (0.4.0-qr-mesa).
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). El contrato de la API pública (`contracts/public-api.yaml`) se versiona aparte (hoy 0.4.1-qr-opaco).
 
 ## [Sin publicar]
+
+### Seguridad
+- **Token de QR de mesa opaco** (ADR-0020, enmienda 2026-12-18): deja de ser un cuerpo legible firmado (`empresa|sucursal|mesa|época|exp`) y pasa a ser un string aleatorio de 256 bits (`secrets.token_urlsafe(32)`). La base guarda solo su HMAC (`mesas_qr.token_hash`) y la expiración (`expira_en`); la migración `0124` agrega ambas columnas. **Los QR ya impresos dejan de valer: hay que emitirlos de nuevo.**
+- La respuesta pública `POST /orders` ya no devuelve `mesaId` (contrato `0.4.1-qr-opaco`).
+- Ids internos nuevos con UUID4 completo (128 bits) en lugar de 48 a 64 bits truncados. Los ids existentes no cambian; los patrones `DOC-…` aceptan de 12 a 32 hex.
 
 ### Documentación
 - README reescrito: estado real, manual de usuario, inicio rápido, direcciones de la demo, estructura, API pública, control del proyecto y reglas de trabajo.

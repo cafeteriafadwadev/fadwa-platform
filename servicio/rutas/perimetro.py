@@ -78,7 +78,7 @@ def crear_unidad(
     comun.exigir_rol(sesion, ROLES_ESCRITURA)
     def crear():
         core_perimetro.exigir_simulado()
-        return perimetro.crear_unidad(conexion, f"UNI-{uuid.uuid4().hex[:12].upper()}", sociedad_id, nombre, tiene_pos, "simulador")
+        return perimetro.crear_unidad(conexion, f"UNI-{uuid.uuid4().hex.upper()}", sociedad_id, nombre, tiene_pos, "simulador")
     creada = _errores(crear)
     seguridad.auditar(conexion, sesion.nombre, "perimetro_unidad_alta", creada["id"], "ok")
     conexion.commit()

@@ -157,9 +157,7 @@ class PedidosPublicos(Nucleo):
                          {"cuenta_id": cuenta_id, "sucursal_id": sucursal_id, "total": total, "mesa_id": mesa_id})
             respuesta = {"orderToken": token, "status": "recibido", "total": total, "currency": "CLP",
                          "catalogRevision": revision}
-            if mesa_id:
-                respuesta["mesaId"] = mesa_id
-            return respuesta
+            return respuesta  # la mesa no vuelve al cliente (ADR-0020): ni id ni etiqueta que sirva para operar
 
         with self.c.transaction():
             return self._ejecutar(empresa_id, "pub:" + clave, "recibir_pedido_publico",

@@ -29,7 +29,7 @@ from . import productos as productos_db
 
 
 def _id(prefijo: str) -> str:
-    return f"{prefijo}-{uuid.uuid4().hex[:12]}"
+    return f"{prefijo}-{uuid.uuid4().hex}"
 
 
 def _saldo_y_totales_cxp(conexion: psycopg.Connection, cxp_id: str) -> dict:
