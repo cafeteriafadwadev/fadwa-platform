@@ -94,3 +94,15 @@ Como administrador, quiero ver el estado de cada fuente (vigencia, cuota diaria,
 - Alerta antes de agotar la cuota o presupuesto, y cuando falta aprobación o vence la licencia.
 
 Estado: Parcial. Cuotas, presupuesto y suspensión implementados; falta el panel.
+
+## Issues en GitHub
+
+- #198 IN-01 Frecuencia de publicación de un competidor por día y hora
+- #199 IN-02 Hashtags principales de un competidor
+- #200 IN-03 Interacción y conversación agregadas, sin identificar personas
+- #201 IN-04 Contacto comercial público de la competencia
+- #202 IN-05 Precios y ofertas de la competencia con historia
+- #203 IN-06 Descubrimiento de competidores y tiendas por zona y categoría
+- #204 IN-07 Alertas de promociones y cambios de precio de la competencia
+- #205 IN-08 Informe de inteligencia por competidor
+- #206 IN-09 Salud, cuotas y costo de las fuentes
