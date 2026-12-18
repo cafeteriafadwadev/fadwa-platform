@@ -62,10 +62,12 @@ PERMISOS: dict[str, frozenset[str]] = {
         "proponer_promocion", "aprobar_promocion", "activar_promocion", "ver_promociones",
         # RF-073 (SDD-10): ciclo de vida del catálogo (archivo lógico y reactivación; nunca borra).
         "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo",
+        # RF-075 / RF-053 (SDD-12, D-14): inteligencia comercial interna y estadísticas de ventas.
+        "ver_inteligencia_interna", "exportar_inteligencia_interna",
     }),
     "finanzas": frozenset({"ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "pagar_proveedores", "ver_correcciones",
-                           "ver_precios", "ver_promociones"}),
+                           "ver_precios", "ver_promociones", "ver_inteligencia_interna", "exportar_inteligencia_interna"}),
     "gerencia": frozenset({"ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion",
@@ -74,8 +76,9 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "planear_experimento", "registrar_resultado_experimento", "ver_experimentos",
                            "fijar_politica_promocion", "proponer_promocion", "aprobar_promocion", "activar_promocion",
                            "ver_promociones",
-                           "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo"}),
+                           "ver_ciclo_vida_catalogo", "proponer_archivo_catalogo", "aprobar_archivo_catalogo",
+                           "ver_inteligencia_interna", "exportar_inteligencia_interna"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
