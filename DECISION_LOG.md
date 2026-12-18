@@ -301,4 +301,4 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - Condiciones: `OSINTGRAM_EXPERIMENTAL_HABILITADO=1` y `HIKERAPI_KEY` en el entorno; fuente aprobada por una persona distinta de quien la registra, con licencia de uso comercial y vigente; URL HTTPS pública (anti-SSRF); proveedor HikerAPI (cabecera `x-access-key`).
 - Solo se guardan métricas de la publicación (texto, enlace, interacciones, fecha). Ubicaciones y listas de personas se descartan. La deduplicación, el 429 diferido, la suspensión en 401/403 y el aislamiento del POS no cambian.
 - Esto matiza RF-085/CA-14.10, que prohibía la ejecución automática. Pendiente: confirmación de Gerencia en el acta. Prueba: `test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403`.
-
+- Fuente abierta `web_publica` (migración `0142`, reversible): páginas comerciales abiertas (carta, promociones, catálogo) por HTTPS, respetando robots.txt; extrae líneas con precio y oferta, sin datos de personas. Misma gobernanza (aprobación por otra persona, licencia comercial, cuotas, deduplicación).

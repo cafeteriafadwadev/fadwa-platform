@@ -35,7 +35,7 @@ from ..core.permisos import Actor, Denegado, NoEncontrado
 from .operacion import Nucleo, TransicionInvalida, _id
 
 ZONA_CHILE = ZoneInfo("America/Santiago")
-METODOS_FUENTE = ("api_oficial", "manual", "osintgram_experimental")
+METODOS_FUENTE = ("api_oficial", "manual", "osintgram_experimental", "web_publica")
 TIPOS_PRECIO = ("regular", "promocional", "combo")
 UMBRAL_CONFIANZA = Decimal("0.75")
 CLAVES_SALIDA_IA = frozenset({

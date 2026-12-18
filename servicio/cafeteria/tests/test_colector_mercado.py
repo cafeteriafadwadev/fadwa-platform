@@ -6,6 +6,8 @@ from datetime import date, timedelta
 import pytest
 
 from servicio.cafeteria.colector_mercado import (
+    parsear_html_publico,
+    robots_permite,
     parsear_payload_oficial,
     sincronizar_fuente_oficial,
     validar_url_publica_https,
@@ -129,3 +131,33 @@ def test_sincronizar_api_oficial_bloquea_osintgram_y_maneja_200_429_403(c, sucur
 
     r403 = sincronizar_fuente_oficial(mi, admin, EMP, f_api["fuente_id"], fetcher=lambda u, b: (403, None))
     assert r403["estado"] == "suspendida" and r403["fuente_estado"] == "suspendida"
+
+
+@pytest.mark.rf("RF-077", "CA-14.02")
+def test_web_publica_extrae_precios_y_respeta_robots():
+    html = ("<html><head><script>var x='$9.999';</script></head><body><h1>Carta</h1>"
+            "<ul><li>Iced Latte grande $3.800</li><li>Iced Latte grande $3.800</li><li>Combo desayuno $4500</li>"
+            "<li>Sin precio aquí</li></ul></body></html>")
+    items = parsear_html_publico("https://example.com/carta", html)
+    assert [i["texto"] for i in items] == ["Iced Latte grande $3.800", "Combo desayuno $4500"]
+    assert robots_permite("User-agent: *" + chr(10) + "Disallow: /privado", "https://example.com/carta")
+    assert not robots_permite("User-agent: *" + chr(10) + "Disallow: /carta", "https://example.com/carta")
+
+
+@pytest.mark.postgres
+@pytest.mark.skipif(not URL_SERVIDOR, reason="define DATABASE_URL_TEST (servidor PostgreSQL)")
+@pytest.mark.rf("RF-077", "CA-14.02")
+def test_sincronizar_web_publica_guarda_precios_y_ofertas(c, sucursal):  # noqa: F811
+    mi = InteligenciaMercado(c)
+    admin, ger = actor(c, "u-admin"), actor(c, "u-ger")
+    comp = mi.registrar_competidor(admin, EMP, f"Tienda Web {sucursal}", "cafeteria", "Chillán", clave=k())
+    f = mi.registrar_fuente(
+        admin, EMP, comp["competidor_id"], f"https://example.com/web/{sucursal}/carta", "web_publica",
+        "Equipo", "Carta pública", uso_comercial=True, vigencia_hasta=date.today() + timedelta(days=90), clave=k(),
+    )
+    mi.aprobar_fuente(ger, EMP, f["fuente_id"], "carta pública aprobada")
+    html = "<ul><li>Latte $3.500</li><li>Promo 2x1 cappuccino $5.900</li></ul>"
+    r = sincronizar_fuente_oficial(mi, admin, EMP, f["fuente_id"], fetcher=lambda u, b: (200, html))
+    assert r["adaptador_ejecutado"] == "web_publica" and r["items_nuevos"] == 2
+    r2 = sincronizar_fuente_oficial(mi, admin, EMP, f["fuente_id"], fetcher=lambda u, b: (200, html))
+    assert r2["items_nuevos"] == 0 and r2["items_duplicados"] == 2

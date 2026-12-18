@@ -2,6 +2,8 @@
 
 Reglas estrictas de cumplimiento y seguridad:
 - Solo sincroniza fuentes en estado `aprobada`, con `uso_comercial = true`, vigentes y con método `api_oficial`.
+- `web_publica`: páginas comerciales abiertas (carta, promociones, catálogo) por HTTPS, respetando robots.txt; extrae
+  líneas con precio y descarta todo dato de personas.
 - `osintgram_experimental` solo corre con OSINTGRAM_EXPERIMENTAL_HABILITADO=1 y HIKERAPI_KEY, sobre fuentes aprobadas
   con licencia comercial, vía proveedor HTTPS (HikerAPI) y solo métricas agregadas de la publicación (texto, enlace,
   interacciones, fecha). Nunca ubicaciones, listas de personas ni seguimiento de individuos (RF-085 / CA-14.10).
@@ -15,9 +17,12 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import socket
 import urllib.error
 import urllib.request
+import urllib.robotparser
+from html import unescape
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -61,6 +66,8 @@ def validar_url_publica_https(url: str) -> str:
 def parsear_payload_oficial(url_base: str, payload: Any) -> list[dict[str, Any]]:
     """Convierte respuestas JSON de APIs oficiales comerciales al formato de ítems de `ejecutar_recoleccion`."""
     items: list[dict[str, Any]] = []
+    if isinstance(payload, str):
+        return parsear_html_publico(url_base, payload)
     if not isinstance(payload, dict):
         return items
 
@@ -129,6 +136,66 @@ def parsear_payload_oficial(url_base: str, payload: Any) -> list[dict[str, Any]]
     return items
 
 
+PRECIO_CLP = re.compile(r"\$\s?\d{1,3}(?:\.\d{3})+|\$\s?\d{3,6}")
+BLOQUES_IGNORADOS = re.compile(r"<(script|style|noscript|svg|head)\b.*?</\1>", re.S | re.I)
+ETIQUETA_CORTE = re.compile(r"</?(?:p|div|li|tr|td|h[1-6]|br|section|article|ul|ol|table)\b[^>]*>", re.I)
+ETIQUETA = re.compile(r"<[^>]+>")
+
+
+def robots_permite(texto_robots: str, url: str, agente: str = USER_AGENT) -> bool:
+    """True si robots.txt permite consultar la URL con este agente. Un robots vacío permite todo."""
+    rp = urllib.robotparser.RobotFileParser()
+    rp.parse((texto_robots or "").splitlines())
+    return rp.can_fetch(agente.split("/")[0], url)
+
+
+def parsear_html_publico(url_base: str, html: str) -> list[dict[str, Any]]:
+    """Extrae líneas de texto con precio de una página comercial abierta (carta, promoción, catálogo)."""
+    limpio = BLOQUES_IGNORADOS.sub(" ", html or "")
+    limpio = ETIQUETA_CORTE.sub("\n", limpio)
+    limpio = unescape(ETIQUETA.sub(" ", limpio))
+    vistos: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for linea in limpio.splitlines():
+        texto = " ".join(linea.split())
+        if len(texto) < 4 or not PRECIO_CLP.search(texto) or texto in vistos:
+            continue
+        vistos.add(texto)
+        items.append({
+            "referencia_externa": f"web-{len(items) + 1}",
+            "enlace": url_base[:300],
+            "texto": texto[:500],
+            "interacciones_proxy": 0,
+        })
+        if len(items) >= 100:
+            break
+    return items
+
+
+def _fetch_https_texto(url: str, bearer: str | None = None) -> tuple[int, Any]:
+    """Descarga una página HTML pública si robots.txt lo permite. Devuelve (status, texto)."""
+    p = urlparse(url)
+    ok, robots = _leer_bytes(f"{p.scheme}://{p.netloc}/robots.txt")
+    if ok == 200 and not robots_permite(robots.decode("utf-8", "replace"), url):
+        raise TransicionInvalida("robots.txt de la fuente no permite la consulta automática")
+    estado, cuerpo = _leer_bytes(url)
+    return estado, (cuerpo.decode("utf-8", "replace") if estado < 400 else None)
+
+
+def _leer_bytes(url: str) -> tuple[int, bytes]:
+    req = urllib.request.Request(url, headers={"Accept": "text/html,*/*", "User-Agent": USER_AGENT}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=TIMEOUT_SEGUNDOS) as resp:
+            raw = resp.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise TransicionInvalida("la página de la fuente supera el máximo permitido (512 KB)")
+            return resp.status, raw
+    except urllib.error.HTTPError as err:
+        return int(err.code), b""
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise TransicionInvalida(f"no se pudo conectar con la fuente: {type(exc).__name__}") from exc
+
+
 def _fetch_https_json(url: str, bearer: str | None = None, cabecera: str = "Authorization") -> tuple[int, Any]:
     headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     if bearer:
@@ -176,14 +243,16 @@ def sincronizar_fuente_oficial(
         bearer = bearer or os.environ.get("HIKERAPI_KEY")
         if not bearer:
             raise TransicionInvalida("osintgram_experimental requiere HIKERAPI_KEY en el entorno")
-    elif metodo != "api_oficial":
-        raise TransicionInvalida(f"la sincronización automática solo aplica a fuentes 'api_oficial' (actual: '{metodo}')")
+    elif metodo not in ("api_oficial", "web_publica"):
+        raise TransicionInvalida(f"la sincronización automática no aplica al método '{metodo}'")
     if estado != "aprobada" or not uso_comercial:
         raise TransicionInvalida("la fuente debe estar aprobada y contar con licencia de uso comercial")
 
     url_segura = validar_url_publica_https(url)
     if fetcher is not None:
         llamar = fetcher
+    elif metodo == "web_publica":
+        llamar = _fetch_https_texto
     elif experimental:
         llamar = lambda u, b: _fetch_https_json(u, b, "x-access-key")  # noqa: E731 - HikerAPI usa x-access-key
     else:
