@@ -375,7 +375,7 @@ def confirmar(conexion: psycopg.Connection, origen: str, documento: dict | None,
     activas = [l for l in lineas if l["accion"] != "omitir"]
     if not activas:
         raise ImportacionInvalida("No hay líneas para cargar: todas quedaron omitidas.")
-    importacion_id = f"IMP-{uuid.uuid4().hex[:12]}"
+    importacion_id = f"IMP-{uuid.uuid4().hex}"
     motivo = _motivo(origen, documento)
     creados, actualizados, unidades, sin_stock = 0, 0, 0, 0
     detalle = []
@@ -405,7 +405,7 @@ def confirmar(conexion: psycopg.Connection, origen: str, documento: dict | None,
                         if codigo and not _codigo_libre(conexion, codigo):
                             raise ImportacionInvalida(f"El código {codigo} ya pertenece a otro producto: elige «sumar a existente».")
                         controla = bool(linea.get("controla_stock", True))
-                        producto_id = f"PRD-{uuid.uuid4().hex[:10]}"
+                        producto_id = f"PRD-{uuid.uuid4().hex}"
                         try:
                             with conexion.transaction():
                                 conexion.execute(

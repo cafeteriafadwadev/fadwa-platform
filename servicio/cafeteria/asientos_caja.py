@@ -20,7 +20,7 @@ CAJA_POR_DEFECTO = "principal"
 
 
 def _id() -> str:
-    return f"MOV-{uuid.uuid4().hex[:16]}"
+    return f"MOV-{uuid.uuid4().hex}"
 
 
 def _auditar(c, empresa_id: str, sucursal_id: str, actor: str, accion: str, movimiento_id: str, motivo: str, datos: dict) -> None:

@@ -8,7 +8,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 |---|---|
 | ACCEPTED | ninguno (falta acta v1.1, revisión técnica y aceptación humana) |
 | TESTED (PostgreSQL 16 local, 146 PASS) | RF-001, RF-002, RF-003, RF-004, RF-011, RF-012, RF-013, RF-015, RF-020, RF-021, RF-060 (RBAC por ámbito), RF-061; Incremento 2: RF-022, RF-023, RF-024, RF-025, RF-031, RF-032, RF-033, RF-070 |
-| TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.0-qr-mesa** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
+| TESTED | RF-010 + RF-050 en **main**: OpenAPI **0.4.1-qr-opaco** (revisión publicada, pedidos, QR de mesa firmado + PIN, ADR-0019 y ADR-0020); harness **242 PASS**; E2E por roles **104/104**; E2E en vivo con Chrome **24/24** (`e2e_vivo_20261216T164305Z.json`). www intacto, staging sin activar. |
 | IMPLEMENTED (PR abierto, pruebas en PostgreSQL) | RF-051 (PR #148) |
 | PARTIAL | RF-062 (falta VT-06); RF-074 SDD-11 (parcial vía RF-040 + RF-078) |
 | SIMULATED | RF-014 (guía simulada hasta VT-02); en memoria en #143 a #146: RF-085 (RF-050 ya no es simulado) |

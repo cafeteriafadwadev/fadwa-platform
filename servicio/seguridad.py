@@ -58,7 +58,7 @@ def verificar_clave(hash_guardado: str, clave: str) -> bool:
 
 def crear_usuario(conexion: psycopg.Connection, empresa_id: str, nombre: str, rol: str, clave: str,
                   email: str | None = None) -> str:
-    usuario_id = f"USR-{uuid.uuid4().hex[:12]}"
+    usuario_id = f"USR-{uuid.uuid4().hex}"
     conexion.execute(
         "INSERT INTO usuarios (id, empresa_id, nombre, rol, clave_hash, email) VALUES (%s, %s, %s, %s, %s, %s)",
         (usuario_id, empresa_id, nombre, rol, hashear_clave(clave), email),
@@ -252,7 +252,7 @@ def auditar(
     El espejo deja rastro aunque la transacción se revierta después y
     permite alertar desde el agregador de logs sin consultar la base. El
     actor se recorta: en un login fallido es lo que el cliente escribió."""
-    aud_id = f"AUD-{uuid.uuid4().hex[:12]}"
+    aud_id = f"AUD-{uuid.uuid4().hex}"
     conexion.execute(
         "INSERT INTO auditoria (id, actor, accion, recurso, resultado, ip) VALUES (%s, %s, %s, %s, %s, %s)",
         (aud_id, actor, accion, recurso, resultado, ip),

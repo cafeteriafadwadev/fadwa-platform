@@ -28,7 +28,7 @@ ESTADO_LOTE = ("COALESCE((SELECT e.estado FROM lote_eventos e WHERE e.empresa_id
 
 
 def nuevo_id(prefijo: str) -> str:
-    return f"{prefijo}-{uuid.uuid4().hex[:16]}"
+    return f"{prefijo}-{uuid.uuid4().hex}"
 
 
 def fecha_limite(fecha_recepcion: date, vencimiento_proveedor: date | None, plazo_interno_dias: int | None) -> date | None:

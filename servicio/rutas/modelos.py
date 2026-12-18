@@ -201,7 +201,7 @@ class LineaConfirmacionDocumentoIn(BaseModel):
 class ConfirmacionDocumentoIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     lineas: list[LineaConfirmacionDocumentoIn] = Field(min_length=1, max_length=300)
-    pedido_id: str | None = Field(default=None, pattern=r"^DOC-[a-f0-9]{12}$")
+    pedido_id: str | None = Field(default=None, pattern=r"^DOC-[a-f0-9]{12,32}$")
 
 
 class LineaNotaCreditoStockIn(BaseModel):
@@ -216,7 +216,7 @@ class LineaNotaCreditoStockIn(BaseModel):
 class AplicarNotaCreditoIn(BaseModel):
     """Vincula una nota de crédito de proveedor (DTE 61) a su factura cargada (#402 / PUR-004)."""
     model_config = ConfigDict(extra="forbid")
-    factura_id: str = Field(pattern=r"^DOC-[a-f0-9]{12}$")
+    factura_id: str = Field(pattern=r"^DOC-[a-f0-9]{12,32}$")
     lineas_stock: list[LineaNotaCreditoStockIn] = Field(default_factory=list, max_length=300)
     monto_rebaja_clp: int | None = Field(default=None, ge=0, le=10_000_000_000)
     motivo: str | None = Field(default=None, max_length=200)

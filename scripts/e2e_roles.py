@@ -195,7 +195,7 @@ def main() -> int:
         paso("3q. Con el canal cerrado el QR bueno da 409 qr_cerrado", st == 409 and r.get("codigo") == "qr_cerrado", f"HTTP {st} {r.get('codigo')}")
         esperar_codigo("3r. Caja reabre el canal QR", sesiones["caja"], "POST", qr_url, 200, cuerpo_qr("abrir"), clave=False)
         st, r = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": qr["pin"]}, clave=False, headers=llave())
-        paso("4. Cliente público (landing) crea un pedido con el QR firmado y el PIN de la mesa", st == 202 and r["total"] == 8900 and r.get("mesaId") == "M1", f"HTTP {st} total {r and r.get('total')}")
+        paso("4. Cliente público (landing) crea un pedido con el QR firmado y el PIN de la mesa", st == 202 and r["total"] == 8900 and "mesaId" not in r, f"HTTP {st} total {r and r.get('total')}")
         st, r2 = edge.pedir("POST", "/api/pedidos", {**pedido, "mesaToken": qr["token"], "mesaPin": qr["pin"]}, clave=False, headers=llave())
         paso("4b. Un segundo pedido por QR a la misma mesa (cuenta abierta): 409 mesa_ocupada", st == 409 and r2.get("codigo") == "mesa_ocupada", f"HTTP {st} {r2.get('codigo')}")
         token = r["orderToken"]

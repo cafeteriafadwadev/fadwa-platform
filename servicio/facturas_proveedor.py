@@ -80,7 +80,7 @@ def rut_hotel() -> str | None:
 
 
 def _id(prefijo: str) -> str:
-    return f"{prefijo}-{uuid.uuid4().hex[:12]}"
+    return f"{prefijo}-{uuid.uuid4().hex}"
 
 
 def guardar_archivo(conexion: psycopg.Connection, contenido: bytes, tipo_mime: str, nombre: str | None, actor: str) -> tuple[str, bool]:
