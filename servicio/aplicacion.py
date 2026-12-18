@@ -152,6 +152,14 @@ def crear_app(aplicacion: Aplicacion | None = None, configuracion: Configuracion
     app.state.freno_logins = seguridad.FrenoDeLogins()
     app.state.estados_oauth = google_oidc.EstadosOAuth()
     app.state.pendientes_mfa = google_oidc.PendientesMfa()
+    from .public import limite as limite_publico
+    app.state.limite_publico = limite_publico.LimitadorPublico(
+        max_pedidos_min=getattr(configuracion, "public_orders_rate_max", limite_publico.DEFAULT_ORDERS_RATE_MAX),
+        max_lecturas_min=getattr(configuracion, "public_read_rate_max", limite_publico.DEFAULT_READ_RATE_MAX),
+    )
+    app.state.monitor_abuso_publico = limite_publico.MonitorAbusoPublico(
+        umbral=getattr(configuracion, "public_abuse_alert_umbral", limite_publico.DEFAULT_ABUSE_ALERT_UMBRAL),
+    )
 
     if configuracion is not None and (configuracion.origen_front or configuracion.origen_landing):
         from fastapi.middleware.cors import CORSMiddleware

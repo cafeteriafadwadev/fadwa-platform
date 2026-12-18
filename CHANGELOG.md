@@ -12,6 +12,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 - **Respaldo/restauración PG 16 ↔ dumps pg_dump 17+**: sanitiza `SET transaction_timeout` en dump y restore (`servicio/cafeteria/respaldo.py`).
 - **Aislamiento de `test_importacion_productos`**: base desechable obligatoria con `DATABASE_URL_TEST` (v1-issue-11).
 
+### Seguridad
+- **Rate limit directo por IP y monitoreo de abuso en `/api/v1/public/*`** (`servicio/public/limite.py`, ADR-0020): presupuestos independientes de lectura (`PUBLIC_READ_RATE_MAX`, default 180/min) y envío de pedidos (`PUBLIC_ORDERS_RATE_MAX`, default 60/min) con respuesta `429 limite_tasa` + `Retry-After`, registro estructurado de eventos de abuso (`qr_invalido`, `pin_incorrecto`, `mesa_bloqueada`, `mesa_ocupada`, `qr_cerrado`, `limite_tasa`) sin exponer secretos y alerta `alerta_abuso_publico` al superar `PUBLIC_ABUSE_ALERT_UMBRAL`.
+- Prueba dedicada de rechazo de **QR de otra sucursal** (`test_qr_de_otra_sucursal_se_rechaza_y_cada_sucursal_opera_aislada`, RF-050 + RF-052).
+
 ### Documentación y evidencia
 - Incorporado el checklist de auditoría `docs/auditoria/PROMPT_EXPERTO_VERIFICACION_SDD.md` (actualizado al estado `v0.6.0`) e indexado junto con `docs/fase-0/` en `docs/README.md`.
 - Incorporadas las corridas locales E2E (`e2e_vivo_*`, `e2e_carta_*`, `e2e_public_20261218T130739Z.json`, `e2e_roles_20261218T130755Z.json`) y actualizado `EVIDENCE_INDEX.md` con todas las ejecuciones de `2026-12-16` a `2026-12-18` (incluida la corrida `v0.6.0` de 401 PASS).

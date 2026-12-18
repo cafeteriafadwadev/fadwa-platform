@@ -256,7 +256,7 @@ def instalar(app) -> None:
                         ultimo_estado=estado,
                     )
 
-            if ruta.startswith("/publico/"):
+            if ruta.startswith("/publico/") or ruta.startswith("/api/v1/public/"):
                 # Una línea por petición pública con su clase de resultado
                 # (entrada_rechazada, freno, recaptcha_rechazado...). Sin query.
                 resultado = app.state.metricas_publicas.anotar(ruta[:80], estado)

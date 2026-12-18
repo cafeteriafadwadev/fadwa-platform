@@ -7,10 +7,50 @@ from .. import idempotencia
 from ..cafeteria.operacion import TransicionInvalida
 from ..core.permisos import NoEncontrado
 from ..rutas import comun
-from . import mesa_qr, pedidos, proyeccion
+from . import limite, mesa_qr, pedidos, proyeccion
 from .auth import exigir_bearer_publico
 
 router = APIRouter(prefix="/api/v1/public", dependencies=[Depends(exigir_bearer_publico)])
+
+
+def _limitador(request: Request) -> limite.LimitadorPublico:
+    lim = getattr(request.app.state, "limite_publico", None)
+    if lim is None:
+        lim = limite.LimitadorPublico()
+        request.app.state.limite_publico = lim
+    return lim
+
+
+def _monitor_abuso(request: Request) -> limite.MonitorAbusoPublico:
+    mon = getattr(request.app.state, "monitor_abuso_publico", None)
+    if mon is None:
+        mon = limite.MonitorAbusoPublico()
+        request.app.state.monitor_abuso_publico = mon
+    return mon
+
+
+def _limitar_lectura(request: Request) -> None:
+    ip = comun.ip_visible(request)
+    permitido, espera = _limitador(request).permitir_lectura(ip)
+    if not permitido:
+        _monitor_abuso(request).registrar(ip, "limite_tasa", ruta=request.url.path)
+        raise HTTPException(
+            status_code=429,
+            detail={"codigo": "limite_tasa", "detalle": "demasiadas solicitudes"},
+            headers={"Retry-After": str(espera)},
+        )
+
+
+def _limitar_pedido(request: Request) -> None:
+    ip = comun.ip_visible(request)
+    permitido, espera = _limitador(request).permitir_pedido(ip)
+    if not permitido:
+        _monitor_abuso(request).registrar(ip, "limite_tasa", ruta=request.url.path)
+        raise HTTPException(
+            status_code=429,
+            detail={"codigo": "limite_tasa", "detalle": "demasiadas solicitudes"},
+            headers={"Retry-After": str(espera)},
+        )
 
 
 def _ambito(request: Request, conexion=None, branch: str | None = None) -> tuple[str, str]:
@@ -34,7 +74,7 @@ def _ambito(request: Request, conexion=None, branch: str | None = None) -> tuple
     return empresa_id, sucursal_id
 
 
-@router.get("/catalog")
+@router.get("/catalog", dependencies=[Depends(_limitar_lectura)])
 def catalog(
     request: Request,
     response: Response,
@@ -53,7 +93,7 @@ def catalog(
     return proyeccion.catalogo(filas, sucursal_id, revision, variantes)
 
 
-@router.get("/categories")
+@router.get("/categories", dependencies=[Depends(_limitar_lectura)])
 def categories(request: Request, branch: str | None = None, conexion=Depends(comun.conexion)) -> dict:
     empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
@@ -61,7 +101,7 @@ def categories(request: Request, branch: str | None = None, conexion=Depends(com
     return proyeccion.categorias(filas)
 
 
-@router.get("/availability")
+@router.get("/availability", dependencies=[Depends(_limitar_lectura)])
 def availability(request: Request, branch: str | None = None, conexion=Depends(comun.conexion)) -> dict:
     empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
@@ -74,7 +114,7 @@ def _servicio_pedidos(conexion):
     return pedidos.PedidosPublicos(conexion)
 
 
-@router.post("/orders", status_code=202)
+@router.post("/orders", status_code=202, dependencies=[Depends(_limitar_pedido)])
 def crear_pedido(request: Request, datos: dict = Body(...), branch: str | None = None,
                  idempotency_key: str | None = Header(default=None),
                  conexion=Depends(comun.conexion)) -> dict:
@@ -88,12 +128,18 @@ def crear_pedido(request: Request, datos: dict = Body(...), branch: str | None =
     except idempotencia.ConflictoIdempotencia as error:
         raise HTTPException(status_code=409, detail={"codigo": "clave_reutilizada", "detalle": str(error)})
     except mesa_qr.ErrorPublico as error:
+        _monitor_abuso(request).registrar(
+            comun.ip_visible(request),
+            error.codigo,
+            sucursal=sucursal_id,
+            ruta=request.url.path,
+        )
         raise HTTPException(status_code=error.estado, detail={"codigo": error.codigo, "detalle": error.mensaje})
     except TransicionInvalida as error:
         raise HTTPException(status_code=422, detail={"codigo": "pedido_invalido", "detalle": str(error)})
 
 
-@router.get("/orders/{token}")
+@router.get("/orders/{token}", dependencies=[Depends(_limitar_lectura)])
 def ver_pedido(token: str, request: Request, conexion=Depends(comun.conexion)) -> dict:
     empresa_id, _ = _ambito(request)
     try:
