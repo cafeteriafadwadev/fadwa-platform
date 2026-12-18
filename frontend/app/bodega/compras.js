@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api.js'
-import { lineasCompraValidas } from '../../lib/bodega.js'
+import { lineasCompraValidas, problemaPedidoProveedor } from '../../lib/bodega.js'
 import { Reclamos } from './reclamos.js'
 import { PedidosContabilidad } from './reposicion.js'
 
@@ -69,6 +69,7 @@ export function Compras({ sucursal, insumos, roles, ejecutar }) {
   return (
     <div className="bloque">
       {crea && <NuevoProveedor hacer={hacer} />}
+      {crea && <ComoSePide proveedores={proveedores} hacer={hacer} />}
       {crea && <NuevaOrden sucursal={sucursal} proveedores={proveedores} insumos={insumos} hacer={hacer} />}
       <OrdenesAbiertas ordenes={ordenes} insumos={insumos} crea={crea} hacer={hacer} />
       {factura && <NuevaFactura proveedores={proveedores} ordenes={ordenes} insumos={insumos} hacer={hacer} />}
@@ -93,6 +94,60 @@ function NuevoProveedor({ hacer }) {
             if (await hacer(`proveedor:${rut}`, `${BASE}/proveedores`, { rut, razon_social: razon }, 'Proveedor guardado.')) { setRut(''); setRazon('') }
           }}>Guardar proveedor</button>
       </div>
+    </section>
+  )
+}
+
+const CANALES = { '': 'Sin indicar', web: 'Página web del proveedor', whatsapp: 'WhatsApp' }
+
+/** ADR-0022: cómo se le hace el pedido a cada proveedor directo. Las claves de esos perfiles no se guardan aquí. */
+function ComoSePide({ proveedores, hacer }) {
+  const [editando, setEditando] = useState(null)
+  const [canal, setCanal] = useState('')
+  const [sitio, setSitio] = useState('')
+  const [whatsapp, setWhatsapp] = useState('')
+  const problema = editando ? problemaPedidoProveedor({ canal, sitio, whatsapp }) : null
+  function abrir(p) {
+    setEditando(p); setCanal(p.canal_pedido || ''); setSitio(p.sitio_pedido || ''); setWhatsapp(p.whatsapp_pedido ? `+${p.whatsapp_pedido}` : '')
+  }
+  if (!proveedores.length) return null
+  return (
+    <section className="panel bloque">
+      <h2>Cómo se le pide a cada proveedor</h2>
+      <p className="chico">Para lo que no compra el encargado de compras. Con la página web, el pedido trae un botón para abrirla y otro para copiar la lista; con WhatsApp, se abre el chat con el mensaje escrito y tú lo envías. No escribas aquí claves de las páginas.</p>
+      <table className="tabla">
+        <thead><tr><th>Proveedor</th><th>Cómo se le pide</th><th></th></tr></thead>
+        <tbody>
+          {proveedores.map((p) => (
+            <tr key={p.proveedor_id}>
+              <td>{p.razon_social}</td>
+              <td>{CANALES[p.canal_pedido || '']}<div className="chico">{p.canal_pedido === 'web' ? p.sitio_pedido : p.canal_pedido === 'whatsapp' ? `+${p.whatsapp_pedido}` : ''}</div></td>
+              <td><button onClick={() => abrir(p)}>Cambiar</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {editando && (
+        <div className="campos">
+          <label>Cómo se le pide a {editando.razon_social}
+            <select value={canal} onChange={(e) => setCanal(e.target.value)}>
+              {Object.entries(CANALES).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+          </label>
+          {canal === 'web' && <label>Página para hacer el pedido<input value={sitio} onChange={(e) => setSitio(e.target.value)} placeholder="https://…" /></label>}
+          {canal === 'whatsapp' && <label>Número de WhatsApp<input value={whatsapp} inputMode="tel" onChange={(e) => setWhatsapp(e.target.value)} placeholder="+56 9 1234 5678" /></label>}
+          {problema && <p className="chico">{problema}</p>}
+          <div className="fila">
+            <button className="primario" disabled={!!problema}
+              onClick={async () => {
+                const cuerpo = { canal: canal || null, sitio: canal === 'web' ? sitio : null, whatsapp: canal === 'whatsapp' ? whatsapp : null }
+                if (await hacer(`pedido-proveedor:${editando.proveedor_id}:${canal}:${sitio}:${whatsapp}`, `${BASE}/proveedores/${editando.proveedor_id}/pedido`,
+                  cuerpo, 'Guardado cómo se le pide a este proveedor.')) setEditando(null)
+              }}>Guardar</button>
+            <button onClick={() => setEditando(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

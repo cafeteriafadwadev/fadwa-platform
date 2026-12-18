@@ -269,3 +269,25 @@ export function revisionEncargo(encargo, edicion, motivo) {
   if ((motivo || '').trim().length < 5) problemas.push('Explica el cambio (mínimo 5 caracteres).')
   return { cuerpo: { lineas, motivo: (motivo || '').trim(), version_esperada: encargo.version }, problemas }
 }
+
+/** Mensaje del pedido para el proveedor directo (ADR-0022): lo revisa y lo envía una persona. Cantidades en unidades de compra. */
+export function textoPedidoProveedor(encargo, local) {
+  const lineas = encargo.lineas.map((l) => `- ${l.insumo}: ${Number(l.cantidad).toLocaleString('es-CL')}`)
+  const version = encargo.version > 1 ? ` (versión ${encargo.version}, reemplaza la anterior)` : ''
+  return [`Hola, somos Cafetería Fadwa${local ? `, local ${local}` : ''}. Queremos hacer este pedido${version}:`, ...lineas, 'Gracias.'].join('\n')
+}
+
+/** Abre WhatsApp con el mensaje escrito; no envía nada. `numero`: solo dígitos, con el código del país. */
+export function enlaceWhatsapp(numero, texto) {
+  return `https://wa.me/${String(numero).replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`
+}
+
+/** Lo que falta para guardar cómo se le pide a un proveedor; null si está bien. Sin canal, se borra. */
+export function problemaPedidoProveedor({ canal, sitio, whatsapp }) {
+  if (canal === 'web' && !/^https:\/\/[^\s/]+\.\S+$/.test((sitio || '').trim())) return 'La página debe empezar con https://'
+  if (canal === 'whatsapp') {
+    const digitos = (whatsapp || '').replace(/\D/g, '')
+    if (!/^[1-9]\d{7,14}$/.test(digitos)) return 'Escribe el número con el código del país, por ejemplo +56 9 1234 5678'
+  }
+  return null
+}

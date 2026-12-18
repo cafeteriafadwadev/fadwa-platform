@@ -13,9 +13,11 @@ import csv
 import io
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..rutas import comun
 from .abastecimiento import Abastecimiento
@@ -214,6 +216,22 @@ def registrar_proveedor(datos: dict = Body(...), sesion=Depends(comun.requerir_s
                         conexion=Depends(comun.conexion)) -> dict:
     with _abast(sesion, conexion) as (a, actor, empresa):  # alta por RUT: repetirla no duplica
         return a.registrar_proveedor(actor, empresa, datos.get("rut", ""), datos.get("razon_social", ""))
+
+
+class PedidoProveedor(BaseModel):
+    """Cómo se le pide a un proveedor directo: «web» (su página) o «whatsapp» (su número). Sin canal, se borra."""
+    model_config = ConfigDict(extra="forbid")
+    canal: Literal["web", "whatsapp"] | None = None
+    sitio: str | None = Field(default=None, max_length=300)
+    whatsapp: str | None = Field(default=None, max_length=30)
+
+
+@router.post("/proveedores/{proveedor_id}/pedido")
+def configurar_pedido_proveedor(proveedor_id: str, datos: PedidoProveedor, sesion=Depends(comun.requerir_sesion),
+                                conexion=Depends(comun.conexion)) -> dict:
+    with _abast(sesion, conexion) as (a, actor, empresa):  # fija el estado: repetirlo no cambia nada
+        return a.configurar_pedido_proveedor(actor, empresa, proveedor_id, datos.canal, sitio=datos.sitio,
+                                             whatsapp=datos.whatsapp)
 
 
 @router.post("/facturas")

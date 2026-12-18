@@ -242,3 +242,12 @@ Las decisiones de Gerencia (D-01 a D-14) están en `specs/decisiones-2026-12-02.
 - La versión reemplazada ya no se puede recibir ni volver a cambiar; cambiar una versión exige su número (`version_esperada`), y el reintento con la misma clave no duplica nada.
 - Aviso al destinatario: Enrique recibe un aviso en la plataforma (y al teléfono, si lo activó) con lo que cambió; contabilidad (finanzas) también. Para el proveedor queda el evento `orden_revisada` en la bandeja de salida, marcado «pendiente: correo de compras por definir (D-11)»: el envío por correo es una integración futura.
 - Reversión: `servicio/migraciones/reversiones/0123_cafeteria_encargos_versionados.sql`, probada.
+
+## ADR-0022 · Pedido al proveedor directo por su página web o por WhatsApp
+
+- Estado: PROPUESTO (RF-076; indicación de Gerencia del 2026-12-16). Lo que no compra el encargado de compras se pide en la página web de cada proveedor, con el perfil que la cafetería tiene creado allí (Bidfood, Mi Dark), o por WhatsApp (Kreams, Catanambú, Suk, Myl Cookies, Capricho).
+- Cada proveedor guarda su canal de pedido (`web` o `whatsapp`) y su destino: la página (solo `https://`) o el número con el código del país. La migración `0125` lo exige con restricciones.
+- En «Pedidos autorizados por llegar», la orden directa muestra «Abrir página del proveedor» y «Copiar lista», o «Pedir por WhatsApp», que abre el chat con el mensaje del pedido ya escrito (`wa.me`). Una persona revisa y envía: la plataforma no envía nada por su cuenta.
+- No se guardan claves de esos perfiles. El número es un dato del proveedor que se anota en la pantalla, no va en el repositorio, y la auditoría registra solo que hay número.
+- Cargar el pedido solo en la página del proveedor queda pendiente: depende de que cada proveedor ofrezca una conexión para sistemas externos. Se revisará en la etapa de integraciones; no se simula.
+- Reversión: `servicio/migraciones/reversiones/0125_cafeteria_proveedor_canal_pedido.sql`, probada.

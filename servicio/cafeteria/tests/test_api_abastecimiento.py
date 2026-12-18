@@ -289,6 +289,15 @@ def test_sugerencia_de_compra_por_http(clientes):
     vigentes = adm.get("/cafeteria/encargos/B").json()
     assert [(e["version"], float(e["lineas"][0]["cantidad"])) for e in vigentes] == [(2, 7)]
     assert bod.get("/cafeteria/encargos/B").status_code == 403
+    # ADR-0022: cómo se le pide al proveedor directo; el encargo lo muestra.
+    pedido = f"{BASE}/proveedores/{prv}/pedido"
+    assert bod.post(pedido, json={"canal": "web", "sitio": "https://proveedor.example"}).status_code == 403
+    assert adm.post(pedido, json={"canal": "fax"}).status_code == 422
+    assert adm.post(pedido, json={"canal": "web", "clave": "x"}).status_code == 422  # no se guardan claves
+    assert adm.post(pedido, json={"canal": "web", "sitio": "proveedor.example"}).status_code == 409
+    assert adm.post(pedido, json={"canal": "web", "sitio": "https://proveedor.example/pedidos"}).status_code == 200
+    assert adm.get("/cafeteria/encargos/B").json()[0]["pedido_por"] == {
+        "canal": "web", "sitio": "https://proveedor.example/pedidos", "whatsapp": None}
 
 
 @pytest.mark.rf("INV", "RF-060", "RF-002")

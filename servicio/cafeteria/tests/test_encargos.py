@@ -124,3 +124,62 @@ def test_migracion_0123_se_revierte_y_se_vuelve_a_aplicar():
     finally:
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')
+
+
+@pytest.mark.rf("RF-076")
+def test_cada_proveedor_directo_guarda_como_se_le_pide_por_web_o_whatsapp(enc, c, sucursal):  # noqa: F811
+    """ADR-0022: página del proveedor o WhatsApp. Solo se guarda el destino; nada se envía solo. Número sintético."""
+    adm, bod = actor(c, "u-admin"), actor(c, "u-bodega")
+    web, wsp = proveedor(enc, c, rut_nuevo()), proveedor(enc, c, rut_nuevo())
+    with pytest.raises(Denegado):
+        enc.configurar_pedido_proveedor(bod, EMP, web, "web", sitio="https://proveedor.example/pedidos")
+    for canal, datos in (("web", {"sitio": "http://proveedor.example"}), ("web", {}), ("whatsapp", {"whatsapp": "123"}),
+                         ("correo", {})):
+        with pytest.raises(TransicionInvalida):
+            enc.configurar_pedido_proveedor(adm, EMP, web, canal, **datos)
+    with pytest.raises(NoEncontrado):
+        enc.configurar_pedido_proveedor(adm, EMP, "PRV-no-existe", "web", sitio="https://proveedor.example")
+    enc.configurar_pedido_proveedor(adm, EMP, web, "web", sitio=" https://proveedor.example/pedidos ", whatsapp="+56 9 0000 0000")
+    r = enc.configurar_pedido_proveedor(adm, EMP, wsp, "whatsapp", whatsapp="9 0000 0001")  # celular sin +56
+    assert r["whatsapp_pedido"] == "56900000001"
+    lista = {p["proveedor_id"]: p for p in enc.proveedores(adm, EMP, sucursal)}
+    assert (lista[web]["canal_pedido"], lista[web]["sitio_pedido"], lista[web]["whatsapp_pedido"]) == (
+        "web", "https://proveedor.example/pedidos", None)  # el número no se guarda si el canal es la página
+    assert lista[wsp]["sitio_pedido"] is None
+    # El encargo directo lleva cómo se le pide; el del encargado de compras no.
+    enc.configurar_reposicion(adm, EMP, sucursal, "torta", minimo=15, objetivo=30, canal="directo", proveedor_id=wsp, factor_compra=10)
+    enc.configurar_reposicion(adm, EMP, sucursal, "pan", minimo=0, objetivo=50, canal="compras")
+    enc.autorizar_sugerencia(adm, EMP, sucursal, [{"insumo_id": "torta", "cantidad": 2}, {"insumo_id": "pan", "cantidad": 5}])
+    por = {e["tipo"]: e["pedido_por"] for e in enc.encargos(adm, EMP, sucursal)}
+    assert por == {"orden": {"canal": "whatsapp", "sitio": None, "whatsapp": "56900000001"}, "pedido": None}
+    enc.configurar_pedido_proveedor(adm, EMP, wsp, None)
+    assert {p["proveedor_id"]: p["canal_pedido"] for p in enc.proveedores(adm, EMP, sucursal)}[wsp] is None
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with c.transaction():
+            c.execute("UPDATE proveedores SET canal_pedido = 'web', sitio_pedido = NULL WHERE empresa_id = %s AND id = %s", (EMP, web))
+    acciones = c.execute("SELECT datos FROM auditoria_operaciones WHERE empresa_id = %s AND accion = 'configurar_pedido_proveedor' "
+                         "AND entidad_id = %s", (EMP, wsp)).fetchall()
+    assert len(acciones) == 2 and all("5690" not in str(d) for (d,) in acciones)  # el número no queda en la auditoría
+
+
+def test_migracion_0125_se_revierte_y_se_vuelve_a_aplicar():
+    import uuid
+    from pathlib import Path
+
+    from servicio.migracion import DIRECTORIO_MIGRACIONES
+
+    nombre = f"fadwa_rev24_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{nombre}"')
+    try:
+        aplicar_migraciones(_url(nombre))
+        with psycopg.connect(_url(nombre)) as conexion:
+            conexion.execute((Path(DIRECTORIO_MIGRACIONES) / "reversiones" / "0125_cafeteria_proveedor_canal_pedido.sql")
+                             .read_text(encoding="utf-8"))
+            conexion.commit()
+            assert conexion.execute("SELECT count(*) FROM information_schema.columns WHERE table_name = 'proveedores' "
+                                    "AND column_name = 'canal_pedido'").fetchone() == (0,)
+        assert aplicar_migraciones(_url(nombre)) == ["0125_cafeteria_proveedor_canal_pedido"]
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{nombre}" WITH (FORCE)')

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { problemasLinea, cuerpoLinea, lineaVacia, cantidad, diasHasta, avisoVencimiento, periodoInicial, lineasCompraValidas } from '../lib/bodega.js'
 import { problemaCorreccionCantidad, problemaCorreccionImporte, rangoPeriodo, precioVisible, contenidoInsumo, problemaPrecio, TIPOS_TEMPERATURA, rangoTemperatura } from '../lib/bodega.js'
 import { textoCambio, edicionEncargo, revisionEncargo } from '../lib/bodega.js'
+import { textoPedidoProveedor, enlaceWhatsapp, problemaPedidoProveedor } from '../lib/bodega.js'
 
 const linea = (x) => ({ ...lineaVacia(), insumo_id: 'leche', recibida: '10', ...x })
 
@@ -183,4 +184,16 @@ test('RF-076: revisión de un encargo, solo cantidad y proveedor, con motivo y v
   assert.match(revisionEncargo(encargo, { ...ed, leche: { cantidad: '0', destino: '' } }, 'motivo largo').problemas[0], /mayor que cero/)
   assert.equal(textoCambio({ insumo: 'Leche', unidad: 'ml', cantidad: ['10', '12'], destino: ['Encargado de compras', 'Verdulería'] }),
     'Leche: 10 → 12 · Encargado de compras → Verdulería')
+})
+
+test('pedido al proveedor directo por su página o por WhatsApp: el mensaje se arma, no se envía (ADR-0022)', () => {
+  const encargo = { version: 2, lineas: [{ insumo: 'Café en grano', cantidad: '3' }, { insumo: 'Torta', cantidad: '1500' }] }
+  const texto = textoPedidoProveedor(encargo, 'CENTRO')
+  assert.equal(texto, 'Hola, somos Cafetería Fadwa, local CENTRO. Queremos hacer este pedido (versión 2, reemplaza la anterior):\n- Café en grano: 3\n- Torta: 1.500\nGracias.')
+  const enlace = enlaceWhatsapp('+56 9 0000 0001', 'Hola & chao')
+  assert.equal(enlace, 'https://wa.me/56900000001?text=Hola%20%26%20chao')
+  assert.equal(problemaPedidoProveedor({ canal: 'web', sitio: 'https://proveedor.example/pedidos' }), null)
+  assert.match(problemaPedidoProveedor({ canal: 'web', sitio: 'proveedor.example' }), /https/)
+  assert.match(problemaPedidoProveedor({ canal: 'whatsapp', whatsapp: '123' }), /código del país/)
+  assert.equal(problemaPedidoProveedor({ canal: '' }), null)
 })
