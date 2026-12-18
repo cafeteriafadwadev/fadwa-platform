@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from ..rutas import comun
-from . import colector_mercado
+from . import colector_mercado, descubrimiento_mercado
 from .inteligencia_mercado import InteligenciaMercado
 from .rutas import _nucleo
 
@@ -17,6 +17,12 @@ router = APIRouter(prefix="/cafeteria/mercado")
 
 class _Estricto(BaseModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class DescubrimientoDatos(_Estricto):
+    zona: str = Field(min_length=1, max_length=80)
+    categoria: str = Field(min_length=1, max_length=80)
+    limite: StrictInt = Field(default=50, ge=1, le=200)
 
 
 class CompetidorNuevo(_Estricto):
@@ -176,6 +182,15 @@ def sincronizar_fuente(fuente_id: str,
     """Sincroniza una fuente `api_oficial` aprobada vía HTTPS público (bloquea OSINTgram por RF-085)."""
     with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
         return colector_mercado.sincronizar_fuente_oficial(mi, actor, empresa, fuente_id)
+
+
+@router.post("/descubrir")
+def descubrir(datos: DescubrimientoDatos,
+              sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """Descubre competidores y otras tiendas por categoría y zona (cualquier país) con datos abiertos."""
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return descubrimiento_mercado.descubrir_competidores(
+            mi, actor, empresa, datos.zona, datos.categoria, limite=datos.limite)
 
 
 @router.post("/senales")

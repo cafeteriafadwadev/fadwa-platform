@@ -7,7 +7,7 @@ Estados: BACKLOG, READY, IN_PROGRESS, IMPLEMENTED, TESTED, EVIDENCE_REQUIRED, RE
 | Estado | Requisitos |
 |---|---|
 | ACCEPTED | ninguno (falta el acta v1.1 de Gerencia). Revisión técnica registrada por Cristóbal Herrera, responsable de desarrollo, el 2026-12-18 (ver DECISION_LOG) |
-| TESTED (PostgreSQL 16 local, **447 PASS**, E2E público y roles 104/104; `evidence/runs/20261218T171725Z_0948ae3d.json`) | RF-001..RF-005, RF-010..RF-013, RF-015, RF-020..RF-025, INV, RF-030..RF-034, RF-040, RF-050..RF-053, RF-060..RF-063, RF-070..RF-085, RF-091 (migraciones `0101` a `0136`, todas reversibles y probadas) |
+| TESTED (PostgreSQL 16 local, **455 PASS**, E2E público y roles 104/104; `evidence/runs/20261218T171725Z_0948ae3d.json`) | RF-001..RF-005, RF-010..RF-013, RF-015, RF-020..RF-025, INV, RF-030..RF-034, RF-040, RF-050..RF-053, RF-060..RF-063, RF-070..RF-085, RF-091 (migraciones `0101` a `0136`, todas reversibles y probadas) |
 | TESTED en simulación (integración real bloqueada) | RF-014 y RF-043 (VT-02, SII), RF-041 (VT-03, Getnet), RF-042 (VT-01, SII), RF-044 (VT-04, Nubox), RF-045 (VT-04, Previred): migraciones `0138` a `0141`; modo real rechazado por configuración hasta tener la evidencia de cada VT. **Simulación no acredita integración real.** |
 | PROPUESTA NO APROBADA (Adenda v1.2) | RF-087, RF-088, RF-090 (prohibido implementar según `AGENTS.md`) |
 | RETIRED | D-04 (bloqueo de pedidos por falta de insumos; no se implementa) |

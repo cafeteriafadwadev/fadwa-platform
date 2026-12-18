@@ -4,6 +4,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). E
 
 ## [Sin publicar]
 
+### Agregado (inteligencia de negocio sobre fuentes abiertas)
+- **OSINTgram experimental (RF-077)**: seguimiento comercial de cuentas de negocio vía HikerAPI, detrás de `OSINTGRAM_EXPERIMENTAL_HABILITADO` y `HIKERAPI_KEY`; solo métricas de publicación, sin ubicaciones ni personas.
+- **Fuente `web_publica` (RF-077)**: lee cartas, promociones y catálogos abiertos respetando robots.txt y extrae líneas con precio. Migraciones `0142` y `0143`, reversibles.
+- **Descubrimiento de competidores (RF-076)**: `POST /cafeteria/mercado/descubrir` busca negocios por categoría y zona en OpenStreetMap, sin límite de país o región; registra competidores y fuentes pendientes de aprobación.
+- **Historias de usuario de inteligencia de negocio**: `docs/diseno/INTELIGENCIA_NEGOCIO_HISTORIAS.md` e issues IN-01 a IN-09.
+
 ### Agregado (cierre de integraciones, simuladas)
 - **Conciliación Getnet (RF-041, SDD-02, SDD-11)**: lote sintético idempotente conciliado contra los pagos con tarjeta, diferencias con decisión humana, confirmación incierta pendiente sin duplicar el efecto, subtotal por turno. Migración `0138`. Modo real bloqueado hasta VT-03.
 - **Documento de venta (RF-042, SDD-02, CP-02.04)**: un documento por pago (voucher, DTE simulado, transferencia sin tratamiento), sin duplicar, conciliación única del resultado incierto; no válido tributariamente. Migración `0139`. Bloqueado hasta VT-01.
