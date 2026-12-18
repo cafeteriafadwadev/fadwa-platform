@@ -52,6 +52,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         "ver_operabilidad", "reintentar_integracion",
         # RF-084 (SDD-14): memoria y aprendizaje comercial.
         "registrar_experiencia", "ver_experiencias",
+        # RF-083 (SDD-14): planifica, ejecuta y cierra experimentos comerciales.
+        "planear_experimento", "registrar_resultado_experimento", "ver_experimentos",
         # RF-075 (ADR-0017): precios de mercado y cotizaciones.
         "ver_precios", "registrar_precio_mercado", "registrar_cotizacion",
         # RF-076 (D-07, D-08, ADR-0021): cambia cantidad y proveedor de los encargos autorizados, con versión.
@@ -64,8 +66,9 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion",
                            "simular_precios", "aprobar_simulacion",
-                           "registrar_experiencia", "ver_experiencias", "aprobar_version_modelo"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias"}),
+                           "registrar_experiencia", "ver_experiencias", "aprobar_version_modelo",
+                           "planear_experimento", "registrar_resultado_experimento", "ver_experimentos"}),
+    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
