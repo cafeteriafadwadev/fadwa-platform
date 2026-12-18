@@ -7,11 +7,27 @@ pagos, kardex, lotes, turnos y cierres diarios.
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import psycopg
+
+# pg_dump 17+ emite `SET transaction_timeout = 0;` (y variantes). PostgreSQL 16 no reconoce ese
+# parámetro y `psql -v ON_ERROR_STOP=1` aborta. Sanitizamos en dump y en restore.
+_SET_TRANSACTION_TIMEOUT = re.compile(
+    r"^\s*SET\s+(?:SESSION\s+)?transaction_timeout\s*=",
+    re.IGNORECASE,
+)
+
+
+def sanitizar_sql_compatible_pg16(sql: str) -> str:
+    """Quita SETs solo válidos en PostgreSQL 17+ para poder restaurar en 16 y 17+."""
+    return "".join(
+        linea for linea in sql.splitlines(keepends=True)
+        if not _SET_TRANSACTION_TIMEOUT.match(linea)
+    )
 
 
 def fotografiar_estado(database_url: str) -> dict:
@@ -62,10 +78,7 @@ def respaldar_sql(database_url: str, destino: Path) -> dict:
     )
     if proc.returncode != 0:
         raise RuntimeError(f"pg_dump falló ({proc.returncode}): {proc.stderr.strip()}")
-    # Compatibilidad pg_dump 17+ -> servidor PostgreSQL 16: `transaction_timeout` solo existe desde PG 17.
-    lineas = [l for l in destino.read_text(encoding="utf-8").splitlines(keepends=True)
-              if not l.lstrip().startswith("SET transaction_timeout")]
-    datos = "".join(lineas).encode("utf-8")
+    datos = sanitizar_sql_compatible_pg16(destino.read_text(encoding="utf-8")).encode("utf-8")
     destino.write_bytes(datos)
     return {
         "archivo": str(destino),
@@ -75,12 +88,17 @@ def respaldar_sql(database_url: str, destino: Path) -> dict:
 
 
 def restaurar_sql(database_url_destino: str, origen: Path) -> None:
-    """Restaura un respaldo SQL en una base de destino limpia mediante `psql` con ON_ERROR_STOP=1."""
+    """Restaura un respaldo SQL en una base de destino limpia mediante `psql` con ON_ERROR_STOP=1.
+
+    Sanitiza de nuevo el SQL por si el dump se generó fuera de `respaldar_sql` (p. ej. pg_dump 17+ a mano).
+    """
     psql = shutil.which("psql")
     if not psql:
         raise RuntimeError("psql no está disponible en el PATH")
+    sql = sanitizar_sql_compatible_pg16(origen.read_text(encoding="utf-8"))
     proc = subprocess.run(
-        [psql, "-v", "ON_ERROR_STOP=1", "-q", "-f", str(origen), database_url_destino],
+        [psql, "-v", "ON_ERROR_STOP=1", "-q", "-f", "-", database_url_destino],
+        input=sql,
         capture_output=True, text=True, check=False,
     )
     if proc.returncode != 0:

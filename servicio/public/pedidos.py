@@ -20,6 +20,7 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _TOKEN = re.compile(r"^[A-Za-z0-9_.-]{20,300}$")
 _PIN = re.compile(r"^\d{4}$")
 _CAMPOS = {"items", "name", "mesaToken", "mesaPin"}
+_CAMPOS_ITEM = {"id", "quantity", "variantId"}
 
 
 def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None, str | None]:
@@ -27,21 +28,28 @@ def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None, str | None]:
 
     La mesa NUNCA viaja como id en claro (ADR-0020): solo `mesaToken` (QR firmado) más `mesaPin` (presencia).
     Sin token el pedido es de mostrador o para llevar. Devuelve (items, nombre, token, pin).
+    `variantId` opcional elige una variante publicada; el precio sale de esa variante.
     """
     if not isinstance(cuerpo, dict) or set(cuerpo) - _CAMPOS:
         raise TransicionInvalida("el pedido solo admite items, name, mesaToken y mesaPin")
     items = cuerpo.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_LINEAS:
         raise TransicionInvalida("el pedido debe traer entre 1 y 30 productos")
-    agregado: dict[str, int] = {}
+    agregado: dict[tuple[str, str | None], int] = {}
     for item in items:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or set(item) - _CAMPOS_ITEM:
             raise TransicionInvalida("producto o cantidad inválidos")
         producto, cantidad = item.get("id"), item.get("quantity")
+        variante = item.get("variantId")
+        if variante in (None, ""):
+            variante = None
+        elif not isinstance(variante, str):
+            raise TransicionInvalida("producto o cantidad inválidos")
         if not isinstance(producto, str) or not producto or isinstance(cantidad, bool) \
                 or not isinstance(cantidad, int) or not 1 <= cantidad <= MAX_CANTIDAD:
             raise TransicionInvalida("producto o cantidad inválidos")
-        agregado[producto] = agregado.get(producto, 0) + cantidad
+        clave = (producto, variante)
+        agregado[clave] = agregado.get(clave, 0) + cantidad
     if any(c > MAX_CANTIDAD for c in agregado.values()):
         raise TransicionInvalida("cantidad inválida")
     nombre = _CONTROL.sub("", str(cuerpo.get("name") or "")).strip()[:40]
@@ -55,7 +63,11 @@ def normalizar(cuerpo: dict) -> tuple[list[dict], str, str | None, str | None]:
             raise mesa_qr.QrInvalido("QR no válido")
         if not isinstance(pin, str) or not _PIN.match(pin):
             raise TransicionInvalida("falta el PIN de 4 dígitos de la mesa")
-    return [{"id": k, "quantity": v} for k, v in sorted(agregado.items())], nombre, token, pin
+    normalizados = [
+        {"id": pid, "quantity": qty, **({"variantId": vid} if vid else {})}
+        for (pid, vid), qty in sorted(agregado.items(), key=lambda x: (x[0][0], x[0][1] or ""))
+    ]
+    return normalizados, nombre, token, pin
 
 
 def estado_publico(estados: list[str]) -> str:
@@ -101,7 +113,19 @@ class PedidosPublicos(Nucleo):
                 ).fetchone()
                 if fila is None or not fila[3]:
                     raise TransicionInvalida(f"producto no disponible: {item['id']}")
-                lineas.append((item, *fila[:3]))
+                version, precio, estacion = fila[0], fila[1], fila[2]
+                variante_id = item.get("variantId")
+                if variante_id:
+                    var = self.c.execute(
+                        "SELECT precio_clp FROM catalogo_revision_variantes "
+                        "WHERE empresa_id = %s AND sucursal_id = %s AND revision = %s "
+                        "AND producto_id = %s AND variante_id = %s",
+                        (empresa_id, sucursal_id, revision, item["id"], variante_id),
+                    ).fetchone()
+                    if var is None:
+                        raise TransicionInvalida(f"variante no disponible: {variante_id}")
+                    precio = var[0]
+                lineas.append((item, version, precio, estacion, variante_id))
 
             cuenta_id = _id("CTA")
             etiqueta = ("Pedido web " + nombre).strip() or "Pedido web"
@@ -113,12 +137,14 @@ class PedidosPublicos(Nucleo):
                 (empresa_id, sucursal_id, cuenta_id, mesa_id, etiqueta, AUTOR),
             )
             total, por_estacion = 0, {}
-            for item, version, precio, estacion in lineas:
+            for item, version, precio, estacion, variante_id in lineas:
                 linea_id = _id("LIN")
                 self.c.execute(
                     "INSERT INTO lineas_cuenta (empresa_id, id, sucursal_id, cuenta_id, producto_id, producto_version, "
-                    "precio_unitario_clp, cantidad, creado_por) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                    (empresa_id, linea_id, sucursal_id, cuenta_id, item["id"], version, precio, item["quantity"], AUTOR),
+                    "precio_unitario_clp, cantidad, creado_por, variante_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (empresa_id, linea_id, sucursal_id, cuenta_id, item["id"], version, precio, item["quantity"],
+                     AUTOR, variante_id),
                 )
                 for _ in range(item["quantity"]):
                     unidad_id = _id("UC")

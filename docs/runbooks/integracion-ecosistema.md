@@ -4,10 +4,11 @@
 
 ## 1. Landing pública (`repos/fadwa-landing` → `fadwa-platform`)
 
-- **Endpoints**: `GET /api/v1/public/catalog|categories|availability` y `POST/GET /api/v1/public/orders` (contrato `0.4.1-qr-opaco`, admite `?branch=<sucursal_id>` para multisucursal RF-052).
+- **Endpoints**: `GET /api/v1/public/catalog|categories|availability` y `POST/GET /api/v1/public/orders` (contrato `0.5.0`, admite `?branch=<sucursal_id>` para multisucursal RF-052).
+- **0.5.0**: categorías comerciales (`subtitle`/`note`/`extra`/`position`), `description`/`note`/`variants`/`station` por ítem; pedidos admiten `variantId`. Landing debe consumir estos campos (PR complementario en `fadwa-landing`).
 - **Activación en staging/producción (Railway)** (requiere decisión explícita B-14):
-  1. En `fadwa-platform`: definir `PUBLIC_API_TOKEN`, `MESA_QR_SECRET` (≥32 caracteres) y `ORIGEN_LANDING`; aplicar migraciones `0101`–`0136`; publicar la carta inicial desde `/carta` y **reemitir los QR de todas las mesas** (token opaco `0124`).
-  2. En `fadwa-landing`: configurar `MENU_SOURCE=platform`, `ORDERS_ENABLED=1`, `PLATFORM_BASE_URL=<url_platform>` y el mismo `PUBLIC_API_TOKEN`.
+  1. En `fadwa-platform`: definir `PUBLIC_API_TOKEN`, `MESA_QR_SECRET` (≥32 caracteres) y `ORIGEN_LANDING`; aplicar migraciones `0101`–`0137`; importar snapshot de carta (`python -m servicio.importar_carta`, borrador) y **publicar** desde `/carta` tras revisión; **reemitir los QR de todas las mesas** (token opaco `0124`).
+  2. En `fadwa-landing`: configurar `MENU_SOURCE=platform`, `ORDERS_ENABLED=1`, `PLATFORM_BASE_URL=<url_platform>` y el mismo `PUBLIC_API_TOKEN`; adaptar la carta a categorías comerciales y variantes.
 - **Efecto**: los precios publicados en `/carta` se reflejan en la landing sin editar código; los pedidos web/QR entran directo a `/caja` y `/cocina`.
 
 ## 2. Puntos y fidelización (`legado/cafe/sistema_puntos` → `fadwa-platform`)
