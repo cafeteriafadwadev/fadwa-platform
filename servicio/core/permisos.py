@@ -50,6 +50,8 @@ PERMISOS: dict[str, frozenset[str]] = {
         "simular_precios", "aprobar_simulacion",
         # RF-063 (SDD-19): ve los fallos de integración de su ámbito y los reintenta.
         "ver_operabilidad", "reintentar_integracion",
+        # RF-014 y RF-043 (SDD-04): facturación mensual y cobranza del crédito empresarial, simuladas (VT-02).
+        "facturar_credito", "cobrar_credito", "ver_credito", "anular_factura_credito",
         # RF-084 (SDD-14): memoria y aprendizaje comercial.
         "registrar_experiencia", "ver_experiencias",
         # RF-083 (SDD-14): planifica, ejecuta y cierra experimentos comerciales.
@@ -70,11 +72,11 @@ PERMISOS: dict[str, frozenset[str]] = {
         # RF-051 (SDD-13): ledger de fidelización, opt-out y migración reconciliada.
         "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion",
     }),
-    "finanzas": frozenset({"ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
+    "finanzas": frozenset({"facturar_credito", "cobrar_credito", "ver_credito", "ver_financiamiento", "gestionar_financiamiento", "ver", "registrar_guia", "registrar_pago", "revertir_pago", "registrar_factura", "ver_caja",
                            "reclamar_proveedor", "ver_compras", "ver_custodia", "conciliar_depositos", "pagar_proveedores", "ver_correcciones",
                            "ver_precios", "ver_promociones", "ver_inteligencia_interna", "exportar_inteligencia_interna",
                            "ver_inteligencia_mercado", "ver_fidelizacion"}),
-    "gerencia": frozenset({"ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
+    "gerencia": frozenset({"ver_credito", "anular_factura_credito", "ver_financiamiento", "gestionar_financiamiento", "decidir_financiamiento", "ver", "publicar_producto", "publicar_catalogo_publico", "rotar_qr_mesa", "cerrar_canal_qr", "configurar_estructura", "aprobar_orden", "ver_caja", "ver_compras",
                            "configurar_reposicion", "reabrir_dia", "ver_custodia", "conciliar_depositos", "ver_correcciones",
                            "ver_precios", "registrar_precio_mercado", "ver_operabilidad", "reintentar_integracion",
                            "simular_precios", "aprobar_simulacion",
@@ -87,7 +89,7 @@ PERMISOS: dict[str, frozenset[str]] = {
                            "gestionar_fuentes_mercado", "aprobar_fuente_mercado", "ejecutar_recoleccion_mercado",
                            "ver_inteligencia_mercado", "gestionar_eventos_mercado", "aprobar_evento_mercado",
                            "operar_fidelizacion", "ver_fidelizacion", "gestionar_fidelizacion"}),
-    "auditoria": frozenset({"ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna", "ver_inteligencia_mercado", "ver_fidelizacion"}),
+    "auditoria": frozenset({"ver_credito", "ver", "ver_caja", "ver_compras", "ver_custodia", "ver_correcciones", "ver_precios", "ver_operabilidad", "ver_experiencias", "ver_experimentos", "ver_promociones", "ver_ciclo_vida_catalogo", "ver_inteligencia_interna", "ver_inteligencia_mercado", "ver_fidelizacion"}),
     # Encargado de compras (Enrique): recibe los pedidos que autoriza el administrador del local; no aprueba.
     "compras": frozenset({"ver", "ver_compras", "ver_pedidos_compras", "ver_custodia", "custodiar_efectivo",
                           "trasladar_inventario",
