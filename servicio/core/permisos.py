@@ -105,6 +105,18 @@ PERMISOS: dict[str, frozenset[str]] = {
 }
 
 
+# RF-041 (SDD-02, SDD-11): conciliación Getnet SIMULADA (VT-03). Se agrega fuera del literal para no chocar con otros cambios.
+_GETNET = {
+    "administracion": {"importar_liquidacion_getnet", "ver_conciliacion_getnet", "decidir_conciliacion_getnet"},
+    "finanzas": {"importar_liquidacion_getnet", "ver_conciliacion_getnet", "decidir_conciliacion_getnet"},
+    "gerencia": {"ver_conciliacion_getnet", "decidir_conciliacion_getnet"},
+    "auditoria": {"ver_conciliacion_getnet"},
+    "caja": {"ver_conciliacion_getnet"},
+}
+for _rol, _acciones in _GETNET.items():
+    PERMISOS[_rol] = PERMISOS[_rol] | frozenset(_acciones)
+
+
 # RF-060: cuentas privilegiadas con autenticación reforzada (segundo factor TOTP de Herencia).
 ROLES_CON_DOBLE_FACTOR = frozenset({"administracion", "finanzas", "gerencia", "compras", "supervisor"})
 
