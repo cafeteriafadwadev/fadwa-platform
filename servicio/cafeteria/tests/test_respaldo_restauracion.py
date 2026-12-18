@@ -86,3 +86,48 @@ def test_cp_06_05_respaldo_y_restauracion_conservan_ventas_kardex_y_cierre_diari
         with psycopg.connect(_url("postgres"), autocommit=True) as admin:
             admin.execute(f'DROP DATABASE IF EXISTS "{origen}" WITH (FORCE)')
             admin.execute(f'DROP DATABASE IF EXISTS "{destino}" WITH (FORCE)')
+
+
+def test_sanitizar_sql_compatible_pg16_quita_transaction_timeout():
+    """pg_dump 17+ emite SET transaction_timeout; PG 16 lo rechaza."""
+    crudo = (
+        "SET transaction_timeout = 0;\n"
+        "SET SESSION transaction_timeout = 0;\n"
+        "SET client_encoding = 'UTF8';\n"
+        "SELECT 1;\n"
+    )
+    limpio = respaldo.sanitizar_sql_compatible_pg16(crudo)
+    assert "transaction_timeout" not in limpio
+    assert "SET client_encoding = 'UTF8';" in limpio
+    assert "SELECT 1;" in limpio
+
+
+@pytest.mark.rf("RF-062", "CP-06.05")
+def test_restaurar_tolera_dump_con_transaction_timeout_pg17(tmp_path):
+    """Restore defensivo: dumps externos con SET transaction_timeout no abortan en PG 16."""
+    origen = f"fadwa_bkp_to_src_{uuid.uuid4().hex[:8]}_test"
+    destino = f"fadwa_bkp_to_dst_{uuid.uuid4().hex[:8]}_test"
+    with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+        admin.execute(f'CREATE DATABASE "{origen}"')
+        admin.execute(f'CREATE DATABASE "{destino}"')
+    try:
+        aplicar_migraciones(_url(origen))
+        with psycopg.connect(_url(origen), autocommit=True) as c:
+            c.execute("INSERT INTO empresas (id, rut, razon_social) VALUES ('EMP-TO', '76000029-1', 'TO')")
+        archivo = tmp_path / "dump_pg17.sql"
+        meta = respaldo.respaldar_sql(_url(origen), archivo)
+        # Simula un dump crudo de pg_dump 17+ (sin pasar por sanitizar de respaldar_sql).
+        contaminado = tmp_path / "dump_pg17_crudo.sql"
+        contaminado.write_text(
+            "SET transaction_timeout = 0;\n" + archivo.read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        assert "SET transaction_timeout" in contaminado.read_text(encoding="utf-8")
+        respaldo.restaurar_sql(_url(destino), contaminado)
+        with psycopg.connect(_url(destino)) as c:
+            assert c.execute("SELECT id FROM empresas WHERE id = 'EMP-TO'").fetchone()[0] == "EMP-TO"
+        assert meta["bytes"] > 100
+    finally:
+        with psycopg.connect(_url("postgres"), autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{origen}" WITH (FORCE)')
+            admin.execute(f'DROP DATABASE IF EXISTS "{destino}" WITH (FORCE)')

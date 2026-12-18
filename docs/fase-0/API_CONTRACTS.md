@@ -46,7 +46,7 @@ Prefijo `/api/v1/public`. Autenticación de servicio entre landing y platform, n
 
 ### Proyección de producto
 
-`id` estable, `title`, `description`, `price` entero CLP, `currency`, `variants[]` con nombre y precio, `note`, `categoryId`, `revision`. El `version` interno de edición puede no salir al público; sale la revisión publicada.
+Contrato vigente `0.5.0` (`contracts/public-api.yaml`): `id` estable, `title`, `description`, `price` entero CLP, `currency`, `variants[]` con `id`/`name`/`price`, `note`, `categoryId` (categoría comercial), `station` (estación de preparación), `revision`. El `version` interno de edición puede no salir al público; sale la revisión publicada. Pedidos admiten `variantId` opcional.
 
 ## 3. Lo que platform no expone en este contrato
 

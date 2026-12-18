@@ -45,11 +45,12 @@ def catalog(
     empresa_id, sucursal_id = _ambito(request, conexion, branch)
     revision = proyeccion.revision_vigente(conexion, empresa_id, sucursal_id)
     filas = proyeccion.leer_filas_carta(conexion, empresa_id, sucursal_id, revision)
-    etag = f'"{proyeccion.etag_de_filas(revision, filas)}"'
+    variantes = proyeccion.leer_variantes(conexion, empresa_id, sucursal_id, revision)
+    etag = f'"{proyeccion.etag_de_filas(revision, filas, variantes)}"'
     if proyeccion.coincide_etag(if_none_match, etag):
         return Response(status_code=304, headers={"ETag": etag})
     response.headers["ETag"] = etag
-    return proyeccion.catalogo(filas, sucursal_id, revision)
+    return proyeccion.catalogo(filas, sucursal_id, revision, variantes)
 
 
 @router.get("/categories")

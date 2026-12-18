@@ -100,11 +100,17 @@ class LecturaFacturaTest(unittest.TestCase):
 
 
 class ImportacionHttpBase(BaseDesechable, unittest.TestCase):
-    """Base HTTP (sin pruebas propias): la reutilizan las facturas de proveedores."""
+    """Base HTTP (sin pruebas propias): la reutilizan las facturas de proveedores.
+
+    Siempre usa base desechable cuando hay DATABASE_URL_TEST (CI/harness): evita conexiones
+    residuales de otras suites sobre la misma base al truncar (v1-issue-11).
+    """
 
     @classmethod
     def setUpClass(cls):
-        url_db = cls.crear_base("imp") if os.environ.get("DATABASE_URL_TEST") else URL_TEST
+        if not os.environ.get("DATABASE_URL_TEST"):
+            raise unittest.SkipTest("DATABASE_URL_TEST requerido (base dedicada / v1-issue-11)")
+        url_db = cls.crear_base("imp")
         cls.url = url_db
         cls.config = Configuracion(
             host="127.0.0.1", puerto=0, database_url=url_db, cookie_segura=False,
@@ -117,6 +123,22 @@ class ImportacionHttpBase(BaseDesechable, unittest.TestCase):
         cls.soltar_base()
 
     def setUp(self):
+        # Cierra clientes previos del mismo proceso (si un tearDown falló) antes de truncar.
+        for attr in ("admin", "otros"):
+            prev = getattr(self, attr, None)
+            if prev is None:
+                continue
+            if attr == "admin":
+                try:
+                    prev.close()
+                except Exception:
+                    pass
+            else:
+                for cliente in prev.values():
+                    try:
+                        cliente.close()
+                    except Exception:
+                        pass
         with psycopg.connect(self.url) as conexion:
             exigir_base_libre(conexion)
             conexion.execute(
@@ -139,6 +161,8 @@ class ImportacionHttpBase(BaseDesechable, unittest.TestCase):
     def tearDown(self):
         for cliente in (self.admin, *self.otros.values()):
             cliente.close()
+        self.admin = None
+        self.otros = {}
 
     def idem(self):
         return {"Idempotency-Key": f"k-{uuid.uuid4().hex[:10]}"}
