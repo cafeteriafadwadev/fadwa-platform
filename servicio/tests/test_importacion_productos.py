@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from servicio import importacion_productos as imp
 from servicio import seguridad
 from servicio.tests.aislamiento import exigir_base_libre
+from servicio.tests.base_desechable import BaseDesechable
 from servicio.aplicacion import crear_app
 from servicio.configuracion import Configuracion
 
@@ -98,19 +99,25 @@ class LecturaFacturaTest(unittest.TestCase):
         self.assertEqual(imp._parecido("cafe molido 250g", "cafe molido"), 0.0)
 
 
-class ImportacionHttpBase(unittest.TestCase):
+class ImportacionHttpBase(BaseDesechable, unittest.TestCase):
     """Base HTTP (sin pruebas propias): la reutilizan las facturas de proveedores."""
 
     @classmethod
     def setUpClass(cls):
+        url_db = cls.crear_base("imp") if os.environ.get("DATABASE_URL_TEST") else URL_TEST
+        cls.url = url_db
         cls.config = Configuracion(
-            host="127.0.0.1", puerto=0, database_url=URL_TEST, cookie_segura=False,
+            host="127.0.0.1", puerto=0, database_url=url_db, cookie_segura=False,
             origen_front=None, admin_usuario=ADMIN[0], admin_clave=ADMIN[1],
         )
         cls.app = crear_app(configuracion=cls.config)
 
+    @classmethod
+    def tearDownClass(cls):
+        cls.soltar_base()
+
     def setUp(self):
-        with psycopg.connect(URL_TEST) as conexion:
+        with psycopg.connect(self.url) as conexion:
             exigir_base_libre(conexion)
             conexion.execute(
                 "TRUNCATE auditoria, claves_idempotencia, movimientos_stock, importaciones_productos, productos, "
@@ -128,6 +135,10 @@ class ImportacionHttpBase(unittest.TestCase):
             cliente = TestClient(self.app)
             self.assertEqual(cliente.post("/sesion", json={"usuario": nombre, "clave": f"clave-{nombre}-1"}).status_code, 200)
             self.otros[rol] = cliente
+
+    def tearDown(self):
+        for cliente in (self.admin, *self.otros.values()):
+            cliente.close()
 
     def idem(self):
         return {"Idempotency-Key": f"k-{uuid.uuid4().hex[:10]}"}
@@ -197,7 +208,7 @@ class ImportacionHttpTest(ImportacionHttpBase):
         self.assertTrue(movs[0]["motivo"].startswith("Factura N° 1001"), movs[0])
         hist = self.admin.get("/productos/importaciones").json()["importaciones"]
         self.assertEqual((hist[0]["folio"], hist[0]["unidades"], hist[0]["productos_nuevos"]), ("1001", 56, 2))
-        with psycopg.connect(URL_TEST) as c:
+        with psycopg.connect(self.url) as c:
             (n,) = c.execute("SELECT count(*) FROM movimientos_stock WHERE importacion_id = %s", (res["importacion_id"],)).fetchone()
             (aud,) = c.execute("SELECT count(*) FROM auditoria WHERE accion = 'productos_importacion'").fetchone()
         self.assertEqual((n, aud), (3, 1))
@@ -253,7 +264,7 @@ class ImportacionHttpTest(ImportacionHttpBase):
         self.assertEqual(r.status_code, 409, r.text)
         self.assertIn("sumar a existente", r.json()["detail"])
         self.assertNotIn("Agua mineral sin gas 500 ml", self.catalogo())
-        with psycopg.connect(URL_TEST) as c:
+        with psycopg.connect(self.url) as c:
             (n,) = c.execute("SELECT count(*) FROM importaciones_productos").fetchone()
         self.assertEqual(n, 0)
 

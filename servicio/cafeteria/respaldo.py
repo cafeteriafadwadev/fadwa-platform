@@ -62,7 +62,11 @@ def respaldar_sql(database_url: str, destino: Path) -> dict:
     )
     if proc.returncode != 0:
         raise RuntimeError(f"pg_dump falló ({proc.returncode}): {proc.stderr.strip()}")
-    datos = destino.read_bytes()
+    # Compatibilidad pg_dump 17+ -> servidor PostgreSQL 16: `transaction_timeout` solo existe desde PG 17.
+    lineas = [l for l in destino.read_text(encoding="utf-8").splitlines(keepends=True)
+              if not l.lstrip().startswith("SET transaction_timeout")]
+    datos = "".join(lineas).encode("utf-8")
+    destino.write_bytes(datos)
     return {
         "archivo": str(destino),
         "bytes": len(datos),
