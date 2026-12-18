@@ -77,3 +77,20 @@ export function abonoCreditoValido({ factura_id, monto_clp, referencia }) {
     && enteroPositivo(monto_clp) !== null
     && String(referencia ?? '').trim().length >= 3
 }
+
+export function fuenteMercadoValida({ competidor_id, url, metodo, responsable, licencia, vigencia_hasta }) {
+  const u = String(url ?? '').trim()
+  return String(competidor_id ?? '').trim().length >= 1
+    && /^https:\/\/.+/.test(u)
+    && ['api_oficial', 'manual'].includes(metodo)
+    && String(responsable ?? '').trim().length >= 1
+    && String(licencia ?? '').trim().length >= 1
+    && /^\d{4}-\d{2}-\d{2}$/.test(String(vigencia_hasta ?? '').trim())
+}
+
+export function senalMercadoValida({ observacion_id, categoria, producto_nombre, precio_clp = '', confianza = '0.8' }) {
+  if (!String(observacion_id ?? '').trim()) return false
+  if (!String(categoria ?? '').trim() || !String(producto_nombre ?? '').trim()) return false
+  if (String(precio_clp).trim() !== '' && enteroPositivo(precio_clp) === null) return false
+  return decimalEnRango(confianza, 0, 1) !== null
+}

@@ -5,11 +5,13 @@ import {
   decimalEnRango,
   enteroPositivo,
   etiquetaDisponibilidad,
+  fuenteMercadoValida,
   lineaGetnetValida,
   necesidadFinanciamientoValida,
   ofertaFinanciamientoValida,
   periodoValido,
   promocionValida,
+  senalMercadoValida,
   simulacionValida,
 } from '../lib/gestion.js'
 
@@ -47,4 +49,24 @@ test('validaciones de integraciones simuladas: período, línea Getnet (RF-041) 
   assert.equal(lineaGetnetValida({ fecha_liquidacion: '2026-12-18', referencia: '', monto_clp: '15000', comision_clp: '0' }), false)
   assert.equal(abonoCreditoValido({ factura_id: 'FAC-1', monto_clp: '50.000', referencia: 'TRF-01' }), true)
   assert.equal(abonoCreditoValido({ factura_id: 'FAC-1', monto_clp: '50.000', referencia: 'ab' }), false)
+})
+
+test('validaciones de mercado autorizado: fuente api_oficial/manual y señal comercial (RF-077, RF-085)', () => {
+  assert.equal(fuenteMercadoValida({
+    competidor_id: 'CMP-1', url: 'https://cafe.example/api/menu', metodo: 'api_oficial',
+    responsable: 'Admin', licencia: 'Uso comercial', vigencia_hasta: '2027-06-01',
+  }), true)
+  assert.equal(fuenteMercadoValida({
+    competidor_id: 'CMP-1', url: 'https://cafe.example/osint', metodo: 'osintgram_experimental',
+    responsable: 'Admin', licencia: 'Uso comercial', vigencia_hasta: '2027-06-01',
+  }), false)
+  assert.equal(senalMercadoValida({
+    observacion_id: 'OBS-1', categoria: 'frios', producto_nombre: 'Iced Latte', precio_clp: '3.800', confianza: '0.85',
+  }), true)
+  assert.equal(senalMercadoValida({
+    observacion_id: 'OBS-1', categoria: 'frios', producto_nombre: 'Iced Latte', precio_clp: '', confianza: '0.6',
+  }), true)
+  assert.equal(senalMercadoValida({
+    observacion_id: 'OBS-1', categoria: 'frios', producto_nombre: 'Iced Latte', precio_clp: '0', confianza: '0.8',
+  }), false)
 })

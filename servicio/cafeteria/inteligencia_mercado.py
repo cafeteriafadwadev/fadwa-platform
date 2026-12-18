@@ -162,6 +162,55 @@ class InteligenciaMercado(Nucleo):
         ]
         return {"eventos": evs, "propuestas": props}
 
+    def listar_observaciones(self, actor: Actor, empresa_id: str, fuente_id: str | None = None, limite: int = 50) -> list[dict]:
+        actor.exigir("ver_inteligencia_mercado", empresa_id, None)
+        sql = (
+            "SELECT o.id, o.fuente_id, f.competidor_id, o.enlace, o.texto_minimo, o.interacciones_proxy, "
+            "o.sospechoso_inyeccion, o.purgado_por_revocacion, o.capturado_en "
+            "FROM mi_observaciones o JOIN mi_fuentes f ON f.empresa_id = o.empresa_id AND f.id = o.fuente_id "
+            "WHERE o.empresa_id = %s"
+        )
+        params: list = [empresa_id]
+        if fuente_id:
+            sql += " AND o.fuente_id = %s"
+            params.append(fuente_id)
+        sql += " ORDER BY o.capturado_en DESC LIMIT %s"
+        params.append(max(1, min(int(limite), 200)))
+        filas = self.c.execute(sql, tuple(params)).fetchall()
+        return [
+            {
+                "observacion_id": r[0], "fuente_id": r[1], "competidor_id": r[2], "enlace": r[3],
+                "texto_minimo": r[4], "interacciones_proxy": r[5], "sospechoso_inyeccion": bool(r[6]),
+                "purgado_por_revocacion": bool(r[7]),
+                "capturado_en": r[8].isoformat() if r[8] else None,
+            }
+            for r in filas
+        ]
+
+    def listar_senales(self, actor: Actor, empresa_id: str, estado: str | None = None, limite: int = 50) -> list[dict]:
+        actor.exigir("ver_inteligencia_mercado", empresa_id, None)
+        sql = (
+            "SELECT id, observacion_id, categoria, producto_nombre, variante_tamano, precio_clp, "
+            "tipo_precio, canal, confianza, estado_revision, comparable_equivalente, fecha_senal "
+            "FROM mi_senales WHERE empresa_id = %s"
+        )
+        params: list = [empresa_id]
+        if estado:
+            sql += " AND estado_revision = %s"
+            params.append(estado)
+        sql += " ORDER BY creado_en DESC LIMIT %s"
+        params.append(max(1, min(int(limite), 200)))
+        filas = self.c.execute(sql, tuple(params)).fetchall()
+        return [
+            {
+                "senal_id": r[0], "observacion_id": r[1], "categoria": r[2], "producto_nombre": r[3],
+                "variante_tamano": r[4], "precio_clp": r[5], "tipo_precio": r[6], "canal": r[7],
+                "confianza": float(r[8]), "estado_revision": r[9], "comparable_equivalente": bool(r[10]),
+                "fecha_senal": r[11].isoformat() if r[11] else None,
+            }
+            for r in filas
+        ]
+
     # ------------------------------------------------------------------ RF-076: Competidores y fuentes (CA-14.01, CA-14.10)
     def registrar_competidor(
         self, actor: Actor, empresa_id: str, nombre: str, categoria: str, zona: str, *,

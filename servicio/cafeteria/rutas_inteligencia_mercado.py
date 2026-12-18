@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from ..rutas import comun
+from . import colector_mercado
 from .inteligencia_mercado import InteligenciaMercado
 from .rutas import _nucleo
 
@@ -90,6 +91,28 @@ def listar_fuentes(sesion=Depends(comun.requerir_sesion), conexion=Depends(comun
         return mi.listar_fuentes_y_competidores(actor, empresa)
 
 
+@router.get("/observaciones")
+def listar_observaciones(
+    fuente_id: str | None = Query(default=None, max_length=80),
+    limite: int = Query(default=50, ge=1, le=200),
+    sesion=Depends(comun.requerir_sesion),
+    conexion=Depends(comun.conexion),
+) -> dict:
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return {"observaciones": mi.listar_observaciones(actor, empresa, fuente_id=fuente_id, limite=limite)}
+
+
+@router.get("/senales")
+def listar_senales(
+    estado: str | None = Query(default=None, max_length=40),
+    limite: int = Query(default=50, ge=1, le=200),
+    sesion=Depends(comun.requerir_sesion),
+    conexion=Depends(comun.conexion),
+) -> dict:
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return {"senales": mi.listar_senales(actor, empresa, estado=estado, limite=limite)}
+
+
 @router.get("/sucursales/{sucursal_id}/eventos")
 def listar_eventos(sucursal_id: str, sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
     with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
@@ -145,6 +168,14 @@ def recolectar(fuente_id: str, datos: RecoleccionEjecutar,
             cursor_entrada=datos.cursor_entrada, cursor_salida=datos.cursor_salida,
             costo_clp=datos.costo_clp, backoff_segundos=datos.backoff_segundos,
         )
+
+
+@router.post("/fuentes/{fuente_id}/sincronizar")
+def sincronizar_fuente(fuente_id: str,
+                       sesion=Depends(comun.requerir_sesion), conexion=Depends(comun.conexion)) -> dict:
+    """Sincroniza una fuente `api_oficial` aprobada vía HTTPS público (bloquea OSINTgram por RF-085)."""
+    with _nucleo(sesion, conexion, InteligenciaMercado) as (mi, actor, empresa):
+        return colector_mercado.sincronizar_fuente_oficial(mi, actor, empresa, fuente_id)
 
 
 @router.post("/senales")
